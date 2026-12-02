@@ -6,6 +6,9 @@
 
 uniffi::setup_scaffolding!();
 
+mod enrol;
+pub use enrol::{parse_enrolment, Enrolment};
+
 use std::sync::{Arc, LazyLock, Mutex};
 
 use donut_ssh::{PtyEvent, SshError};

@@ -17,6 +17,9 @@ targets:
       properties:
         CFBundleDisplayName: donut
         UILaunchScreen: {}
+        NSCameraUsageDescription: donut scans your host's enrolment QR to pin its SSH host key.
+        NSFaceIDUsageDescription: Face ID unlocks donut.
+        UIStatusBarStyle: UIStatusBarStyleLightContent
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.donut.app

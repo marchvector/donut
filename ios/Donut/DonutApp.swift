@@ -2,16 +2,22 @@ import SwiftUI
 
 @main
 struct DonutApp: App {
+    @State private var hosts = HostStore()
+
     var body: some Scene {
-        WindowGroup { ContentView() }
+        WindowGroup {
+            HostsScreen()
+                .environment(hosts)
+                .preferredColorScheme(.dark)
+                .tint(Theme.accent)
+        }
     }
 }
 
-struct ContentView: View {
-    var body: some View {
-        VStack(spacing: 12) {
-            Text("donut").font(.largeTitle.bold())
-            Text(coreVersion()).font(.caption.monospaced()).foregroundStyle(.secondary)
-        }
-    }
+enum Theme {
+    static let accent = Color(red: 0.95, green: 0.55, blue: 0.75)
+    static let dim = Color.secondary
+    static let danger = Color.red
+    static let mono = Font.system(.body, design: .monospaced)
+    static let monoSmall = Font.system(.caption, design: .monospaced)
 }
