@@ -74,10 +74,24 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
     }
 
     peeking?.let { a ->
-        LaunchedEffect(a.address) { peekText = "…"; peekText = hub.peek(a.address) }
+        var chat by remember(a.address) { mutableStateOf(a.hasTranscript) }
+        var bubbles by remember(a.address) { mutableStateOf<List<uniffi.donut_ffi.Bubble>>(emptyList()) }
+        LaunchedEffect(a.address, chat) {
+            if (chat) while (true) { bubbles = runCatching { hub.transcript(a.address) }.getOrDefault(bubbles); kotlinx.coroutines.delay(3000) }
+            else { peekText = "…"; peekText = hub.peek(a.address) }
+        }
         ModalBottomSheet(onDismissRequest = { peeking = null }) {
-            Text(a.name, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium)
-            Text(peekText, Modifier.padding(16.dp).verticalScroll(rememberScrollState()), fontFamily = FontFamily.Monospace,
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(a.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                if (a.hasTranscript) {
+                    FilterChip(selected = chat, onClick = { chat = true }, label = { Text("Chat") })
+                    Spacer(Modifier.width(6.dp))
+                    FilterChip(selected = !chat, onClick = { chat = false }, label = { Text("Screen") })
+                }
+            }
+            if (chat) Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState())) {
+                bubbles.forEach { b -> ChatBubble(b) }
+            } else Text(peekText, Modifier.padding(16.dp).verticalScroll(rememberScrollState()), fontFamily = FontFamily.Monospace,
                 style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -97,4 +111,20 @@ private fun AgentItem(a: AgentRow, onOpen: () -> Unit, onPeek: () -> Unit) {
         supportingContent = { Text(sub, maxLines = 1) },
         modifier = Modifier.combinedClickable(onClick = onOpen, onLongClick = onPeek),
     )
+}
+
+@Composable
+private fun ChatBubble(b: uniffi.donut_ffi.Bubble) {
+    when (b.kind) {
+        uniffi.donut_ffi.BubbleKind.TOOL -> Text("🔧 " + b.text, Modifier.padding(4.dp), fontFamily = FontFamily.Monospace,
+            style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+        uniffi.donut_ffi.BubbleKind.USER -> Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+            Spacer(Modifier.weight(1f).widthIn(min = 40.dp))
+            Text(b.text, Modifier.background(Accent, androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).padding(10.dp), color = Color.Black)
+        }
+        uniffi.donut_ffi.BubbleKind.ASSISTANT -> Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+            Text(b.text, Modifier.background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).padding(10.dp))
+            Spacer(Modifier.weight(1f).widthIn(min = 40.dp))
+        }
+    }
 }

@@ -25,6 +25,16 @@ const TEAMS: &str = include_str!("../../../core/donut-org/tests/fixtures/teams.j
 
 fn sftp_root() -> std::path::PathBuf {
     let d = std::env::temp_dir().join("donut-testsshd-files");
+    let proj = d.join(".claude/projects/-home-fake-acme");
+    if !proj.exists() {
+        std::fs::create_dir_all(&proj).unwrap();
+        let lines = [
+            r#"{"type":"user","message":{"content":"Can you make the login page load faster?"},"timestamp":"2026-12-02T10:00:00Z"}"#,
+            r#"{"type":"assistant","message":{"content":[{"type":"text","text":"Sure. Profiling first."},{"type":"tool_use","name":"Bash","input":{"description":"Profile the login route","command":"npm run profile -- /login"}}]}}"#,
+            r#"{"type":"assistant","message":{"content":[{"type":"text","text":"The bundle pulls in all of moment.js. Swapping it for date-fns cuts 240 KB. Want me to make the change?"}]}}"#,
+        ];
+        std::fs::write(proj.join("00000000-0000-4000-8000-000000000001.jsonl"), lines.join("\n") + "\n").unwrap();
+    }
     let teams = d.join(".config/herdr-app/teams");
     if !teams.join("teams.json").exists() {
         std::fs::create_dir_all(&teams).unwrap();
@@ -56,7 +66,12 @@ fn fake_hc_reply(line: &str, ch: ChannelId, s: &mut Session) -> Result<(), russh
         "hello" => s.data(ch, reply(serde_json::json!({"generation": 1, "version": "fake", "framed": false})).into_bytes())?,
         "events.subscribe" => {
             let list: serde_json::Value = serde_json::from_str(LIST).unwrap();
-            let terminals = list["result"]["terminals"].clone();
+            let mut terminals = list["result"]["terminals"].clone();
+            // t1 is a Claude session whose transcript sits in the sftp sandbox.
+            if let Some(t1) = terminals.as_array_mut().and_then(|a| a.iter_mut().find(|t| t["address"] == "t1")) {
+                t1["labels"]["claude.session"] = "00000000-0000-4000-8000-000000000001".into();
+                t1["labels"]["claude.cwd"] = "/home/fake/acme".into();
+            }
             s.data(ch, reply(serde_json::json!({"seq": 100, "channel": null, "terminals": terminals})).into_bytes())?;
             let handle = s.handle();
             tokio::spawn(async move {

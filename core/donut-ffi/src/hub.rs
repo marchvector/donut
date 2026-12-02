@@ -35,6 +35,8 @@ pub struct AgentRow {
     pub turn: u64,
     pub status_ms: Option<u64>,
     pub blocked: bool,
+    /// hc knows its Claude session, so `transcript()` can show chat bubbles.
+    pub has_transcript: bool,
 }
 
 #[derive(uniffi::Record, Clone)]
@@ -316,6 +318,7 @@ impl HcHub {
                     turn: t.turn,
                     status_ms: t.status_ms,
                     blocked: t.is_blocked(),
+                    has_transcript: t.labels.contains_key("claude.session"),
                 }
             })
             .collect()
@@ -348,6 +351,27 @@ impl HcHub {
                 *guard = None; // reopen on next call
             }
             Ok(res?.get("text").and_then(|t| t.as_str()).unwrap_or("").to_owned())
+        })
+        .await
+    }
+
+    /// The recent conversation of an agent's Claude session as chat bubbles (newest last). Reads
+    /// only the transcript's tail over SFTP.
+    pub async fn transcript(&self, address: String, limit: u32) -> Result<Vec<crate::Bubble>, DonutError> {
+        let t = self.table.lock().unwrap().terminals.get(&address).cloned();
+        let t = t.ok_or_else(|| DonutError::Network { message: "no such terminal".into() })?;
+        let session = t.labels.get("claude.session").cloned();
+        let cwd = t.labels.get("claude.cwd").cloned().or(t.cwd.clone());
+        let path = match (session, cwd) {
+            (Some(s), Some(c)) => crate::transcript::transcript_path(&c, &s),
+            _ => None,
+        }
+        .ok_or_else(|| DonutError::Network { message: "hc doesn't know this terminal's Claude session".into() })?;
+        let session = self.session.clone();
+        on_runtime(async move {
+            let sftp = donut_sftp::Sftp::over_ssh(&session).await?;
+            let (bytes, truncated) = sftp.read_tail(&path, 512 * 1024).await?;
+            Ok(crate::transcript::parse(&bytes, truncated, limit.clamp(1, 500) as usize))
         })
         .await
     }

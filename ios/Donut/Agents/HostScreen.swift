@@ -9,6 +9,7 @@ struct HostScreen: View {
     private var current: Host { store.hosts.first { $0.id == host.id } ?? host }
     @State private var peeking: AgentRow?
     @State private var peekText = ""
+    @State private var chatting: AgentRow?
 
     var body: some View {
         List {
@@ -68,6 +69,7 @@ struct HostScreen: View {
             }
         }
         .onDisappear { Task { await hub?.stop(); hub = nil } }
+        .navigationDestination(item: $chatting) { a in if let hub { ChatView(hub: hub, agent: a, host: current) } }
         .sheet(item: $peeking) { a in
             NavigationStack {
                 ScrollView { Text(peekText).font(Theme.monoSmall).frame(maxWidth: .infinity, alignment: .leading).padding() }
@@ -88,8 +90,16 @@ struct HostScreen: View {
                 }
             }
         }
-        .contextMenu { Button("Peek", systemImage: "eye") { peeking = a } }
+        .contextMenu {
+            Button("Peek", systemImage: "eye") { peeking = a }
+            if a.hasTranscript {
+                NavigationLink { ChatView(hub: hub, agent: a, host: current) } label: { Label("Chat", systemImage: "bubble.left.and.bubble.right") }
+            }
+        }
         .swipeActions(edge: .leading) { Button("Peek") { peeking = a }.tint(.indigo) }
+        .swipeActions(edge: .trailing) {
+            if a.hasTranscript { Button("Chat") { chatting = a }.tint(Theme.accent) }
+        }
     }
 
     private func subtitle(_ a: AgentRow) -> String {

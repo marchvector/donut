@@ -65,6 +65,12 @@ async fn browse_edit_and_organise() {
     sftp.remove(&format!("{home}/docs")).await.unwrap();
     assert!(!root.join("docs").exists());
 
+    std::fs::write(root.join("log.txt"), "line1\nline2\nline3\n").unwrap();
+    let (tail, truncated) = sftp.read_tail(&format!("{home}/log.txt"), 8).await.unwrap();
+    assert_eq!((tail.as_slice(), truncated), (&b"2\nline3\n"[..], true));
+    let (all, truncated) = sftp.read_tail(&format!("{home}/log.txt"), 1000).await.unwrap();
+    assert_eq!((all.len(), truncated), (18, false));
+
     let st = sftp.stat(&format!("{home}/src")).await.unwrap();
     assert!(st.is_dir);
     std::fs::remove_dir_all(&root).ok();

@@ -6,6 +6,7 @@ enum Route: Hashable {
     case terminal(UUID, command: String?)
     case files(UUID)
     case company(UUID)
+    case chat(UUID, address: String)
 }
 
 /// `donut://host/<uuid>` opens a host; `donut://host/<uuid>/agent/<address>` opens that agent;
@@ -22,6 +23,10 @@ func parseRoute(_ url: URL, hosts: [Host]) -> [Route]? {
     case "shell": return [.host(id), .terminal(id, command: nil)]
     case "files": return [.host(id), .files(id)]
     case "company": return [.host(id), .company(id)]
+    case "chat" where parts.count >= 3:
+        let address = parts[2...].joined(separator: "/")
+        guard isValidAddress(address: address) else { return nil }
+        return [.host(id), .chat(id, address: address)]
     default: return [.host(id)]
     }
 }
@@ -72,6 +77,8 @@ struct HostsScreen: View {
                     if let h = store.hosts.first(where: { $0.id == id }) { FilesRoot(host: h) }
                 case .company(let id):
                     if let h = store.hosts.first(where: { $0.id == id }) { CompanyRoot(host: h) }
+                case .chat(let id, let address):
+                    if let h = store.hosts.first(where: { $0.id == id }) { ChatRoot(host: h, address: address) }
                 }
             }
             .onOpenURL { url in if let r = parseRoute(url, hosts: store.hosts) { path = r } }

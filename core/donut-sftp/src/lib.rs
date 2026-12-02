@@ -118,6 +118,21 @@ impl Sftp {
         Ok(self.s.read(path).await?)
     }
 
+    /// The last `max` bytes of a file (whole file when smaller), for big append-only logs such as
+    /// Claude transcripts. The first partial line is the caller's to drop.
+    pub async fn read_tail(&self, path: &str, max: u64) -> Result<(Vec<u8>, bool), SftpError> {
+        use tokio::io::{AsyncReadExt, AsyncSeekExt};
+        let size = self.s.metadata(path).await?.size.unwrap_or(0);
+        let mut f = self.s.open(path).await?;
+        let start = size.saturating_sub(max);
+        if start > 0 {
+            f.seek(std::io::SeekFrom::Start(start)).await.map_err(|e| SftpError::Remote(e.to_string()))?;
+        }
+        let mut buf = Vec::with_capacity((size - start) as usize);
+        f.read_to_end(&mut buf).await.map_err(|e| SftpError::Remote(e.to_string()))?;
+        Ok((buf, start > 0))
+    }
+
     /// Write via a temp file in the same directory, then rename over the target, so a dropped
     /// connection never leaves a half-written file. Keeps the original's permissions.
     pub async fn write_atomic(&self, path: &str, data: &[u8]) -> Result<(), SftpError> {
