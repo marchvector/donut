@@ -161,6 +161,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "async-compat"
+version = "0.2.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3293517e7da05b02ea72ba703bf2acc2906a53b2addf2c08fb65de7a90530891"
+dependencies = [
+ "futures-core",
+ "futures-io",
+ "once_cell",
+ "pin-project-lite",
+ "tokio",
+]
+
+[[package]]
 name = "async-trait"
 version = "0.1.92"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -738,7 +751,10 @@ name = "donut-ffi"
 version = "0.1.0"
 dependencies = [
  "donut-hc",
+ "donut-ssh",
  "donut-term",
+ "thiserror",
+ "tokio",
  "uniffi",
 ]
 
@@ -770,6 +786,15 @@ version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
  "thiserror",
+]
+
+[[package]]
+name = "donut-testsshd"
+version = "0.1.0"
+dependencies = [
+ "donut-ssh",
+ "russh",
+ "tokio",
 ]
 
 [[package]]
@@ -2582,6 +2607,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f38a9a27529ccff732f8efddb831b65b1e07f7dea3fd4cacd4a35a8c4b253b98"
 dependencies = [
  "anyhow",
+ "async-compat",
  "bytes",
  "once_cell",
  "static_assertions",
