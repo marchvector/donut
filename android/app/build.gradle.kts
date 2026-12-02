@@ -8,7 +8,7 @@ android {
     namespace = "dev.donut"
     compileSdk = 35
     defaultConfig {
-        applicationId = "dev.donut.app"
+        applicationId = "co.tyev.donut"
         minSdk = 28
         targetSdk = 35
         versionCode = 1

@@ -84,6 +84,14 @@ extension Data {
 }
 
 enum Keychain {
+    /// Shared with the File Provider extension on device (Info.plist DonutKeychainGroup).
+    /// Simulator/ad-hoc builds lack the entitlement, so writes fall back to the default group.
+    static var sharedGroup: String? {
+        guard let g = Bundle.main.object(forInfoDictionaryKey: "DonutKeychainGroup") as? String,
+              !g.hasPrefix("$("), !g.hasPrefix(".") else { return nil }
+        return g
+    }
+
     static func read(_ tag: String) -> Data? {
         let q: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -96,14 +104,24 @@ enum Keychain {
     }
 
     static func write(_ tag: String, _ data: Data) throws {
-        let q: [String: Any] = [
+        var q: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: tag,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
             kSecValueData as String: data,
         ]
+        if let group = sharedGroup { q[kSecAttrAccessGroup as String] = group }
         SecItemDelete(q as CFDictionary)
-        let status = SecItemAdd(q as CFDictionary, nil)
-        guard status == errSecSuccess else { throw DonutError.Key(message: "keychain \(status)") }
+        var status = SecItemAdd(q as CFDictionary, nil)
+        if status == errSecMissingEntitlement, q[kSecAttrAccessGroup as String] != nil {
+            q.removeValue(forKey: kSecAttrAccessGroup as String)
+            SecItemDelete(q as CFDictionary)
+            status = SecItemAdd(q as CFDictionary, nil)
+        }
+        guard status == errSecSuccess else {
+            throw DonutError.Key(message: status == errSecMissingEntitlement
+                ? "Keychain unavailable: this build isn't signed with keychain access (error -34018)"
+                : "Keychain error \(status)")
+        }
     }
 }

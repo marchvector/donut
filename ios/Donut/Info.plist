@@ -22,7 +22,7 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>dev.donut.app</string>
+			<string>co.tyev.donut</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>donut</string>
@@ -31,10 +31,18 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>DonutAppGroup</key>
+	<string>group.co.tyev.donut</string>
+	<key>DonutKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)co.tyev.donut.shared</string>
 	<key>NSCameraUsageDescription</key>
 	<string>donut scans your host's enrolment QR to pin its SSH host key.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Face ID unlocks donut.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UIStatusBarStyle</key>
