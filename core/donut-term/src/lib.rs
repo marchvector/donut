@@ -162,6 +162,29 @@ impl Terminal {
         }
     }
 
+    /// Character at a live-screen cell (ignores scrollback offset); None when out of range.
+    pub fn char_at(&self, row: u16, col: u16) -> Option<char> {
+        let grid = self.term.grid();
+        if row as usize >= grid.screen_lines() || col as usize >= grid.columns() {
+            return None;
+        }
+        Some(grid[Line(row as i32)][Column(col as usize)].c)
+    }
+
+    /// Live cursor position (row, col) regardless of scrollback.
+    pub fn cursor(&self) -> (u16, u16) {
+        let p = self.term.grid().cursor.point;
+        (p.line.0.max(0) as u16, p.column.0 as u16)
+    }
+
+    pub fn cols(&self) -> u16 {
+        self.term.grid().columns() as u16
+    }
+
+    pub fn alt_screen(&self) -> bool {
+        self.term.mode().contains(TermMode::ALT_SCREEN)
+    }
+
     /// Visible screen as plain text lines (tests, accessibility, copy-all).
     pub fn text(&self) -> Vec<String> {
         self.snapshot()

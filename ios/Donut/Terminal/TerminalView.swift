@@ -70,6 +70,16 @@ final class TerminalGridView: UIView, UIKeyInput, UITextInputTraits {
                 (run.text as NSString).draw(at: CGPoint(x: x, y: y), withAttributes: attrs)
             }
         }
+        // mosh local echo: predicted characters, underlined until the server confirms them.
+        for p in snap.predictions {
+            let r = CGRect(x: CGFloat(p.col) * cell.width, y: CGFloat(p.row) * cell.height, width: cell.width, height: cell.height)
+            ctx.setFillColor(Self.background.cgColor)
+            ctx.fill(r)
+            (p.text as NSString).draw(at: r.origin, withAttributes: [
+                .font: font, .foregroundColor: UIColor.white,
+                .underlineStyle: NSUnderlineStyle.single.rawValue,
+            ])
+        }
         if snap.cursorVisible {
             let c = CGRect(x: CGFloat(snap.cursorCol) * cell.width, y: CGFloat(snap.cursorRow) * cell.height,
                            width: cell.width, height: cell.height)

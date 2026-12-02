@@ -22,6 +22,7 @@ struct Screen {
     client: MoshClient,
     term: Terminal,
     closed: bool,
+    echo_ack: u64,
 }
 
 impl Screen {
@@ -36,7 +37,8 @@ impl Screen {
                     self.term.feed(&b);
                 }
                 MoshEvent::Host(HostEvent::Resize { cols, rows }) => self.term.resize(cols, rows),
-                MoshEvent::Host(HostEvent::EchoAck(_)) | MoshEvent::Stale(_) => {}
+                MoshEvent::Host(HostEvent::EchoAck(n)) => self.echo_ack = self.echo_ack.max(n),
+                MoshEvent::Stale(_) => {}
                 MoshEvent::Closed => self.closed = true,
             }
         }
@@ -56,13 +58,21 @@ async fn talks_to_real_mosh_server() {
     }
     let (port, key) = start_server("printf 'hello from mosh\\n'; stty -echo; cat").await.unwrap();
     let client = MoshClient::connect(format!("127.0.0.1:{port}").parse().unwrap(), &key, 60, 12).await.unwrap();
-    let mut s = Screen { client, term: Terminal::new(60, 12, 100), closed: false };
+    let mut s = Screen { client, term: Terminal::new(60, 12, 100), closed: false, echo_ack: 0 };
 
     s.wait_text("hello from mosh").await;
     assert_eq!(s.term.snapshot().cols, 60, "server adopted our initial size");
 
-    s.client.send_keys(b"typed-through-ssp\r".to_vec()).unwrap();
+    let state = s.client.send_keys(b"typed-through-ssp\r".to_vec()).unwrap();
     s.wait_text("typed-through-ssp").await;
+    // Prediction relies on the server acknowledging our state numbers via EchoAck.
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(3);
+    while s.echo_ack < state && tokio::time::Instant::now() < deadline {
+        if let Ok(MoshEvent::Host(HostEvent::EchoAck(n))) = tokio::time::timeout(Duration::from_millis(200), s.client.recv()).await {
+            s.echo_ack = s.echo_ack.max(n);
+        }
+    }
+    assert!(s.echo_ack >= state, "echo ack {} never reached state {state}", s.echo_ack);
 
     s.client.resize(40, 10).unwrap();
     s.pump_until("resize", |t, _| t.snapshot().cols == 40).await;

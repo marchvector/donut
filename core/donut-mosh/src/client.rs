@@ -51,6 +51,8 @@ pub enum MoshError {
 /// Handle to a running session. Dropping it closes the session.
 pub struct MoshClient {
     tx: mpsc::UnboundedSender<Cmd>,
+    /// Mirrors the loop's `local_num`: every Keys/Resize command becomes exactly one new state.
+    next_state: std::sync::atomic::AtomicU64,
     rx: tokio::sync::Mutex<mpsc::UnboundedReceiver<MoshEvent>>,
 }
 
@@ -65,14 +67,19 @@ impl MoshClient {
         let mut state = Loop::new(crypto, socket, server, ev_tx);
         state.push(UserEvent::Resize { cols, rows });
         tokio::spawn(state.run(cmd_rx));
-        Ok(MoshClient { tx, rx: tokio::sync::Mutex::new(rx) })
+        Ok(MoshClient { tx, next_state: std::sync::atomic::AtomicU64::new(1), rx: tokio::sync::Mutex::new(rx) })
     }
 
-    pub fn send_keys(&self, bytes: Vec<u8>) -> Result<(), MoshError> {
-        self.tx.send(Cmd::Keys(bytes)).map_err(|_| MoshError::Closed)
+    /// Queue keystrokes; returns the client state number they belong to, which the server's
+    /// `EchoAck` later confirms (used for local echo prediction).
+    pub fn send_keys(&self, bytes: Vec<u8>) -> Result<u64, MoshError> {
+        let n = self.next_state.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+        self.tx.send(Cmd::Keys(bytes)).map_err(|_| MoshError::Closed)?;
+        Ok(n)
     }
 
     pub fn resize(&self, cols: u16, rows: u16) -> Result<(), MoshError> {
+        self.next_state.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         self.tx.send(Cmd::Resize(cols, rows)).map_err(|_| MoshError::Closed)
     }
 
@@ -268,13 +275,9 @@ impl Loop {
             let deadline = tokio::time::Instant::from_std(self.next_deadline());
             tokio::select! {
                 cmd = cmds.recv() => match cmd {
-                    Some(Cmd::Keys(k)) => {
-                        // Coalesce into the newest unsent state rather than one state per keypress.
-                        match self.pending.last_mut() {
-                            Some((n, evs)) if *n > self.last_sent_num => evs.push(UserEvent::Keys(k)),
-                            _ => self.push(UserEvent::Keys(k)),
-                        }
-                    }
+                    // One state per command keeps numbering in step with MoshClient::send_keys; the
+                    // diff still carries every unacked event, so bursts cost one datagram.
+                    Some(Cmd::Keys(k)) => self.push(UserEvent::Keys(k)),
                     Some(Cmd::Resize(c, r)) => self.push(UserEvent::Resize { cols: c, rows: r }),
                     Some(Cmd::Roam) => self.rebind().await,
                     Some(Cmd::Close) | None => {

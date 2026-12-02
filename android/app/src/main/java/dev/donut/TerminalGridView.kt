@@ -90,6 +90,16 @@ class TerminalGridView(context: Context, private val controller: TerminalControl
                 canvas.drawText(run.text, x, y + ascent, p)
             }
         }
+        // mosh local echo: predicted characters, underlined until the server confirms them.
+        for (p in snap.predictions) {
+            val x = p.col.toInt() * cellW
+            val y = p.row.toInt() * cellH
+            fill.color = BACKGROUND
+            canvas.drawRect(x, y, x + cellW, y + cellH, fill)
+            paint.color = Color.WHITE; paint.alpha = 255; paint.isUnderlineText = true
+            paint.isStrikeThruText = false; paint.textSkewX = 0f
+            canvas.drawText(p.text, x, y + ascent, paint)
+        }
         if (snap.cursorVisible) {
             fill.color = Color.argb(if (hasFocus()) 180 else 80, 0xF2, 0x8C, 0xBF)
             val x = snap.cursorCol.toInt() * cellW

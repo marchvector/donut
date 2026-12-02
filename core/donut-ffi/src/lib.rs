@@ -7,6 +7,7 @@
 uniffi::setup_scaffolding!();
 
 mod enrol;
+mod predict;
 pub use enrol::{parse_enrolment, Enrolment};
 
 use std::sync::{Arc, LazyLock, Mutex};
@@ -143,10 +144,19 @@ pub struct TermRow {
     pub runs: Vec<TermRun>,
 }
 
+/// A locally predicted character (mosh): draw it underlined over the real cell.
+#[derive(uniffi::Record)]
+pub struct PredictedCell {
+    pub row: u16,
+    pub col: u16,
+    pub text: String,
+}
+
 #[derive(uniffi::Record)]
 pub struct TermSnapshot {
     pub cols: u16,
     pub rows: Vec<TermRow>,
+    pub predictions: Vec<PredictedCell>,
     pub cursor_row: u16,
     pub cursor_col: u16,
     pub cursor_visible: bool,
@@ -177,6 +187,7 @@ impl From<donut_term::Snapshot> for TermSnapshot {
                         .collect(),
                 })
                 .collect(),
+            predictions: Vec::new(),
             cursor_row: s.cursor_row,
             cursor_col: s.cursor_col,
             cursor_visible: s.cursor_visible,
@@ -345,6 +356,7 @@ enum Transport {
 pub struct TerminalSession {
     transport: Transport,
     term: Arc<Mutex<Terminal>>,
+    predictor: Arc<Mutex<predict::Predictor>>,
 }
 
 impl TerminalSession {
@@ -383,7 +395,7 @@ impl TerminalSession {
                 }
             }
         });
-        Arc::new(TerminalSession { transport: Transport::Ssh(pty), term })
+        Arc::new(TerminalSession { transport: Transport::Ssh(pty), term, predictor: Default::default() })
     }
 
     fn start_mosh(
@@ -393,21 +405,33 @@ impl TerminalSession {
         observer: Arc<dyn TerminalObserver>,
     ) -> Arc<Self> {
         let term = Arc::new(Mutex::new(Terminal::new(cols, rows, 10_000)));
-        let (c, t) = (client.clone(), term.clone());
+        let predictor: Arc<Mutex<predict::Predictor>> = Default::default();
+        let (c, t, pr) = (client.clone(), term.clone(), predictor.clone());
         RUNTIME.spawn(async move {
             use donut_mosh::{HostEvent, MoshEvent};
             loop {
                 match c.recv().await {
                     // The server's own emulator answers terminal queries; replies are dropped here.
                     MoshEvent::Host(HostEvent::Bytes(b)) => {
-                        let res = t.lock().unwrap().feed(&b);
+                        let res = {
+                            let mut term = t.lock().unwrap();
+                            let res = term.feed(&b);
+                            pr.lock().unwrap().validate(&term);
+                            res
+                        };
                         notify(&observer, res);
                     }
                     MoshEvent::Host(HostEvent::Resize { cols, rows }) => {
                         t.lock().unwrap().resize(cols, rows);
                         observer.on_update();
                     }
-                    MoshEvent::Host(HostEvent::EchoAck(_)) => {}
+                    MoshEvent::Host(HostEvent::EchoAck(n)) => {
+                        let term = t.lock().unwrap();
+                        let mut p = pr.lock().unwrap();
+                        p.echo_ack(n);
+                        p.validate(&term);
+                        observer.on_update();
+                    }
                     MoshEvent::Stale(d) => observer.on_connection(d.map(|d| d.as_secs() as u32)),
                     MoshEvent::Closed => {
                         observer.on_exit(None);
@@ -416,17 +440,22 @@ impl TerminalSession {
                 }
             }
         });
-        Arc::new(TerminalSession { transport: Transport::Mosh(client), term })
+        Arc::new(TerminalSession { transport: Transport::Mosh(client), term, predictor })
     }
 
     fn send(&self, bytes: Vec<u8>) -> Result<(), DonutError> {
         if bytes.is_empty() {
             return Ok(());
         }
-        self.term.lock().unwrap().scroll_to_bottom();
+        let mut term = self.term.lock().unwrap();
+        term.scroll_to_bottom();
         match &self.transport {
             Transport::Ssh(p) => Ok(p.write(bytes)?),
-            Transport::Mosh(c) => c.send_keys(bytes).map_err(|_| DonutError::Closed),
+            Transport::Mosh(c) => {
+                let state = c.send_keys(bytes.clone()).map_err(|_| DonutError::Closed)?;
+                self.predictor.lock().unwrap().typed(&bytes, state, &term);
+                Ok(())
+            }
         }
     }
 }
@@ -444,7 +473,19 @@ fn notify(observer: &Arc<dyn TerminalObserver>, res: donut_term::FeedResult) {
 #[uniffi::export]
 impl TerminalSession {
     pub fn snapshot(&self) -> TermSnapshot {
-        self.term.lock().unwrap().snapshot().into()
+        let term = self.term.lock().unwrap();
+        let mut snap: TermSnapshot = term.snapshot().into();
+        if snap.scroll_offset == 0 {
+            if let Some((cells, (row, col))) = self.predictor.lock().unwrap().overlay() {
+                snap.predictions = cells
+                    .iter()
+                    .map(|p| PredictedCell { row: p.row, col: p.col, text: p.ch.to_string() })
+                    .collect();
+                snap.cursor_row = row;
+                snap.cursor_col = col;
+            }
+        }
+        snap
     }
 
     /// Visible screen as plain lines (copy-all, accessibility).
