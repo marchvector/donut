@@ -24,6 +24,13 @@ final class TerminalController {
     /// Bumped on every core update; the view redraws when it changes.
     private(set) var frame = 0
     let mods = StickyMods()
+    /// The compose sheet (native keyboard + dictation) is open.
+    var composing = false
+    /// Terminal font size in points; pinch to change, remembered across launches.
+    var fontSize: CGFloat = {
+        let v = UserDefaults.standard.double(forKey: "donut.fontSize")
+        return v > 0 ? v : 13
+    }() { didSet { UserDefaults.standard.set(Double(fontSize), forKey: "donut.fontSize") } }
 
     private(set) var terminal: TerminalSession?
     private var ssh: SshSession?

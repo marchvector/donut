@@ -8,12 +8,20 @@ final class TerminalGridView: UIView, UIKeyInput, UITextInputTraits {
     var onGridSize: ((UInt16, UInt16) -> Void)?
     var accessory: UIView?
 
-    private let font = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)
-    private lazy var boldFont = UIFont.monospacedSystemFont(ofSize: 13, weight: .bold)
-    private lazy var cell: CGSize = {
+    private var font = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+    private var boldFont = UIFont.monospacedSystemFont(ofSize: 13, weight: .bold)
+    private var cell = CGSize(width: 8, height: 16)
+    private var pinchStart: CGFloat = 13
+
+    func setFontSize(_ size: CGFloat) {
+        guard size != font.pointSize || cell.width == 8 else { return }
+        font = .monospacedSystemFont(ofSize: size, weight: .regular)
+        boldFont = .monospacedSystemFont(ofSize: size, weight: .bold)
         let w = ("W" as NSString).size(withAttributes: [.font: font]).width
-        return CGSize(width: ceil(w * 100) / 100, height: ceil(font.lineHeight))
-    }()
+        cell = CGSize(width: ceil(w * 100) / 100, height: ceil(font.lineHeight))
+        setNeedsLayout()
+        setNeedsDisplay()
+    }
     private var snapshot: TermSnapshot?
     private var scrollRemainder: CGFloat = 0
     static let background = UIColor(red: 0x12 / 255, green: 0x12 / 255, blue: 0x14 / 255, alpha: 1)
@@ -26,6 +34,7 @@ final class TerminalGridView: UIView, UIKeyInput, UITextInputTraits {
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
         addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(panned(_:))))
         addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(longPressed(_:))))
+        addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:))))
         isAccessibilityElement = true
         accessibilityTraits = .allowsDirectInteraction
     }
@@ -101,6 +110,12 @@ final class TerminalGridView: UIView, UIKeyInput, UITextInputTraits {
         if lines != 0 { controller?.scroll(lines) }
         g.setTranslation(.zero, in: self)
         if g.state == .ended { scrollRemainder = 0 }
+    }
+
+    @objc private func pinched(_ g: UIPinchGestureRecognizer) {
+        if g.state == .began { pinchStart = font.pointSize }
+        let size = min(28, max(8, (pinchStart * g.scale).rounded()))
+        if size != font.pointSize { controller?.fontSize = size }
     }
 
     @objc private func longPressed(_ g: UILongPressGestureRecognizer) {
@@ -181,6 +196,7 @@ struct TerminalGrid: UIViewRepresentable {
     func makeUIView(context: Context) -> TerminalGridView {
         let v = TerminalGridView()
         v.controller = controller
+        v.setFontSize(controller.fontSize)
         v.onGridSize = { [weak controller] c, r in Task { @MainActor in controller?.resize(cols: c, rows: r) } }
         let bar = UIHostingController(rootView: KeyBar(controller: controller))
         bar.view.frame = CGRect(x: 0, y: 0, width: 0, height: 46)
@@ -194,6 +210,7 @@ struct TerminalGrid: UIViewRepresentable {
 
     func updateUIView(_ v: TerminalGridView, context: Context) {
         _ = controller.frame  // observe redraw ticks
+        v.setFontSize(controller.fontSize)
         v.refresh()
     }
 

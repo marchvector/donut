@@ -39,6 +39,10 @@
 	<string>donut scans your host's enrolment QR to pin its SSH host key.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Face ID unlocks donut.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>donut listens while you dictate a message for the terminal.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>donut turns your dictation into text, on the device when it can.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

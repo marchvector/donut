@@ -8,6 +8,12 @@ struct KeyBar: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
+                Button { controller.composing = true } label: {
+                    Image(systemName: "mic.fill").frame(minWidth: 34, minHeight: 34)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(Theme.accent.opacity(0.25)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Compose or dictate")
                 key("esc") { controller.key(.escape) }
                 modifier("ctrl", controller.mods.ctrl) { controller.mods.tapCtrl() }
                 modifier("alt", controller.mods.alt) { controller.mods.tapAlt() }

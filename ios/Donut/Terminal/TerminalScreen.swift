@@ -31,6 +31,9 @@ struct TerminalScreen: View {
         }
         .onDisappear { Task { await controller?.disconnect() } }
         .onChange(of: scenePhase) { _, p in if p == .active { controller?.networkChanged() } }
+        .sheet(isPresented: Binding(get: { controller?.composing ?? false }, set: { controller?.composing = $0 })) {
+            if let c = controller { ComposeSheet(controller: c) }
+        }
         .task { for await _ in NetworkChanges.stream() { controller?.networkChanged() } }
     }
 
@@ -46,6 +49,9 @@ struct TerminalScreen: View {
             ZStack(alignment: .bottom) {
                 TerminalGrid(controller: c)
                     .ignoresSafeArea(.container, edges: .bottom)
+                    #if DEBUG
+                    .task { if ProcessInfo.processInfo.arguments.contains("--compose") { try? await Task.sleep(for: .seconds(1)); c.composing = true } }
+                    #endif
                 if let stale = c.staleSeconds, case .live = c.phase {
                     Label("No contact for \(stale)s; mosh will catch up", systemImage: "antenna.radiowaves.left.and.right.slash")
                         .font(.footnote).padding(8).background(.thinMaterial, in: .capsule).padding()
