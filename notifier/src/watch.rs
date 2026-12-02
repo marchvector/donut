@@ -15,6 +15,10 @@ pub struct Alert {
     pub blocked_now: u32,
 }
 
+/// hc's event stream had a gap: resubscribe for a fresh snapshot.
+#[derive(Debug, PartialEq)]
+pub struct Resubscribe;
+
 pub struct Watcher {
     pub table: Table,
     blocked: HashSet<String>,
@@ -31,7 +35,7 @@ impl Watcher {
 
     /// Apply one message; returns alerts for agents that newly became blocked. `Err` asks the
     /// caller to resubscribe (gap in the stream).
-    pub fn apply(&mut self, msg: &Message, now: Instant) -> Result<Vec<Alert>, ()> {
+    pub fn apply(&mut self, msg: &Message, now: Instant) -> Result<Vec<Alert>, Resubscribe> {
         let changed = match msg {
             Message::Response { result, .. } if result.get("terminals").is_some() => {
                 let terminals = result["terminals"].as_array().cloned().unwrap_or_default();
@@ -41,7 +45,7 @@ impl Watcher {
             m => match self.table.apply(m) {
                 Applied::Changed => true,
                 Applied::Unchanged => false,
-                Applied::NeedsSnapshot => return Err(()),
+                Applied::NeedsSnapshot => return Err(Resubscribe),
             },
         };
         if !changed {
