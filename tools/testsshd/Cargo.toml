@@ -7,7 +7,7 @@ publish = false
 
 [dependencies]
 russh = "0.65"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "process", "io-util", "sync"] }
 donut-ssh = { path = "../../core/donut-ssh" }
 donut-hc = { path = "../../core/donut-hc" }
 serde_json.workspace = true

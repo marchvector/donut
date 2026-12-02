@@ -7,7 +7,9 @@
 uniffi::setup_scaffolding!();
 
 mod enrol;
+mod files;
 mod hub;
+pub use files::{FileEntry, RemoteFiles};
 mod predict;
 pub use hub::{AgentRow, HcHub, HubObserver};
 pub use enrol::{parse_enrolment, Enrolment};
@@ -356,6 +358,12 @@ impl SshSession {
     pub async fn open_hub(&self, observer: Arc<dyn HubObserver>) -> Result<Arc<HcHub>, DonutError> {
         let s = self.inner.clone();
         on_runtime(async move { HcHub::start(s, observer).await }).await
+    }
+
+    /// SFTP file browser over this connection.
+    pub async fn open_files(&self) -> Result<Arc<RemoteFiles>, DonutError> {
+        let s = self.inner.clone();
+        on_runtime(async move { Ok(RemoteFiles::new(donut_sftp::Sftp::over_ssh(&s).await?)) }).await
     }
 
     pub fn is_closed(&self) -> bool {

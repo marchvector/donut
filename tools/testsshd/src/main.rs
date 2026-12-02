@@ -16,6 +16,20 @@ const LIST: &str = include_str!("../../../core/donut-hc/tests/fixtures/list.json
 #[derive(Clone, Default)]
 struct Srv {
     fake_hc: std::collections::HashMap<ChannelId, Vec<u8>>,
+    /// sftp subsystem channels: stdin of the sftp-server child serving that channel.
+    sftp: std::collections::HashMap<ChannelId, std::sync::Arc<tokio::sync::Mutex<tokio::process::ChildStdin>>>,
+}
+
+/// Sandbox the dev sftp subsystem serves (never the real home directory).
+fn sftp_root() -> std::path::PathBuf {
+    let d = std::env::temp_dir().join("donut-testsshd-files");
+    if !d.exists() {
+        std::fs::create_dir_all(d.join("projects/demo")).unwrap();
+        std::fs::write(d.join("README.md"), "# donut test files\n\nEdit me from the phone.\n").unwrap();
+        std::fs::write(d.join("projects/demo/main.rs"), "fn main() {\n    println!(\"hello from donut\");\n}\n").unwrap();
+        std::fs::write(d.join("notes.txt"), "sftp sandbox\n").unwrap();
+    }
+    d
 }
 
 impl server::Server for Srv {
@@ -112,6 +126,11 @@ impl server::Handler for Srv {
     }
 
     async fn data(&mut self, ch: ChannelId, data: &[u8], s: &mut Session) -> Result<(), Self::Error> {
+        if let Some(stdin) = self.sftp.get(&ch).cloned() {
+            use tokio::io::AsyncWriteExt;
+            let _ = stdin.lock().await.write_all(data).await;
+            return Ok(());
+        }
         if let Some(buf) = self.fake_hc.get_mut(&ch) {
             buf.extend_from_slice(data);
             while let Some(i) = buf.iter().position(|&b| b == b'\n') {
@@ -122,6 +141,39 @@ impl server::Handler for Srv {
         }
         let echo: Vec<u8> = data.iter().flat_map(|&b| if b == b'\r' { b"\r\n$ ".to_vec() } else { vec![b] }).collect();
         s.data(ch, echo)?;
+        Ok(())
+    }
+
+    async fn subsystem_request(&mut self, ch: ChannelId, name: &str, s: &mut Session) -> Result<(), Self::Error> {
+        if name != "sftp" {
+            s.channel_failure(ch)?;
+            return Ok(());
+        }
+        let root = sftp_root();
+        let Ok(mut child) = tokio::process::Command::new("/usr/libexec/sftp-server")
+            .args(["-d", root.to_str().unwrap()])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+        else {
+            s.channel_failure(ch)?;
+            return Ok(());
+        };
+        let stdin = child.stdin.take().unwrap();
+        let mut stdout = child.stdout.take().unwrap();
+        self.sftp.insert(ch, std::sync::Arc::new(tokio::sync::Mutex::new(stdin)));
+        let handle = s.handle();
+        tokio::spawn(async move {
+            use tokio::io::AsyncReadExt;
+            let mut buf = vec![0u8; 32768];
+            while let Ok(n) = stdout.read(&mut buf).await {
+                if n == 0 || handle.data(ch, buf[..n].to_vec()).await.is_err() { break; }
+            }
+            let _ = handle.close(ch).await;
+            drop(child);
+        });
+        s.channel_success(ch)?;
         Ok(())
     }
 

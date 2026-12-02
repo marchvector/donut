@@ -60,6 +60,18 @@ Task {
         let green = snap.rows.flatMap(\.runs).first { $0.text.hasPrefix("donut testsshd") }
         print("styled run:", green.map { "\($0.text.prefix(14)) fg=\($0.fg.r),\($0.fg.g),\($0.fg.b) bold=\($0.bold)" } ?? "scrolled off")
         print(term.text().joined(separator: "\n"))
+        // files leg: sftp subsystem served from testsshd's sandbox.
+        let files = try await s.openFiles()
+        let home = try await files.home()
+        let names = try await files.list(dir: home).map(\.name)
+        precondition(names.contains("projects") && names.contains("README.md"), "\(names)")
+        let path = pathJoin(dir: home, name: "smoke.txt")
+        try await files.write(path: path, data: Data("written by smoke\n".utf8))
+        let back = try await files.read(path: path)
+        precondition(String(decoding: back, as: UTF8.self) == "written by smoke\n")
+        try await files.remove(path: path)
+        print("files: \(names.count) entries in \(home), write/read/remove ok")
+
         // hub leg: fake hc in testsshd replays the list fixture, then t1 turns blocked.
         let hobs = HubObs()
         let hub = try await s.openHub(observer: hobs)

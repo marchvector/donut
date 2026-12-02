@@ -15,6 +15,8 @@ use russh::{ChannelMsg, Disconnect, Pty as PtyMode};
 use tokio::sync::{mpsc, Mutex};
 
 pub use sig::{der_to_ssh_ecdsa, fingerprint};
+/// Re-exported so subsystem users (SFTP) name the same channel types.
+pub use russh;
 
 #[derive(Debug, thiserror::Error)]
 pub enum SshError {
@@ -194,6 +196,13 @@ impl Session {
             None => ch.request_shell(true).await?,
         }
         Ok(Pty::spawn(ch))
+    }
+
+    /// Open a subsystem channel (e.g. `sftp`) as a byte stream.
+    pub async fn open_subsystem(&self, name: &str) -> Result<russh::ChannelStream<client::Msg>, SshError> {
+        let ch = self.handle.channel_open_session().await?;
+        ch.request_subsystem(true, name).await?;
+        Ok(ch.into_stream())
     }
 
     /// Open a raw exec channel for a line protocol (e.g. `hc connect`).

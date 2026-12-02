@@ -4,6 +4,7 @@ import SwiftUI
 enum Route: Hashable {
     case host(UUID)
     case terminal(UUID, command: String?)
+    case files(UUID)
 }
 
 /// `donut://host/<uuid>` opens a host; `donut://host/<uuid>/agent/<address>` opens that agent;
@@ -18,6 +19,7 @@ func parseRoute(_ url: URL, hosts: [Host]) -> [Route]? {
         guard isValidAddress(address: address) else { return nil }
         return [.host(id), .terminal(id, command: attachCommand(address: address))]
     case "shell": return [.host(id), .terminal(id, command: nil)]
+    case "files": return [.host(id), .files(id)]
     default: return [.host(id)]
     }
 }
@@ -64,6 +66,8 @@ struct HostsScreen: View {
                     if let h = store.hosts.first(where: { $0.id == id }) { HostScreen(host: h) }
                 case .terminal(let id, let command):
                     if let h = store.hosts.first(where: { $0.id == id }) { TerminalScreen(host: h, command: command) }
+                case .files(let id):
+                    if let h = store.hosts.first(where: { $0.id == id }) { FilesRoot(host: h) }
                 }
             }
             .onOpenURL { url in if let r = parseRoute(url, hosts: store.hosts) { path = r } }
