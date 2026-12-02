@@ -1,0 +1,24 @@
+name: Donut
+options:
+  bundleIdPrefix: dev.donut
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  Donut:
+    type: application
+    platform: iOS
+    sources:
+      - Donut
+      - path: Generated/DonutCore.swift
+    dependencies:
+      - framework: Generated/DonutCore.xcframework
+    info:
+      path: Donut/Info.plist
+      properties:
+        CFBundleDisplayName: donut
+        UILaunchScreen: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.donut.app
+        SWIFT_VERSION: "5.10"
+        OTHER_LDFLAGS: ["-lc++"]

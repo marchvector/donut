@@ -1,0 +1,12 @@
+/target
+.build*/
+ios/build/
+ios/*.xcodeproj
+ios/Generated/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/jniLibs/
+android/app/src/main/java/uniffi/
+.DS_Store
