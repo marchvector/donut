@@ -82,8 +82,9 @@ struct HostEditor: View {
                         get: { host.startCommand ?? "" },
                         set: { host.startCommand = $0.isEmpty ? nil : $0 }))
                         .font(Theme.mono).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    Toggle("Use mosh", isOn: $host.useMosh)
                 } footer: {
-                    Text("`hc` opens the herdr agent picker; leave empty for a login shell.")
+                    Text("`hc` opens the herdr agent picker; leave empty for a login shell. mosh keeps the session through network changes and sleep; it needs mosh-server on the host and falls back to SSH without it.")
                 }
                 Section("Host key") {
                     if let pin = host.pin {

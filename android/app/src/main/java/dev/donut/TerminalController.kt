@@ -31,6 +31,10 @@ class TerminalController(private var host: Host, private val onPin: (String) -> 
     var title by mutableStateOf(""); private set
     /** Bumped per core update; the grid view redraws on change. */
     var frame by mutableIntStateOf(0); private set
+    /** Seconds since mosh last heard the server; null when healthy. */
+    var staleSeconds by mutableStateOf<UInt?>(null); private set
+    var notice by mutableStateOf<String?>(null)
+    var isMosh = false; private set
     var ctrl by mutableStateOf(Sticky.OFF)
     var alt by mutableStateOf(Sticky.OFF)
 
@@ -45,7 +49,20 @@ class TerminalController(private var host: Host, private val onPin: (String) -> 
         try {
             val s = SshSession.connect(host.target, KeystoreSigner.loadOrCreate())
             ssh = s
-            terminal = s.openTerminal(cols, rows, host.startCommand, Observer())
+            val observer = Observer()
+            if (host.useMosh) {
+                try {
+                    terminal = s.openMosh(cols, rows, host.startCommand, observer)
+                    isMosh = true
+                    s.close(); ssh = null // mosh carries the session from here
+                } catch (e: DonutException.Network) {
+                    notice = "mosh unavailable, using SSH: ${e.message}"
+                }
+            }
+            if (terminal == null) {
+                terminal = s.openTerminal(cols, rows, host.startCommand, observer)
+                isMosh = false
+            }
             phase = Phase.Live
         } catch (e: DonutException.HostKeyUnpinned) {
             phase = Phase.ConfirmPin(e.fingerprint)
@@ -66,8 +83,11 @@ class TerminalController(private var host: Host, private val onPin: (String) -> 
 
     suspend fun disconnect() {
         terminal?.close(); ssh?.close()
-        terminal = null; ssh = null
+        terminal = null; ssh = null; staleSeconds = null
     }
+
+    /** Network changed or app resumed: mosh rebinds at once instead of waiting out the silence. */
+    fun networkChanged() { if (isMosh) terminal?.roam() }
 
     fun resize(c: Int, r: Int) {
         if (c <= 0 || r <= 0 || (c.toUShort() == cols && r.toUShort() == rows)) return
@@ -106,6 +126,7 @@ class TerminalController(private var host: Host, private val onPin: (String) -> 
         }
         override fun onTitle(title: String) { main.post { this@TerminalController.title = title } }
         override fun onBell() {}
+        override fun onConnection(staleSeconds: UInt?) { main.post { this@TerminalController.staleSeconds = staleSeconds } }
         override fun onExit(exitStatus: UInt?) {
             main.post { phase = Phase.Ended(exitStatus?.let { "exited $it" } ?: "connection closed") }
         }

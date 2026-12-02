@@ -792,6 +792,7 @@ name = "donut-ffi"
 version = "0.1.0"
 dependencies = [
  "donut-hc",
+ "donut-mosh",
  "donut-ssh",
  "donut-term",
  "serde_json",

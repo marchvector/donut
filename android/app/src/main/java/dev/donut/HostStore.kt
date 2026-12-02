@@ -18,6 +18,8 @@ data class Host(
     val pin: String? = null,
     /** Run instead of the login shell, e.g. `hc` (agent picker) or `hc attach t3`. */
     val startCommand: String? = null,
+    /** Prefer mosh (roams, survives sleep); falls back to SSH when the host has no mosh-server. */
+    val useMosh: Boolean = true,
 ) {
     val target get() = HostTarget(host, port.toUShort(), user, pin)
     val subtitle get() = "$user@$host" + if (port == 22) "" else ":$port"
@@ -25,6 +27,7 @@ data class Host(
     fun toJson() = JSONObject().apply {
         put("id", id); put("name", name); put("host", host); put("port", port); put("user", user)
         home?.let { put("home", it) }; pin?.let { put("pin", it) }; startCommand?.let { put("startCommand", it) }
+        put("useMosh", useMosh)
     }
 
     companion object {
@@ -33,6 +36,7 @@ data class Host(
             port = o.optInt("port", 22), user = o.getString("user"),
             home = o.optString("home").ifEmpty { null }, pin = o.optString("pin").ifEmpty { null },
             startCommand = o.optString("startCommand").ifEmpty { null },
+            useMosh = o.optBoolean("useMosh", true),
         )
     }
 }

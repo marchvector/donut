@@ -16,6 +16,11 @@ final class TerminalController {
 
     private(set) var phase: Phase = .idle
     private(set) var title = ""
+    /// Set while mosh hasn't heard from the server (seconds), nil when healthy.
+    private(set) var staleSeconds: UInt32?
+    /// Non-fatal note to show once (e.g. mosh unavailable, fell back to SSH).
+    var notice: String?
+    private(set) var isMosh = false
     /// Bumped on every core update; the view redraws when it changes.
     private(set) var frame = 0
     let mods = StickyMods()
@@ -39,7 +44,21 @@ final class TerminalController {
             let ssh = try await SshSession.connect(target: host.target, signer: key)
             self.ssh = ssh
             let observer = Observer(self)
-            terminal = try await ssh.openTerminal(cols: size.cols, rows: size.rows, command: host.startCommand, observer: observer)
+            if host.useMosh {
+                do {
+                    terminal = try await ssh.openMosh(cols: size.cols, rows: size.rows, command: host.startCommand, observer: observer)
+                    isMosh = true
+                    // mosh carries the session from here; drop the TCP connection.
+                    await ssh.close()
+                    self.ssh = nil
+                } catch DonutError.Network(let why) {
+                    notice = "mosh unavailable, using SSH: \(why)"
+                }
+            }
+            if terminal == nil {
+                terminal = try await ssh.openTerminal(cols: size.cols, rows: size.rows, command: host.startCommand, observer: observer)
+                isMosh = false
+            }
             phase = .live
         } catch DonutError.HostKeyUnpinned(let fp) {
             phase = .confirmPin(fp)
@@ -60,7 +79,14 @@ final class TerminalController {
     func disconnect() async {
         terminal?.close()
         await ssh?.close()
-        terminal = nil; ssh = nil
+        terminal = nil; ssh = nil; staleSeconds = nil
+    }
+
+    /// Network path changed or app came back to the foreground.
+    func networkChanged() {
+        if isMosh { terminal?.roam() } else if case .live = phase, ssh?.isClosed() == true {
+            phase = .ended("connection lost")
+        }
     }
 
     func resize(cols: UInt16, rows: UInt16) {
@@ -95,6 +121,7 @@ final class TerminalController {
 
     fileprivate func updated() { frame &+= 1 }
     fileprivate func titled(_ t: String) { title = t }
+    fileprivate func connection(_ stale: UInt32?) { staleSeconds = stale }
     fileprivate func exited(_ code: UInt32?) {
         phase = .ended(code.map { "exited \($0)" } ?? "connection closed")
     }
@@ -130,6 +157,7 @@ private final class Observer: TerminalObserver, @unchecked Sendable {
 
     func onTitle(title: String) { DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.owner?.titled(title) } } }
     func onBell() { DispatchQueue.main.async { UINotificationFeedbackGenerator().notificationOccurred(.warning) } }
+    func onConnection(staleSeconds: UInt32?) { DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.owner?.connection(staleSeconds) } } }
     func onExit(exitStatus: UInt32?) { DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.owner?.exited(exitStatus) } } }
 }
 

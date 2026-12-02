@@ -137,6 +137,10 @@ fun HostEditor(initial: Host, onDismiss: () -> Unit, onSave: (Host) -> Unit) {
                 OutlinedTextField(h.user, { h = h.copy(user = it.trim()) }, label = { Text("User") })
                 OutlinedTextField(h.startCommand ?: "", { h = h.copy(startCommand = it.ifEmpty { null }) },
                     label = { Text("Start command (e.g. hc)") })
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Use mosh", Modifier.weight(1f))
+                    Switch(checked = h.useMosh, onCheckedChange = { h = h.copy(useMosh = it) })
+                }
                 Text(h.pin ?: "Host key not pinned; you'll confirm it on first connect.",
                     fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
             }

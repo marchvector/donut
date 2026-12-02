@@ -4,7 +4,7 @@ import Observation
 /// A saved server. Nothing here is secret: the pin is a public fingerprint and the private key
 /// lives in the Secure Enclave (DeviceKey).
 struct Host: Codable, Identifiable, Hashable {
-    var id = UUID()
+    var id: UUID
     var name: String
     var host: String
     var port: UInt16 = 22
@@ -13,6 +13,29 @@ struct Host: Codable, Identifiable, Hashable {
     var pin: String?
     /// Run instead of the login shell, e.g. `hc` (agent picker) or `hc attach t3`.
     var startCommand: String?
+    /// Prefer mosh (roams, survives sleep); falls back to SSH when the host has no mosh-server.
+    var useMosh: Bool = true
+
+    enum CodingKeys: String, CodingKey { case id, name, host, port, user, home, pin, startCommand, useMosh }
+
+    init(id: UUID = UUID(), name: String, host: String, port: UInt16 = 22, user: String, home: String? = nil,
+         pin: String? = nil, startCommand: String? = nil, useMosh: Bool = true) {
+        self.id = id; self.name = name; self.host = host; self.port = port; self.user = user
+        self.home = home; self.pin = pin; self.startCommand = startCommand; self.useMosh = useMosh
+    }
+
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        host = try c.decode(String.self, forKey: .host)
+        port = try c.decodeIfPresent(UInt16.self, forKey: .port) ?? 22
+        user = try c.decode(String.self, forKey: .user)
+        home = try c.decodeIfPresent(String.self, forKey: .home)
+        pin = try c.decodeIfPresent(String.self, forKey: .pin)
+        startCommand = try c.decodeIfPresent(String.self, forKey: .startCommand)
+        useMosh = try c.decodeIfPresent(Bool.self, forKey: .useMosh) ?? true
+    }
 
     var target: HostTarget { HostTarget(host: host, port: port, user: user, hostKeyPin: pin) }
     var subtitle: String { "\(user)@\(host)\(port == 22 ? "" : ":\(port)")" }

@@ -1,6 +1,8 @@
 package dev.donut
 
 import android.content.ClipboardManager
+import android.net.ConnectivityManager
+import android.net.Network
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -24,6 +26,17 @@ fun TerminalScreen(host: Host, onPin: (String) -> Unit, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(controller) { controller.connect() }
     DisposableEffect(controller) { onDispose { scope.launch { controller.disconnect() } } }
+    val context = LocalContext.current
+    DisposableEffect(controller) {
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            private var first = true
+            override fun onAvailable(network: Network) { if (first) first = false else controller.networkChanged() }
+            override fun onLost(network: Network) = controller.networkChanged()
+        }
+        cm.registerDefaultNetworkCallback(cb)
+        onDispose { cm.unregisterNetworkCallback(cb) }
+    }
 
     Column(Modifier.fillMaxSize().background(Color(TerminalGridView.BACKGROUND)).systemBarsPadding().imePadding()) {
         Text(controller.title.ifEmpty { host.name }, Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -54,6 +67,17 @@ fun TerminalScreen(host: Host, onPin: (String) -> Unit, onClose: () -> Unit) {
                         update = { v -> controller.frame; v.refresh() },
                         modifier = Modifier.fillMaxSize(),
                     )
+                    controller.staleSeconds?.let {
+                        Text("No contact for ${it}s; mosh will catch up", Modifier.align(Alignment.TopCenter).padding(8.dp)
+                            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                    controller.notice?.let { n ->
+                        LaunchedEffect(n) { kotlinx.coroutines.delay(5000); controller.notice = null }
+                        Text(n, Modifier.align(Alignment.TopCenter).padding(8.dp)
+                            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)).padding(8.dp),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
                     if (p is Phase.Ended) {
                         Row(Modifier.align(Alignment.BottomCenter).padding(12.dp)
                             .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp)).padding(10.dp),

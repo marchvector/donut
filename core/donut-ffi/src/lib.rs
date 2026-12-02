@@ -98,6 +98,8 @@ pub trait TerminalObserver: Send + Sync {
     fn on_bell(&self);
     /// The remote side ended. `exit_status` is absent when the channel dropped without one.
     fn on_exit(&self, exit_status: Option<u32>);
+    /// mosh only: seconds since the server was last heard (show a banner), or None once it's back.
+    fn on_connection(&self, stale_seconds: Option<u32>);
 }
 
 // ---------------------------------------------------------------- records
@@ -237,6 +239,8 @@ fn to_key(k: &TermKey) -> Option<donut_term::Key> {
 #[derive(uniffi::Object)]
 pub struct SshSession {
     inner: Arc<donut_ssh::Session>,
+    /// The host as the user named it; mosh's UDP goes to the same place.
+    host: String,
 }
 
 #[uniffi::export]
@@ -249,6 +253,7 @@ impl SshSession {
         signer: Arc<dyn DeviceSigner>,
     ) -> Result<Arc<SshSession>, DonutError> {
         on_runtime(async move {
+            let host = target.host.clone();
             let t = donut_ssh::Target {
                 host: target.host,
                 port: target.port,
@@ -256,7 +261,7 @@ impl SshSession {
                 host_key_pin: target.host_key_pin,
             };
             let session = donut_ssh::Session::connect(&t, &SignerBridge(signer)).await?;
-            Ok(Arc::new(SshSession { inner: Arc::new(session) }))
+            Ok(Arc::new(SshSession { inner: Arc::new(session), host }))
         })
         .await
     }
@@ -271,7 +276,8 @@ impl SshSession {
         .await
     }
 
-    /// Open an interactive terminal: the login shell, or `command` (e.g. `hc attach t3`).
+    /// Open an interactive terminal over the SSH channel: the login shell, or `command`
+    /// (e.g. `hc attach t3`).
     pub async fn open_terminal(
         &self,
         cols: u16,
@@ -282,7 +288,40 @@ impl SshSession {
         let s = self.inner.clone();
         on_runtime(async move {
             let pty = Arc::new(s.open_pty(cols, rows, command.as_deref()).await?);
-            Ok(TerminalSession::start(pty, cols, rows, observer))
+            Ok(TerminalSession::start_ssh(pty, cols, rows, observer))
+        })
+        .await
+    }
+
+    /// Start `mosh-server` over this SSH connection and switch to UDP. The SSH session is no
+    /// longer needed afterwards (close it to save battery); the mosh session roams on its own.
+    pub async fn open_mosh(
+        &self,
+        cols: u16,
+        rows: u16,
+        command: Option<String>,
+        observer: Arc<dyn TerminalObserver>,
+    ) -> Result<Arc<TerminalSession>, DonutError> {
+        let (s, host) = (self.inner.clone(), self.host.clone());
+        on_runtime(async move {
+            let out = s.exec(&donut_mosh::server_command(command.as_deref())).await?;
+            let text = String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
+            let info = donut_mosh::parse_connect(&text).ok_or_else(|| DonutError::Network {
+                message: if text.contains("not found") {
+                    "mosh-server is not installed on the host (brew install mosh / apt install mosh)".into()
+                } else {
+                    format!("mosh-server did not start: {}", text.trim())
+                },
+            })?;
+            let addr = tokio::net::lookup_host((host.as_str(), info.port))
+                .await
+                .map_err(|e| DonutError::Network { message: e.to_string() })?
+                .next()
+                .ok_or_else(|| DonutError::Network { message: format!("cannot resolve {host}") })?;
+            let client = donut_mosh::MoshClient::connect(addr, &info.key, cols, rows)
+                .await
+                .map_err(|e| DonutError::Network { message: e.to_string() })?;
+            Ok(TerminalSession::start_mosh(Arc::new(client), cols, rows, observer))
         })
         .await
     }
@@ -297,14 +336,19 @@ impl SshSession {
     }
 }
 
+enum Transport {
+    Ssh(Arc<donut_ssh::Pty>),
+    Mosh(Arc<donut_mosh::MoshClient>),
+}
+
 #[derive(uniffi::Object)]
 pub struct TerminalSession {
-    pty: Arc<donut_ssh::Pty>,
+    transport: Transport,
     term: Arc<Mutex<Terminal>>,
 }
 
 impl TerminalSession {
-    fn start(
+    fn start_ssh(
         pty: Arc<donut_ssh::Pty>,
         cols: u16,
         rows: u16,
@@ -316,17 +360,12 @@ impl TerminalSession {
             loop {
                 match p.recv().await {
                     PtyEvent::Data(bytes) => {
-                        let res = t.lock().unwrap().feed(&bytes);
-                        if !res.reply.is_empty() {
-                            let _ = p.write(res.reply);
+                        let mut res = t.lock().unwrap().feed(&bytes);
+                        let reply = std::mem::take(&mut res.reply);
+                        if !reply.is_empty() {
+                            let _ = p.write(reply);
                         }
-                        if let Some(title) = res.title {
-                            observer.on_title(title);
-                        }
-                        if res.bell {
-                            observer.on_bell();
-                        }
-                        observer.on_update();
+                        notify(&observer, res);
                     }
                     PtyEvent::Exit(code) => {
                         observer.on_exit(Some(code));
@@ -344,7 +383,40 @@ impl TerminalSession {
                 }
             }
         });
-        Arc::new(TerminalSession { pty, term })
+        Arc::new(TerminalSession { transport: Transport::Ssh(pty), term })
+    }
+
+    fn start_mosh(
+        client: Arc<donut_mosh::MoshClient>,
+        cols: u16,
+        rows: u16,
+        observer: Arc<dyn TerminalObserver>,
+    ) -> Arc<Self> {
+        let term = Arc::new(Mutex::new(Terminal::new(cols, rows, 10_000)));
+        let (c, t) = (client.clone(), term.clone());
+        RUNTIME.spawn(async move {
+            use donut_mosh::{HostEvent, MoshEvent};
+            loop {
+                match c.recv().await {
+                    // The server's own emulator answers terminal queries; replies are dropped here.
+                    MoshEvent::Host(HostEvent::Bytes(b)) => {
+                        let res = t.lock().unwrap().feed(&b);
+                        notify(&observer, res);
+                    }
+                    MoshEvent::Host(HostEvent::Resize { cols, rows }) => {
+                        t.lock().unwrap().resize(cols, rows);
+                        observer.on_update();
+                    }
+                    MoshEvent::Host(HostEvent::EchoAck(_)) => {}
+                    MoshEvent::Stale(d) => observer.on_connection(d.map(|d| d.as_secs() as u32)),
+                    MoshEvent::Closed => {
+                        observer.on_exit(None);
+                        return;
+                    }
+                }
+            }
+        });
+        Arc::new(TerminalSession { transport: Transport::Mosh(client), term })
     }
 
     fn send(&self, bytes: Vec<u8>) -> Result<(), DonutError> {
@@ -352,8 +424,21 @@ impl TerminalSession {
             return Ok(());
         }
         self.term.lock().unwrap().scroll_to_bottom();
-        Ok(self.pty.write(bytes)?)
+        match &self.transport {
+            Transport::Ssh(p) => Ok(p.write(bytes)?),
+            Transport::Mosh(c) => c.send_keys(bytes).map_err(|_| DonutError::Closed),
+        }
     }
+}
+
+fn notify(observer: &Arc<dyn TerminalObserver>, res: donut_term::FeedResult) {
+    if let Some(title) = res.title {
+        observer.on_title(title);
+    }
+    if res.bell {
+        observer.on_bell();
+    }
+    observer.on_update();
 }
 
 #[uniffi::export]
@@ -365,6 +450,11 @@ impl TerminalSession {
     /// Visible screen as plain lines (copy-all, accessibility).
     pub fn text(&self) -> Vec<String> {
         self.term.lock().unwrap().text()
+    }
+
+    /// True when this session runs over mosh (UDP, roams, survives sleep).
+    pub fn is_mosh(&self) -> bool {
+        matches!(self.transport, Transport::Mosh(_))
     }
 
     /// A key from the key bar or a hardware keyboard.
@@ -387,8 +477,22 @@ impl TerminalSession {
     }
 
     pub fn resize(&self, cols: u16, rows: u16) -> Result<(), DonutError> {
-        self.term.lock().unwrap().resize(cols, rows);
-        Ok(self.pty.resize(cols, rows)?)
+        match &self.transport {
+            Transport::Ssh(p) => {
+                self.term.lock().unwrap().resize(cols, rows);
+                Ok(p.resize(cols, rows)?)
+            }
+            // The grid follows the server's Resize so diffs always land on a matching screen.
+            Transport::Mosh(c) => c.resize(cols, rows).map_err(|_| DonutError::Closed),
+        }
+    }
+
+    /// Network changed (Wi-Fi <-> cellular, wake from sleep): rebind now instead of waiting for
+    /// the silence timeout. No-op over SSH.
+    pub fn roam(&self) {
+        if let Transport::Mosh(c) = &self.transport {
+            let _ = c.roam();
+        }
     }
 
     /// Scroll the viewport into history (positive = older).
@@ -397,7 +501,12 @@ impl TerminalSession {
     }
 
     pub fn close(&self) {
-        let _ = self.pty.eof();
+        match &self.transport {
+            Transport::Ssh(p) => {
+                let _ = p.eof();
+            }
+            Transport::Mosh(c) => c.close(),
+        }
     }
 }
 

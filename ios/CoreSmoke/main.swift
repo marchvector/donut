@@ -9,6 +9,7 @@ final class Observer: TerminalObserver, @unchecked Sendable {
     func onTitle(title: String) {}
     func onBell() {}
     func onExit(exitStatus: UInt32?) { exited = true; updates.signal() }
+    func onConnection(staleSeconds: UInt32?) {}
 }
 
 func waitFor(_ term: TerminalSession, _ obs: Observer, _ needle: String) {
@@ -53,6 +54,21 @@ Task {
         let green = snap.rows.flatMap(\.runs).first { $0.text.hasPrefix("donut testsshd") }
         print("styled run:", green.map { "\($0.text.prefix(14)) fg=\($0.fg.r),\($0.fg.g),\($0.fg.b) bold=\($0.bold)" } ?? "scrolled off")
         print(term.text().joined(separator: "\n"))
+        // mosh leg: testsshd launches a loopback mosh-server; we switch to UDP and type through it.
+        let mobs = Observer()
+        let mosh = try await s.openMosh(cols: 50, rows: 8, command: "ignored", observer: mobs)
+        precondition(mosh.isMosh())
+        waitFor(mosh, mobs, "donut mosh ok")
+        try mosh.sendText(text: "over-udp\r")
+        waitFor(mosh, mobs, "over-udp")
+        mosh.roam()
+        try mosh.sendText(text: "roamed\r")
+        waitFor(mosh, mobs, "roamed")
+        try mosh.sendKey(key: .char(c: "d"), mods: KeyMods(ctrl: true, alt: false, shift: false))
+        let deadline = Date().addingTimeInterval(5)
+        while !mobs.exited && Date() < deadline { _ = mobs.updates.wait(timeout: .now() + 0.2) }
+        precondition(mobs.exited, "mosh session did not shut down")
+        print("mosh: output, typing, roam, shutdown ok")
         await s.close()
         print("SMOKE OK")
     } catch {

@@ -282,7 +282,7 @@ impl Loop {
                         self.send_state().await;
                         let until = tokio::time::Instant::now() + Duration::from_millis(500);
                         while let Ok(Ok(n)) = tokio::time::timeout_at(until, self.socket.recv(&mut buf)).await {
-                            if !self.receive(&buf[..n].to_vec()) { break; }
+                            if !self.receive(&buf[..n]) { break; }
                         }
                         let _ = self.events.send(MoshEvent::Closed);
                         return;

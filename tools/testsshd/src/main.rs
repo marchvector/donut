@@ -46,7 +46,25 @@ impl server::Handler for Srv {
 
     async fn exec_request(&mut self, ch: ChannelId, data: &[u8], s: &mut Session) -> Result<(), Self::Error> {
         s.channel_success(ch)?;
-        s.data(ch, format!("exec: {}\n", String::from_utf8_lossy(data)).into_bytes())?;
+        let cmd = String::from_utf8_lossy(data).to_string();
+        if cmd.starts_with("mosh-server new") {
+            // Fixed command on loopback: the client's requested command is deliberately ignored.
+            let out = std::process::Command::new("mosh-server")
+                .args(["new", "-i", "127.0.0.1", "-l", "LANG=en_US.UTF-8", "--", "/bin/sh", "-c",
+                       "printf 'donut mosh ok\\n'; stty -echo; cat"])
+                .env("LANG", "en_US.UTF-8")
+                .output();
+            let text = match out {
+                Ok(o) => [o.stdout, o.stderr].concat(),
+                Err(e) => format!("mosh-server: not found ({e})\n").into_bytes(),
+            };
+            s.data(ch, text)?;
+            s.exit_status_request(ch, 0)?;
+            s.eof(ch)?;
+            s.close(ch)?;
+            return Ok(());
+        }
+        s.data(ch, format!("exec: {cmd}\n").into_bytes())?;
         s.exit_status_request(ch, 0)?;
         s.eof(ch)?;
         s.close(ch)?;

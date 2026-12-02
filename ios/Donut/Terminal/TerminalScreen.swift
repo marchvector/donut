@@ -1,3 +1,4 @@
+import Network
 import SwiftUI
 
 struct TerminalScreen: View {
@@ -25,6 +26,8 @@ struct TerminalScreen: View {
             await controller?.connect()
         }
         .onDisappear { Task { await controller?.disconnect() } }
+        .onChange(of: scenePhase) { _, p in if p == .active { controller?.networkChanged() } }
+        .task { for await _ in NetworkChanges.stream() { controller?.networkChanged() } }
     }
 
     @ViewBuilder
@@ -39,6 +42,16 @@ struct TerminalScreen: View {
             ZStack(alignment: .bottom) {
                 TerminalGrid(controller: c)
                     .ignoresSafeArea(.container, edges: .bottom)
+                if let stale = c.staleSeconds, case .live = c.phase {
+                    Label("No contact for \(stale)s; mosh will catch up", systemImage: "antenna.radiowaves.left.and.right.slash")
+                        .font(.footnote).padding(8).background(.thinMaterial, in: .capsule).padding()
+                        .frame(maxHeight: .infinity, alignment: .top)
+                }
+                if let n = c.notice {
+                    Text(n).font(.footnote).padding(8).background(.thinMaterial, in: .rect(cornerRadius: 8)).padding()
+                        .frame(maxHeight: .infinity, alignment: .top)
+                        .task { try? await Task.sleep(for: .seconds(5)); c.notice = nil }
+                }
                 if case .ended(let why) = c.phase {
                     HStack {
                         Text(why).font(.footnote)
@@ -75,6 +88,22 @@ struct TerminalScreen: View {
             } actions: {
                 Button("Retry") { Task { await c.connect() } }
             }
+        }
+    }
+}
+
+/// Emits when the device's network path changes (Wi-Fi <-> cellular, VPN up/down).
+enum NetworkChanges {
+    static func stream() -> AsyncStream<Void> {
+        AsyncStream { cont in
+            let monitor = NWPathMonitor()
+            var first = true
+            monitor.pathUpdateHandler = { _ in
+                if first { first = false; return }
+                cont.yield()
+            }
+            monitor.start(queue: DispatchQueue(label: "donut.netpath"))
+            cont.onTermination = { _ in monitor.cancel() }
         }
     }
 }
