@@ -15,8 +15,10 @@ struct Host: Codable, Identifiable, Hashable {
     var startCommand: String?
     /// Prefer mosh (roams, survives sleep); falls back to SSH when the host has no mosh-server.
     var useMosh: Bool = true
+    /// hc's core id, learned on connect; push notifications name the host by it.
+    var coreId: String?
 
-    enum CodingKeys: String, CodingKey { case id, name, host, port, user, home, pin, startCommand, useMosh }
+    enum CodingKeys: String, CodingKey { case id, name, host, port, user, home, pin, startCommand, useMosh, coreId }
 
     init(id: UUID = UUID(), name: String, host: String, port: UInt16 = 22, user: String, home: String? = nil,
          pin: String? = nil, startCommand: String? = nil, useMosh: Bool = true) {
@@ -35,6 +37,7 @@ struct Host: Codable, Identifiable, Hashable {
         pin = try c.decodeIfPresent(String.self, forKey: .pin)
         startCommand = try c.decodeIfPresent(String.self, forKey: .startCommand)
         useMosh = try c.decodeIfPresent(Bool.self, forKey: .useMosh) ?? true
+        coreId = try c.decodeIfPresent(String.self, forKey: .coreId)
     }
 
     var target: HostTarget { HostTarget(host: host, port: port, user: user, hostKeyPin: pin) }
@@ -62,6 +65,11 @@ final class HostStore {
     func setPin(_ pin: String, for id: UUID) {
         guard let i = hosts.firstIndex(where: { $0.id == id }) else { return }
         hosts[i].pin = pin
+    }
+
+    func setCoreId(_ core: String, for id: UUID) {
+        guard !core.isEmpty, let i = hosts.firstIndex(where: { $0.id == id }), hosts[i].coreId != core else { return }
+        hosts[i].coreId = core
     }
 
     private func save() {

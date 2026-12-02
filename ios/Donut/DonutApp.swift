@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct DonutApp: App {
+    @UIApplicationDelegateAdaptor(PushDelegate.self) private var push
     @State private var hosts = HostStore()
     @State private var lock = AppLock()
     @Environment(\.scenePhase) private var phase

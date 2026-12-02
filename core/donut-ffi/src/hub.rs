@@ -146,6 +146,8 @@ fn org_snapshot(doc: &donut_org::TeamsDoc, terms: &[donut_hc::HcTerminal]) -> Or
 #[derive(uniffi::Object)]
 pub struct HcHub {
     session: Arc<Session>,
+    /// hc's core id (from hello): push payloads carry it so the app finds the right host.
+    core_id: String,
     table: Arc<Mutex<Table>>,
     requests: Arc<tokio::sync::Mutex<Option<LineChannel>>>,
     next_id: AtomicU64,
@@ -212,8 +214,10 @@ impl HcHub {
             return Err(DonutError::Network { message: "unsupported hc protocol generation".into() });
         }
         let (stop, stop_rx) = tokio::sync::watch::channel(false);
+        let core_id = hello.get("core").and_then(|c| c.get("id")).and_then(|i| i.as_str()).unwrap_or("").to_owned();
         let hub = Arc::new(HcHub {
             session,
+            core_id,
             table: Arc::new(Mutex::new(Table::default())),
             requests: Arc::new(tokio::sync::Mutex::new(Some(req))),
             next_id: AtomicU64::new(10),
@@ -372,6 +376,30 @@ impl HcHub {
             let sftp = donut_sftp::Sftp::over_ssh(&session).await?;
             let (bytes, truncated) = sftp.read_tail(&path, 512 * 1024).await?;
             Ok(crate::transcript::parse(&bytes, truncated, limit.clamp(1, 500) as usize))
+        })
+        .await
+    }
+
+    pub fn core_id(&self) -> String {
+        self.core_id.clone()
+    }
+
+    /// Add (or refresh) this phone in the host's `~/.config/donut/devices.json`, which
+    /// donut-notifier reads to know where to push. Merges by token; written atomically.
+    pub async fn register_device(&self, platform: String, token: String, label: String, env: String) -> Result<(), DonutError> {
+        let session = self.session.clone();
+        on_runtime(async move {
+            let sftp = donut_sftp::Sftp::over_ssh(&session).await?;
+            let _ = sftp.mkdir(".config/donut").await;
+            let path = ".config/donut/devices.json";
+            let mut list: Vec<serde_json::Value> = match sftp.read(path, 1024 * 1024).await {
+                Ok(b) => serde_json::from_slice(&b).unwrap_or_default(),
+                Err(_) => vec![],
+            };
+            list.retain(|d| d["token"] != token.as_str() && !(d["label"] == label.as_str() && d["platform"] == platform.as_str()));
+            list.push(json!({"platform": platform, "token": token, "label": label, "env": env}));
+            let body = serde_json::to_vec_pretty(&list).unwrap_or_default();
+            Ok(sftp.write_atomic(path, &body).await?)
         })
         .await
     }

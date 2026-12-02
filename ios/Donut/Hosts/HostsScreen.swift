@@ -82,12 +82,25 @@ struct HostsScreen: View {
                 }
             }
             .onOpenURL { url in if let r = parseRoute(url, hosts: store.hosts) { path = r } }
+            .onReceive(NotificationCenter.default.publisher(for: PushDelegate.tapped)) { n in
+                guard let core = n.userInfo?["core"] as? String, let address = n.userInfo?["address"] as? String,
+                      isValidAddress(address: address),
+                      let h = store.hosts.first(where: { $0.coreId == core }) else { return }
+                path = [.host(h.id), .chat(h.id, address: address)]
+            }
             #if DEBUG
             // Simulator automation: `simctl launch <dev> dev.donut.app --open-url donut://…`
             .task {
                 let args = ProcessInfo.processInfo.arguments
                 if let i = args.firstIndex(of: "--open-url"), i + 1 < args.count,
                    let url = URL(string: args[i + 1]), let r = parseRoute(url, hosts: store.hosts) { path = r }
+                // `--push-tap '{"donut":{"core":…,"address":…}}'` simulates tapping a notification.
+                if let i = args.firstIndex(of: "--push-tap"), i + 1 < args.count,
+                   let data = args[i + 1].data(using: .utf8),
+                   let info = try? JSONSerialization.jsonObject(with: data) as? [AnyHashable: Any] {
+                    try? await Task.sleep(for: .milliseconds(300))
+                    PushDelegate.route(info)
+                }
             }
             #endif
             .toolbar {

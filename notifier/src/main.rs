@@ -1,0 +1,143 @@
+//! donut-notifier daemon. Config: ~/.config/donut/notifier.toml; devices: devices.json beside it.
+//! Usage: donut-notifier            (run; launchd keeps it alive)
+//!        donut-notifier --test     (send one test push to every device and exit)
+//!        donut-notifier --dry-run  (watch hc and print what would be pushed; needs no config)
+
+use std::time::{Duration, Instant};
+
+use donut_notifier::apns::{payload, Apns, Outcome};
+use donut_notifier::config::{config_dir, Config};
+use donut_notifier::devices;
+use donut_notifier::watch::{Alert, Watcher};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+#[tokio::main]
+async fn main() {
+    if std::env::args().any(|a| a == "--dry-run") {
+        loop {
+            if let Err(e) = dry_run().await {
+                eprintln!("donut-notifier: {e}");
+            }
+            tokio::time::sleep(Duration::from_secs(2)).await;
+        }
+    }
+    let dir = config_dir();
+    let cfg_text = std::fs::read_to_string(dir.join("notifier.toml")).unwrap_or_else(|e| {
+        eprintln!("donut-notifier: can't read {}: {e}", dir.join("notifier.toml").display());
+        std::process::exit(2);
+    });
+    let cfg = Config::parse(&cfg_text).unwrap_or_else(|e| {
+        eprintln!("donut-notifier: bad notifier.toml: {e}");
+        std::process::exit(2);
+    });
+    let Some(apns_cfg) = cfg.apns.clone() else {
+        eprintln!("donut-notifier: no [apns] section; nothing to push to");
+        std::process::exit(2);
+    };
+    let mut apns = Apns::new(&apns_cfg).unwrap_or_else(|e| {
+        eprintln!("donut-notifier: {e}");
+        std::process::exit(2);
+    });
+    let devices_path = dir.join("devices.json");
+
+    if std::env::args().any(|a| a == "--test") {
+        let alert = Alert { address: "t0".into(), name: "donut".into(), kind: None, blocked_now: 0 };
+        let sent = push(&mut apns, &devices_path, &alert, "test", cfg.private()).await;
+        println!("test push sent to {sent} device(s)");
+        return;
+    }
+
+    let mut backoff = Duration::from_secs(1);
+    loop {
+        match run_once(&cfg, &mut apns, &devices_path).await {
+            Ok(()) => backoff = Duration::from_secs(1),
+            Err(e) => eprintln!("donut-notifier: {e}; reconnecting in {backoff:?}"),
+        }
+        tokio::time::sleep(backoff).await;
+        backoff = (backoff * 2).min(Duration::from_secs(30));
+    }
+}
+
+async fn run_once(cfg: &Config, apns: &mut Apns, devices_path: &std::path::Path) -> Result<(), String> {
+    let mut child = tokio::process::Command::new("sh")
+        .args(["-c", &format!("{}exec hc connect", donut_hc::PATH_PREFIX)])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|e| format!("can't start hc: {e}"))?;
+    let mut stdin = child.stdin.take().unwrap();
+    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+    stdin.write_all(donut_hc::hello(1).as_bytes()).await.map_err(|e| e.to_string())?;
+    stdin
+        .write_all(donut_hc::request(2, "events.subscribe", serde_json::json!({})).as_bytes())
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let mut core = String::new();
+    let mut watcher = Watcher::new(Duration::from_secs(cfg.quiet_seconds));
+    loop {
+        let line = tokio::time::timeout(Duration::from_secs(45), lines.next_line())
+            .await
+            .map_err(|_| "no heartbeat from hc".to_string())?
+            .map_err(|e| e.to_string())?
+            .ok_or("hc closed the connection")?;
+        let Ok(msg) = donut_hc::parse_line(&line) else { continue };
+        if let donut_hc::Message::Response { id: 1, result } = &msg {
+            core = result["core"]["id"].as_str().unwrap_or("").to_owned();
+            continue;
+        }
+        let alerts = watcher.apply(&msg, Instant::now()).map_err(|_| "event gap; resubscribing".to_string())?;
+        for a in alerts {
+            let n = push(apns, devices_path, &a, &core, cfg.private()).await;
+            eprintln!("donut-notifier: {} blocked → {n} device(s)", a.address);
+        }
+    }
+}
+
+async fn push(apns: &mut Apns, devices_path: &std::path::Path, alert: &Alert, core: &str, private: bool) -> usize {
+    let body = payload(alert, core, private);
+    let mut sent = 0;
+    let mut dead = vec![];
+    for d in devices::load(devices_path).into_iter().filter(|d| d.platform == "ios") {
+        match apns.send(&d.token, &body, &alert.address).await {
+            Outcome::Sent => sent += 1,
+            Outcome::Unregistered => dead.push(d.token),
+            Outcome::Failed(why) => eprintln!("donut-notifier: push to {} failed: {why}", d.label),
+        }
+    }
+    if let Err(e) = devices::remove(devices_path, &dead) {
+        eprintln!("donut-notifier: couldn't prune dead tokens: {e}");
+    }
+    sent
+}
+
+/// Read-only: subscribe like the daemon and print alerts instead of pushing.
+async fn dry_run() -> Result<(), String> {
+    let mut child = tokio::process::Command::new("sh")
+        .args(["-c", &format!("{}exec hc connect", donut_hc::PATH_PREFIX)])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    let mut stdin = child.stdin.take().unwrap();
+    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+    stdin.write_all(donut_hc::hello(1).as_bytes()).await.map_err(|e| e.to_string())?;
+    stdin.write_all(donut_hc::request(2, "events.subscribe", serde_json::json!({})).as_bytes()).await.map_err(|e| e.to_string())?;
+    let mut w = Watcher::new(Duration::from_secs(60));
+    let mut primed = false;
+    while let Some(line) = lines.next_line().await.map_err(|e| e.to_string())? {
+        let Ok(msg) = donut_hc::parse_line(&line) else { continue };
+        let alerts = w.apply(&msg, Instant::now()).map_err(|_| "event gap".to_string())?;
+        if !primed && !w.table.terminals.is_empty() {
+            primed = true;
+            let agents = w.table.agents();
+            println!("watching {} agents ({} blocked now; those don't alert)", agents.len(), agents.iter().filter(|a| a.is_blocked()).count());
+        }
+        for a in alerts {
+            println!("WOULD PUSH: {}", payload(&a, "dry-run", false)["aps"]["alert"]["body"]);
+        }
+    }
+    Ok(())
+}

@@ -1,0 +1,117 @@
+//! Turns the hc event stream into "this agent just became blocked" moments.
+
+use std::collections::{HashMap, HashSet};
+use std::time::{Duration, Instant};
+
+use donut_hc::{Applied, HcTerminal, Message, Table};
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Alert {
+    pub address: String,
+    pub name: String,
+    /// permission, question or auth.
+    pub kind: Option<String>,
+    /// How many agents are blocked right now (the badge).
+    pub blocked_now: u32,
+}
+
+pub struct Watcher {
+    pub table: Table,
+    blocked: HashSet<String>,
+    last_push: HashMap<String, Instant>,
+    quiet: Duration,
+    /// The first snapshot only records state: no pushes for agents already blocked at start.
+    primed: bool,
+}
+
+impl Watcher {
+    pub fn new(quiet: Duration) -> Watcher {
+        Watcher { table: Table::default(), blocked: HashSet::new(), last_push: HashMap::new(), quiet, primed: false }
+    }
+
+    /// Apply one message; returns alerts for agents that newly became blocked. `Err` asks the
+    /// caller to resubscribe (gap in the stream).
+    pub fn apply(&mut self, msg: &Message, now: Instant) -> Result<Vec<Alert>, ()> {
+        let changed = match msg {
+            Message::Response { result, .. } if result.get("terminals").is_some() => {
+                let terminals = result["terminals"].as_array().cloned().unwrap_or_default();
+                self.table.snapshot(result.get("seq").and_then(|s| s.as_u64()).unwrap_or(0), &terminals);
+                true
+            }
+            m => match self.table.apply(m) {
+                Applied::Changed => true,
+                Applied::Unchanged => false,
+                Applied::NeedsSnapshot => return Err(()),
+            },
+        };
+        if !changed {
+            return Ok(vec![]);
+        }
+        let now_blocked: HashSet<String> =
+            self.table.agents().into_iter().filter(|t| t.is_blocked()).map(|t| t.address.clone()).collect();
+        let mut alerts = vec![];
+        if self.primed {
+            for addr in now_blocked.difference(&self.blocked) {
+                if self.last_push.get(addr).is_some_and(|t| now.duration_since(*t) < self.quiet) {
+                    continue;
+                }
+                let t: &HcTerminal = &self.table.terminals[addr];
+                self.last_push.insert(addr.clone(), now);
+                alerts.push(Alert {
+                    address: addr.clone(),
+                    name: t.display_name(),
+                    kind: t.status.as_ref().and_then(|s| s.kind.clone()),
+                    blocked_now: now_blocked.len() as u32,
+                });
+            }
+        }
+        self.primed = true;
+        self.blocked = now_blocked;
+        alerts.sort_by(|a, b| a.address.cmp(&b.address));
+        Ok(alerts)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use donut_hc::parse_line;
+
+    fn ev(seq: u64, t: &str, state: &str) -> Message {
+        parse_line(&format!(
+            r#"{{"jsonrpc":"2.0","method":"event","params":{{"seq":{seq},"terminal":"{t}","type":"status","data":{{"status":{{"app":"claude","state":"{state}","kind":"question"}}}}}}}}"#
+        ))
+        .unwrap()
+    }
+
+    fn snapshot() -> Message {
+        parse_line(r#"{"id":2,"jsonrpc":"2.0","result":{"seq":10,"terminals":[
+            {"address":"t1","name":"web-lead","state":"live","status":{"app":"claude","state":"working"}},
+            {"address":"t2","name":"ops","state":"live","status":{"app":"claude","state":"blocked","kind":"permission"}},
+            {"address":"t3","name":"zsh","state":"live","status":null}]}}"#.replace('\n', "").as_str()).unwrap()
+    }
+
+    #[test]
+    fn pushes_only_on_transition_into_blocked() {
+        let t0 = Instant::now();
+        let mut w = Watcher::new(Duration::from_secs(60));
+        assert_eq!(w.apply(&snapshot(), t0).unwrap(), vec![], "already-blocked t2 at start is not news");
+        let a = w.apply(&ev(11, "t1", "blocked"), t0).unwrap();
+        assert_eq!(a.len(), 1);
+        assert_eq!((a[0].address.as_str(), a[0].name.as_str(), a[0].kind.as_deref(), a[0].blocked_now), ("t1", "web-lead", Some("question"), 2));
+        assert_eq!(w.apply(&ev(12, "t1", "blocked"), t0).unwrap(), vec![], "still blocked: no repeat");
+    }
+
+    #[test]
+    fn quiet_period_and_gaps() {
+        let t0 = Instant::now();
+        let mut w = Watcher::new(Duration::from_secs(60));
+        w.apply(&snapshot(), t0).unwrap();
+        assert_eq!(w.apply(&ev(11, "t1", "blocked"), t0).unwrap().len(), 1);
+        w.apply(&ev(12, "t1", "working"), t0).unwrap();
+        assert!(w.apply(&ev(13, "t1", "blocked"), t0 + Duration::from_secs(5)).unwrap().is_empty(), "flapping is quieted");
+        w.apply(&ev(14, "t1", "working"), t0).unwrap();
+        assert_eq!(w.apply(&ev(15, "t1", "blocked"), t0 + Duration::from_secs(61)).unwrap().len(), 1);
+        assert!(w.apply(&ev(99, "t1", "working"), t0).is_err(), "a seq gap asks for a resubscribe");
+    }
+}

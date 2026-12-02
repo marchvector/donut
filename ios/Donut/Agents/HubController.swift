@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import Observation
 
 /// The herdr dashboard for one host: SSH + HcHub, kept while the host screen is open.
@@ -16,10 +17,12 @@ final class HubController {
     private(set) var hub: HcHub?
     private var host: Host
     private let onPin: (String) -> Void
+    private let onCore: (String) -> Void
 
-    init(host: Host, onPin: @escaping (String) -> Void) {
+    init(host: Host, onPin: @escaping (String) -> Void, onCore: @escaping (String) -> Void = { _ in }) {
         self.host = host
         self.onPin = onPin
+        self.onCore = onCore
     }
 
     var needsYou: [AgentRow] { agents.filter(\.blocked) }
@@ -34,6 +37,14 @@ final class HubController {
                 hub = try await ssh.openHub(observer: Obs(self))
                 refresh()
                 phase = .live
+                if let hub {
+                    onCore(hub.coreId())
+                    if let token = PushDelegate.token {
+                        // Best effort: a host without write access to ~/.config just won't push.
+                        try? await hub.registerDevice(platform: "ios", token: token,
+                                                      label: UIDevice.current.name, env: PushDelegate.environment)
+                    }
+                }
             } catch DonutError.Network(let why) {
                 phase = .noHc(why)
             }

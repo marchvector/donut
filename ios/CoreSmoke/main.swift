@@ -83,6 +83,10 @@ Task {
         let peek = try await hub.readScreen(address: "t1", lines: 20)
         precondition(peek.contains("fake screen of t1"), peek)
         precondition(hub.attachCommand(address: "t1").hasSuffix("exec hc attach t1'"))
+        try await hub.registerDevice(platform: "ios", token: "abcd1234", label: "smoke", env: "sandbox")
+        try await hub.registerDevice(platform: "ios", token: "beef5678", label: "smoke", env: "sandbox")
+        let devs = String(decoding: try await files.read(path: pathJoin(dir: home, name: ".config/donut/devices.json")), as: UTF8.self)
+        precondition(devs.contains("beef5678") && !devs.contains("abcd1234"), "re-registering replaces the phone's old token: \(devs)")
         hub.close()
         print("hub: \(agents.count) agents, needs-you \(hub.needsYou()), peek ok")
 

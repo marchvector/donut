@@ -64,7 +64,8 @@ struct HostScreen: View {
         .task {
             if hub == nil {
                 let id = host.id
-                hub = HubController(host: current) { [store] in store.setPin($0, for: id) }
+                hub = HubController(host: current, onPin: { [store] in store.setPin($0, for: id) },
+                                    onCore: { [store] in store.setCoreId($0, for: id) })
                 await hub?.start()
             }
         }
