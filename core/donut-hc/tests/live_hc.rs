@@ -34,6 +34,7 @@ fn live_snapshot_models_real_terminals() {
     }
     drop(stdin);
     let _ = child.kill();
+    let _ = child.wait();
     let agents = table.agents();
     println!("live: {} terminals, {} agents, {} blocked", table.terminals.len(), agents.len(), agents.iter().filter(|a| a.is_blocked()).count());
     for a in agents.iter().take(5) {

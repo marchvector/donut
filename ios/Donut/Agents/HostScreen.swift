@@ -1,0 +1,103 @@
+import SwiftUI
+
+/// A host's home: herdr agents (Needs you first) when hc is there, plus a plain shell.
+struct HostScreen: View {
+    @Environment(HostStore.self) private var store
+    let host: Host
+    @State private var hub: HubController?
+    /// The stored copy (picks up a pin trusted on this screen).
+    private var current: Host { store.hosts.first { $0.id == host.id } ?? host }
+    @State private var peeking: AgentRow?
+    @State private var peekText = ""
+
+    var body: some View {
+        List {
+            if let hub {
+                switch hub.phase {
+                case .connecting:
+                    HStack { ProgressView(); Text("Connecting…").foregroundStyle(Theme.dim) }
+                case .confirmPin(let fp):
+                    Section {
+                        Text(verbatim: fp).font(Theme.monoSmall).textSelection(.enabled)
+                        Button("Trust and connect") { Task { await hub.trust(fp) } }
+                    } header: { Text("First connection to \(host.host)") }
+                    footer: { Text("Compare with `ssh-keygen -l -E sha256 -f /etc/ssh/ssh_host_ed25519_key.pub` on the host.") }
+                case .failed(let why):
+                    Section { Text(why); Button("Retry") { Task { await hub.start() } } }
+                case .noHc(let why):
+                    Section { Text("No herdr on this host (\(why)). The shell still works.").foregroundStyle(Theme.dim) }
+                case .live:
+                    if let p = hub.problem {
+                        Label(p, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
+                    }
+                    if !hub.needsYou.isEmpty {
+                        Section("Needs you") { ForEach(hub.needsYou, id: \.address) { row($0, hub) } }
+                    }
+                    Section("Agents") {
+                        if hub.others.isEmpty { Text("No other agents running").foregroundStyle(Theme.dim) }
+                        ForEach(hub.others, id: \.address) { row($0, hub) }
+                    }
+                }
+            }
+            Section {
+                NavigationLink { TerminalScreen(host: current, command: nil) } label: {
+                    Label("Shell", systemImage: "terminal")
+                }
+                if hub?.phase == .live {
+                    NavigationLink { TerminalScreen(host: current, command: hub?.attachCommand(nil)) } label: {
+                        Label("hc picker", systemImage: "list.bullet.rectangle")
+                    }
+                }
+            }
+        }
+        .navigationTitle(host.name)
+        .refreshable { await hub?.stop(); await hub?.start() }
+        .task {
+            if hub == nil {
+                let id = host.id
+                hub = HubController(host: current) { [store] in store.setPin($0, for: id) }
+                await hub?.start()
+            }
+        }
+        .onDisappear { Task { await hub?.stop(); hub = nil } }
+        .sheet(item: $peeking) { a in
+            NavigationStack {
+                ScrollView { Text(peekText).font(Theme.monoSmall).frame(maxWidth: .infinity, alignment: .leading).padding() }
+                    .navigationTitle(a.name).navigationBarTitleDisplayMode(.inline)
+                    .task { peekText = "…"; peekText = await hub?.peek(a.address) ?? "" }
+            }
+            .presentationDetents([.medium, .large])
+        }
+    }
+
+    private func row(_ a: AgentRow, _ hub: HubController) -> some View {
+        NavigationLink { TerminalScreen(host: current, command: hub.attachCommand(a.address)) } label: {
+            HStack(spacing: 10) {
+                Circle().fill(color(a)).frame(width: 9, height: 9)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(a.name).lineLimit(1)
+                    Text(subtitle(a)).font(.caption).foregroundStyle(Theme.dim).lineLimit(1)
+                }
+            }
+        }
+        .contextMenu { Button("Peek", systemImage: "eye") { peeking = a } }
+        .swipeActions(edge: .leading) { Button("Peek") { peeking = a }.tint(.indigo) }
+    }
+
+    private func subtitle(_ a: AgentRow) -> String {
+        var s = a.blocked ? "blocked · \(a.blockedKind ?? "needs input")" : a.state
+        if let m = a.message, !m.isEmpty { s += " · \(m)" }
+        return s
+    }
+
+    private func color(_ a: AgentRow) -> Color {
+        switch a.state {
+        case "blocked": .orange
+        case "working": .green
+        case "error": .red
+        default: .gray
+        }
+    }
+}
+
+extension AgentRow: Identifiable { public var id: String { address } }

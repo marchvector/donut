@@ -5,6 +5,8 @@ struct TerminalScreen: View {
     @Environment(HostStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
     let host: Host
+    /// Overrides the host's start command (e.g. `hc attach t3`).
+    var command: String? = nil
     @State private var controller: TerminalController?
 
     var body: some View {
@@ -21,7 +23,9 @@ struct TerminalScreen: View {
         .task {
             if controller == nil {
                 let id = host.id
-                controller = TerminalController(host: host) { [store] pin in store.setPin(pin, for: id) }
+                var h = host
+                if let command { h.startCommand = command }
+                controller = TerminalController(host: h) { [store] pin in store.setPin(pin, for: id) }
             }
             await controller?.connect()
         }

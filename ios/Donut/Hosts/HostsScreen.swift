@@ -35,7 +35,7 @@ struct HostsScreen: View {
                 }
             }
             .navigationTitle("donut")
-            .navigationDestination(for: Host.self) { TerminalScreen(host: $0) }
+            .navigationDestination(for: Host.self) { HostScreen(host: $0) }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { showKey = true } label: { Image(systemName: "key") }

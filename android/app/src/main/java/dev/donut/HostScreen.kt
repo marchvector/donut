@@ -1,0 +1,93 @@
+package dev.donut
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import uniffi.donut_ffi.AgentRow
+
+/** A host's home: herdr agents (Needs you first) when hc is there, plus a plain shell. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -> Unit, onBack: () -> Unit) {
+    val hub = remember(host.id) { HubController(host, onPin) }
+    val scope = rememberCoroutineScope()
+    var peeking by remember { mutableStateOf<AgentRow?>(null) }
+    var peekText by remember { mutableStateOf("") }
+    LaunchedEffect(hub) { hub.start() }
+    DisposableEffect(hub) { onDispose { scope.launch { hub.stop() } } }
+
+    Scaffold(topBar = { TopAppBar(title = { Text(host.name) }, navigationIcon = { TextButton(onClick = onBack) { Text("Back") } }) }) { pad ->
+        LazyColumn(Modifier.padding(pad)) {
+            when (val p = hub.phase) {
+                HubPhase.Connecting -> item { ListItem(headlineContent = { Text("Connecting…") }) }
+                is HubPhase.ConfirmPin -> item {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("First connection to ${host.host}", style = MaterialTheme.typography.titleMedium)
+                        Text(p.fingerprint, fontFamily = FontFamily.Monospace)
+                        Button(onClick = { scope.launch { hub.trust(p.fingerprint) } }) { Text("Trust and connect") }
+                    }
+                }
+                is HubPhase.Failed -> item { ListItem(headlineContent = { Text(p.why) }, trailingContent = {
+                    TextButton(onClick = { scope.launch { hub.start() } }) { Text("Retry") } }) }
+                is HubPhase.NoHc -> item { ListItem(headlineContent = { Text("No herdr on this host (${p.why}). The shell still works.") }) }
+                HubPhase.Live -> {
+                    hub.problem?.let { pr -> item { ListItem(headlineContent = { Text(pr, color = Color(0xFFFFA500)) }) } }
+                    val (blocked, others) = hub.agents.partition { it.blocked }
+                    if (blocked.isNotEmpty()) {
+                        item { Text("Needs you", Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp), style = MaterialTheme.typography.labelLarge) }
+                        items(blocked, key = { it.address }) { a ->
+                            AgentItem(a, onOpen = { onOpen(hub.attachCommand(a.address)) }, onPeek = { peeking = a })
+                        }
+                    }
+                    item { Text("Agents", Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp), style = MaterialTheme.typography.labelLarge) }
+                    items(others, key = { it.address }) { a ->
+                        AgentItem(a, onOpen = { onOpen(hub.attachCommand(a.address)) }, onPeek = { peeking = a })
+                    }
+                }
+            }
+            item { HorizontalDivider() }
+            item { ListItem(headlineContent = { Text("Shell") }, modifier = Modifier.combinedClickable(onClick = { onOpen(null) })) }
+            if (hub.phase == HubPhase.Live) item {
+                ListItem(headlineContent = { Text("hc picker") }, modifier = Modifier.combinedClickable(onClick = { onOpen(hub.attachCommand(null)) }))
+            }
+        }
+    }
+
+    peeking?.let { a ->
+        LaunchedEffect(a.address) { peekText = "…"; peekText = hub.peek(a.address) }
+        ModalBottomSheet(onDismissRequest = { peeking = null }) {
+            Text(a.name, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium)
+            Text(peekText, Modifier.padding(16.dp).verticalScroll(rememberScrollState()), fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AgentItem(a: AgentRow, onOpen: () -> Unit, onPeek: () -> Unit) {
+    val color = when (a.state) { "blocked" -> Color(0xFFFFA500); "working" -> Color(0xFF4CAF50); "error" -> Color.Red; else -> Color.Gray }
+    val sub = buildString {
+        append(if (a.blocked) "blocked · ${a.blockedKind ?: "needs input"}" else a.state)
+        a.message?.takeIf { it.isNotEmpty() }?.let { append(" · $it") }
+    }
+    ListItem(
+        leadingContent = { Box(Modifier.size(10.dp).background(color, CircleShape)) },
+        headlineContent = { Text(a.name, maxLines = 1) },
+        supportingContent = { Text(sub, maxLines = 1) },
+        modifier = Modifier.combinedClickable(onClick = onOpen, onLongClick = onPeek),
+    )
+}

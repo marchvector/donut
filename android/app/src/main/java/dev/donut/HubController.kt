@@ -1,0 +1,61 @@
+package dev.donut
+
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import uniffi.donut_ffi.AgentRow
+import uniffi.donut_ffi.DonutException
+import uniffi.donut_ffi.HcHub
+import uniffi.donut_ffi.HubObserver
+import uniffi.donut_ffi.SshSession
+
+sealed interface HubPhase {
+    data object Connecting : HubPhase
+    data class ConfirmPin(val fingerprint: String) : HubPhase
+    data object Live : HubPhase
+    data class NoHc(val why: String) : HubPhase
+    data class Failed(val why: String) : HubPhase
+}
+
+/** The herdr dashboard for one host: SSH + HcHub while the host screen is open. */
+class HubController(private var host: Host, private val onPin: (String) -> Unit) {
+    var phase by mutableStateOf<HubPhase>(HubPhase.Connecting); private set
+    var agents by mutableStateOf<List<AgentRow>>(emptyList()); private set
+    var problem by mutableStateOf<String?>(null); private set
+    private var ssh: SshSession? = null
+    private var hub: HcHub? = null
+    private val main = Handler(Looper.getMainLooper())
+
+    suspend fun start() {
+        phase = HubPhase.Connecting
+        try {
+            val s = SshSession.connect(host.target, KeystoreSigner.loadOrCreate())
+            ssh = s
+            try {
+                hub = s.openHub(object : HubObserver {
+                    override fun onAgentsChanged() { main.post { agents = hub?.agents() ?: emptyList() } }
+                    override fun onHubStatus(problem: String?) { main.post { this@HubController.problem = problem } }
+                })
+                agents = hub?.agents() ?: emptyList()
+                phase = HubPhase.Live
+            } catch (e: DonutException.Network) {
+                phase = HubPhase.NoHc(e.message ?: "hc unavailable")
+            }
+        } catch (e: DonutException.HostKeyUnpinned) {
+            phase = HubPhase.ConfirmPin(e.fingerprint)
+        } catch (e: Exception) {
+            phase = HubPhase.Failed(e.message ?: e.toString())
+        }
+    }
+
+    suspend fun trust(fp: String) { host = host.copy(pin = fp); onPin(fp); start() }
+
+    suspend fun stop() { hub?.close(); ssh?.close(); hub = null; ssh = null }
+
+    suspend fun peek(address: String): String =
+        runCatching { hub?.readScreen(address, 60u) }.getOrNull() ?: "Couldn't read the screen."
+
+    fun attachCommand(address: String?): String = hub?.attachCommand(address) ?: "hc"
+}

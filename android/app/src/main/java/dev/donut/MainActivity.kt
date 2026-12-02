@@ -42,13 +42,22 @@ class MainActivity : ComponentActivity() {
         val store = HostStore(applicationContext)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Accent)) {
-                var open by remember { mutableStateOf<Host?>(null) }
-                val current = open
-                if (current == null) {
-                    HostsScreen(store) { open = it }
-                } else {
-                    BackHandler { open = null }
-                    TerminalScreen(current, onPin = { store.setPin(current.id, it) }, onClose = { open = null })
+                var openId by remember { mutableStateOf<String?>(null) }
+                // null = no terminal; "" = shell; else the command (e.g. hc attach t3)
+                var terminal by remember { mutableStateOf<String?>(null) }
+                val current = store.hosts.firstOrNull { it.id == openId }
+                when {
+                    current == null -> HostsScreen(store) { openId = it.id }
+                    terminal != null -> {
+                        BackHandler { terminal = null }
+                        val h = current.copy(startCommand = terminal!!.ifEmpty { null })
+                        TerminalScreen(h, onPin = { store.setPin(current.id, it) }, onClose = { terminal = null })
+                    }
+                    else -> {
+                        BackHandler { openId = null }
+                        HostScreen(current, onPin = { store.setPin(current.id, it) },
+                            onOpen = { cmd -> terminal = cmd ?: "" }, onBack = { openId = null })
+                    }
                 }
             }
         }

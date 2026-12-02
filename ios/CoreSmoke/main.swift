@@ -21,6 +21,12 @@ func waitFor(_ term: TerminalSession, _ obs: Observer, _ needle: String) {
     fatalError("never saw \(needle): \(term.text())")
 }
 
+final class HubObs: HubObserver, @unchecked Sendable {
+    let changed = DispatchSemaphore(value: 0)
+    func onAgentsChanged() { changed.signal() }
+    func onHubStatus(problem: String?) { if let problem { print("hub status:", problem) } }
+}
+
 let args = CommandLine.arguments
 let port = UInt16(args[1])!
 let pin = args[2]
@@ -54,6 +60,20 @@ Task {
         let green = snap.rows.flatMap(\.runs).first { $0.text.hasPrefix("donut testsshd") }
         print("styled run:", green.map { "\($0.text.prefix(14)) fg=\($0.fg.r),\($0.fg.g),\($0.fg.b) bold=\($0.bold)" } ?? "scrolled off")
         print(term.text().joined(separator: "\n"))
+        // hub leg: fake hc in testsshd replays the list fixture, then t1 turns blocked.
+        let hobs = HubObs()
+        let hub = try await s.openHub(observer: hobs)
+        let deadline0 = Date().addingTimeInterval(5)
+        while hub.needsYou() < 2 && Date() < deadline0 { _ = hobs.changed.wait(timeout: .now() + 0.2) }
+        let agents = hub.agents()
+        precondition(hub.needsYou() == 2, "expected rory + t1 blocked, got \(agents.map { ($0.address, $0.state) })")
+        precondition(agents.first?.blocked == true && agents.allSatisfy { $0.address != "t3" })
+        let peek = try await hub.readScreen(address: "t1", lines: 20)
+        precondition(peek.contains("fake screen of t1"), peek)
+        precondition(hub.attachCommand(address: "t1").hasSuffix("exec hc attach t1'"))
+        hub.close()
+        print("hub: \(agents.count) agents, needs-you \(hub.needsYou()), peek ok")
+
         // mosh leg: testsshd launches a loopback mosh-server; we switch to UDP and type through it.
         let mobs = Observer()
         let mosh = try await s.openMosh(cols: 50, rows: 8, command: "ignored", observer: mobs)

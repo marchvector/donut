@@ -10,14 +10,50 @@ use russh::{Channel, ChannelId};
 
 const HOST_KEY: &str = include_str!("../../../core/donut-ssh/tests/fixtures/host_ed25519");
 
-#[derive(Clone)]
-struct Srv;
+const LIST: &str = include_str!("../../../core/donut-hc/tests/fixtures/list.json");
+
+/// Per-connection state: which channels are a fake `hc connect`, with their partial input line.
+#[derive(Clone, Default)]
+struct Srv {
+    fake_hc: std::collections::HashMap<ChannelId, Vec<u8>>,
+}
 
 impl server::Server for Srv {
     type Handler = Self;
     fn new_client(&mut self, _: Option<std::net::SocketAddr>) -> Self {
-        Srv
+        Srv::default()
     }
+}
+
+/// A fake hc: answers hello / events.subscribe (snapshot from the fixture, then one status
+/// event making t1 blocked) / terminal.read. Never runs or reaches the real hc.
+fn fake_hc_reply(line: &str, ch: ChannelId, s: &mut Session) -> Result<(), russh::Error> {
+    let Ok(req) = serde_json::from_str::<serde_json::Value>(line) else { return Ok(()) };
+    let id = req["id"].clone();
+    let reply = |result: serde_json::Value| format!("{}\n", serde_json::json!({"id": id, "jsonrpc": "2.0", "result": result}));
+    match req["method"].as_str().unwrap_or("") {
+        "hello" => s.data(ch, reply(serde_json::json!({"generation": 1, "version": "fake", "framed": false})).into_bytes())?,
+        "events.subscribe" => {
+            let list: serde_json::Value = serde_json::from_str(LIST).unwrap();
+            let terminals = list["result"]["terminals"].clone();
+            s.data(ch, reply(serde_json::json!({"seq": 100, "channel": null, "terminals": terminals})).into_bytes())?;
+            let handle = s.handle();
+            tokio::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+                let ev = serde_json::json!({"jsonrpc": "2.0", "method": "event", "params": {
+                    "seq": 101, "terminal": "t1", "type": "status",
+                    "data": {"status": {"app": "claude", "state": "blocked", "kind": "question", "msg": "Pick one"}}}});
+                let _ = handle.data(ch, format!("{ev}\n").into_bytes()).await;
+            });
+        }
+        "terminal.read" => {
+            let text = format!("fake screen of {}\n> ", req["params"]["terminal"].as_str().unwrap_or("?"));
+            s.data(ch, reply(serde_json::json!({"complete": true, "how": "screen", "text": text})).into_bytes())?
+        }
+        m => s.data(ch, format!("{}\n", serde_json::json!({"id": id, "jsonrpc": "2.0",
+            "error": {"code": -32000, "message": "refused", "data": {"kind": "refused"}}, "method": m})).into_bytes())?,
+    }
+    Ok(())
 }
 
 impl server::Handler for Srv {
@@ -47,6 +83,10 @@ impl server::Handler for Srv {
     async fn exec_request(&mut self, ch: ChannelId, data: &[u8], s: &mut Session) -> Result<(), Self::Error> {
         s.channel_success(ch)?;
         let cmd = String::from_utf8_lossy(data).to_string();
+        if cmd == donut_hc::connect_command() {
+            self.fake_hc.insert(ch, Vec::new());
+            return Ok(());
+        }
         if cmd.starts_with("mosh-server new") {
             // Fixed command on loopback: the client's requested command is deliberately ignored.
             let out = std::process::Command::new("mosh-server")
@@ -72,6 +112,14 @@ impl server::Handler for Srv {
     }
 
     async fn data(&mut self, ch: ChannelId, data: &[u8], s: &mut Session) -> Result<(), Self::Error> {
+        if let Some(buf) = self.fake_hc.get_mut(&ch) {
+            buf.extend_from_slice(data);
+            while let Some(i) = buf.iter().position(|&b| b == b'\n') {
+                let line: Vec<u8> = buf.drain(..=i).collect();
+                fake_hc_reply(&String::from_utf8_lossy(&line), ch, s)?;
+            }
+            return Ok(());
+        }
         let echo: Vec<u8> = data.iter().flat_map(|&b| if b == b'\r' { b"\r\n$ ".to_vec() } else { vec![b] }).collect();
         s.data(ch, echo)?;
         Ok(())
@@ -91,5 +139,5 @@ async fn main() {
     let config = Arc::new(server::Config { keys: vec![key], ..Default::default() });
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await.unwrap();
     println!("listening 127.0.0.1:{port}");
-    Srv.run_on_socket(config, &listener).await.unwrap();
+    Srv::default().run_on_socket(config, &listener).await.unwrap();
 }

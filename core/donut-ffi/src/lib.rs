@@ -7,7 +7,9 @@
 uniffi::setup_scaffolding!();
 
 mod enrol;
+mod hub;
 mod predict;
+pub use hub::{AgentRow, HcHub, HubObserver};
 pub use enrol::{parse_enrolment, Enrolment};
 
 use std::sync::{Arc, LazyLock, Mutex};
@@ -335,6 +337,13 @@ impl SshSession {
             Ok(TerminalSession::start_mosh(Arc::new(client), cols, rows, observer))
         })
         .await
+    }
+
+    /// Start the herdr dashboard feed (agents, Needs you) over this connection. Needs `hc` on
+    /// the host; uses a full-shell key, not herdr-mobile's hc-gate.
+    pub async fn open_hub(&self, observer: Arc<dyn HubObserver>) -> Result<Arc<HcHub>, DonutError> {
+        let s = self.inner.clone();
+        on_runtime(async move { HcHub::start(s, observer).await }).await
     }
 
     pub fn is_closed(&self) -> bool {
