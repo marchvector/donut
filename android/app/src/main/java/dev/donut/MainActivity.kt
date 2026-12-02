@@ -45,9 +45,11 @@ class MainActivity : ComponentActivity() {
                 var openId by remember { mutableStateOf<String?>(null) }
                 // null = no terminal; "" = shell; else the command (e.g. hc attach t3)
                 var terminal by remember { mutableStateOf<String?>(null) }
+                var browsing by remember { mutableStateOf(false) }
                 val current = store.hosts.firstOrNull { it.id == openId }
                 when {
                     current == null -> HostsScreen(store) { openId = it.id }
+                    browsing -> FilesScreen(current) { browsing = false }
                     terminal != null -> {
                         BackHandler { terminal = null }
                         val h = current.copy(startCommand = terminal!!.ifEmpty { null })
@@ -56,7 +58,7 @@ class MainActivity : ComponentActivity() {
                     else -> {
                         BackHandler { openId = null }
                         HostScreen(current, onPin = { store.setPin(current.id, it) },
-                            onOpen = { cmd -> terminal = cmd ?: "" }, onBack = { openId = null })
+                            onOpen = { cmd -> terminal = cmd ?: "" }, onFiles = { browsing = true }, onBack = { openId = null })
                     }
                 }
             }

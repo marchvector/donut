@@ -21,7 +21,7 @@ import uniffi.donut_ffi.AgentRow
 /** A host's home: herdr agents (Needs you first) when hc is there, plus a plain shell. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -> Unit, onBack: () -> Unit) {
+fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -> Unit, onFiles: () -> Unit, onBack: () -> Unit) {
     val hub = remember(host.id) { HubController(host, onPin) }
     val scope = rememberCoroutineScope()
     var peeking by remember { mutableStateOf<AgentRow?>(null) }
@@ -60,6 +60,7 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
             }
             item { HorizontalDivider() }
             item { ListItem(headlineContent = { Text("Shell") }, modifier = Modifier.combinedClickable(onClick = { onOpen(null) })) }
+            item { ListItem(headlineContent = { Text("Files") }, modifier = Modifier.combinedClickable(onClick = onFiles)) }
             if (hub.phase == HubPhase.Live) item {
                 ListItem(headlineContent = { Text("hc picker") }, modifier = Modifier.combinedClickable(onClick = { onOpen(hub.attachCommand(null)) }))
             }
