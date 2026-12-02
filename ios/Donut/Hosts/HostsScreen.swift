@@ -5,6 +5,7 @@ enum Route: Hashable {
     case host(UUID)
     case terminal(UUID, command: String?)
     case files(UUID)
+    case company(UUID)
 }
 
 /// `donut://host/<uuid>` opens a host; `donut://host/<uuid>/agent/<address>` opens that agent;
@@ -20,6 +21,7 @@ func parseRoute(_ url: URL, hosts: [Host]) -> [Route]? {
         return [.host(id), .terminal(id, command: attachCommand(address: address))]
     case "shell": return [.host(id), .terminal(id, command: nil)]
     case "files": return [.host(id), .files(id)]
+    case "company": return [.host(id), .company(id)]
     default: return [.host(id)]
     }
 }
@@ -68,6 +70,8 @@ struct HostsScreen: View {
                     if let h = store.hosts.first(where: { $0.id == id }) { TerminalScreen(host: h, command: command) }
                 case .files(let id):
                     if let h = store.hosts.first(where: { $0.id == id }) { FilesRoot(host: h) }
+                case .company(let id):
+                    if let h = store.hosts.first(where: { $0.id == id }) { CompanyRoot(host: h) }
                 }
             }
             .onOpenURL { url in if let r = parseRoute(url, hosts: store.hosts) { path = r } }
@@ -156,6 +160,7 @@ struct HostEditor: View {
 
 struct DeviceKeySheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppLock.self) private var lock
     @State private var line = ""
     @State private var hardware = false
 
@@ -170,6 +175,11 @@ struct DeviceKeySheet: View {
                     Text(hardware ? "Secure Enclave key" : "Software key (Simulator)")
                 } footer: {
                     Text("Append this line to ~/.ssh/authorized_keys on each host. The private key never leaves this phone.")
+                }
+                Section {
+                    Toggle("Lock with Face ID", isOn: Binding(get: { lock.enabled }, set: { lock.enabled = $0 }))
+                } footer: {
+                    Text(lock.unavailable ?? "Locks at launch and after a minute in the background.")
                 }
             }
             .navigationTitle("This phone's key")

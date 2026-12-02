@@ -3,13 +3,24 @@ import SwiftUI
 @main
 struct DonutApp: App {
     @State private var hosts = HostStore()
+    @State private var lock = AppLock()
+    @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
-            HostsScreen()
-                .environment(hosts)
-                .preferredColorScheme(.dark)
-                .tint(Theme.accent)
+            ZStack {
+                HostsScreen()
+                    .environment(hosts)
+                    .environment(lock)
+                // Covers content in the app switcher too, not just when locked.
+                if lock.locked || phase != .active && lock.enabled { LockOverlay(lock: lock) }
+            }
+            .preferredColorScheme(.dark)
+            .tint(Theme.accent)
+            .onChange(of: phase) { _, p in lock.phaseChanged(p) }
+            #if DEBUG
+            .task { if ProcessInfo.processInfo.arguments.contains("--no-lock") { lock.enabled = false; await lock.unlock() } }
+            #endif
         }
     }
 }

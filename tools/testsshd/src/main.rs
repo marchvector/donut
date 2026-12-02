@@ -21,8 +21,15 @@ struct Srv {
 }
 
 /// Sandbox the dev sftp subsystem serves (never the real home directory).
+const TEAMS: &str = include_str!("../../../core/donut-org/tests/fixtures/teams.json");
+
 fn sftp_root() -> std::path::PathBuf {
     let d = std::env::temp_dir().join("donut-testsshd-files");
+    let teams = d.join(".config/herdr-app/teams");
+    if !teams.join("teams.json").exists() {
+        std::fs::create_dir_all(&teams).unwrap();
+        std::fs::write(teams.join("teams.json"), TEAMS).unwrap();
+    }
     if !d.exists() {
         std::fs::create_dir_all(d.join("projects/demo")).unwrap();
         std::fs::write(d.join("README.md"), "# donut test files\n\nEdit me from the phone.\n").unwrap();

@@ -30,6 +30,11 @@ struct HostScreen: View {
                     if let p = hub.problem {
                         Label(p, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
                     }
+                    Section {
+                        NavigationLink { CompanyScreen(hub: hub, host: current) } label: {
+                            Label("Company", systemImage: "building.2")
+                        }
+                    }
                     if !hub.needsYou.isEmpty {
                         Section("Needs you") { ForEach(hub.needsYou, id: \.address) { row($0, hub) } }
                     }

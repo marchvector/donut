@@ -807,6 +807,7 @@ version = "0.1.0"
 dependencies = [
  "donut-hc",
  "donut-mosh",
+ "donut-org",
  "donut-sftp",
  "donut-ssh",
  "donut-term",
@@ -836,6 +837,14 @@ dependencies = [
  "ocb3",
  "thiserror",
  "tokio",
+]
+
+[[package]]
+name = "donut-org"
+version = "0.1.0"
+dependencies = [
+ "donut-hc",
+ "serde_json",
 ]
 
 [[package]]

@@ -9,6 +9,9 @@ final class HubController {
     private(set) var phase: Phase = .connecting
     private(set) var agents: [AgentRow] = []
     private(set) var problem: String?
+    private(set) var org: OrgSnapshot?
+    private(set) var orgError: String?
+    private var orgRefresh: Task<Void, Never>?
     private var ssh: SshSession?
     private(set) var hub: HcHub?
     private var host: Host
@@ -63,7 +66,18 @@ final class HubController {
         hub?.attachCommand(address: address) ?? "hc"
     }
 
-    fileprivate func refresh() { agents = hub?.agents() ?? [] }
+    fileprivate func refresh() {
+        agents = hub?.agents() ?? []
+        // Statuses changed: re-join the org, coalesced so a burst of events costs one read.
+        if org != nil, orgRefresh == nil {
+            orgRefresh = Task { try? await Task.sleep(for: .seconds(2)); await loadOrg(); orgRefresh = nil }
+        }
+    }
+
+    func loadOrg() async {
+        guard let hub else { return }
+        do { org = try await hub.org(); orgError = nil } catch { orgError = TerminalController.describe(error) }
+    }
     fileprivate func status(_ p: String?) { problem = p }
 }
 
