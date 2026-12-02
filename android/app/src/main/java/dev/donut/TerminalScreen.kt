@@ -89,6 +89,7 @@ fun TerminalScreen(host: Host, onPin: (String) -> Unit, onClose: () -> Unit) {
                     }
                 }
                 KeyBar(controller)
+                if (controller.composing) ComposeSheet(controller) { controller.composing = false }
             }
         }
     }
@@ -112,6 +113,7 @@ fun KeyBar(c: TerminalController) {
     val symbols = listOf("|", "~", "/", "-", "_", "`", "{", "}", "[", "]", "<", ">", "$", "&")
     Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).horizontalScroll(rememberScrollState())
         .padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Key("mic") { c.composing = true }
         Key("esc") { c.key(TermKey.Escape) }
         Sticky("ctrl", c.ctrl) { c.ctrl = c.ctrl.next() }
         Sticky("alt", c.alt) { c.alt = c.alt.next() }

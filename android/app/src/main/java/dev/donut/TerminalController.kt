@@ -35,6 +35,7 @@ class TerminalController(private var host: Host, private val onPin: (String) -> 
     var staleSeconds by mutableStateOf<UInt?>(null); private set
     var notice by mutableStateOf<String?>(null)
     var isMosh = false; private set
+    var composing by mutableStateOf(false)
     var ctrl by mutableStateOf(Sticky.OFF)
     var alt by mutableStateOf(Sticky.OFF)
 
