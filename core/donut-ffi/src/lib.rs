@@ -35,6 +35,18 @@ where
     RUNTIME.spawn(fut).await.expect("core task panicked")
 }
 
+/// hc terminal addresses (`t12`, `machine/t12`) — refuses anything that isn't shell-safe.
+#[uniffi::export]
+pub fn is_valid_address(address: String) -> bool {
+    donut_hc::is_address(&address)
+}
+
+/// PTY command that shows one hc terminal full screen (or the picker when `address` is None).
+#[uniffi::export]
+pub fn attach_command(address: Option<String>) -> String {
+    donut_hc::attach_command(address.as_deref())
+}
+
 /// Version string, used by the app shells to prove the Rust core is linked.
 #[uniffi::export]
 pub fn core_version() -> String {

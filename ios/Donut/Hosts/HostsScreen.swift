@@ -1,16 +1,39 @@
 import SwiftUI
 
+/// Where a `donut://` link (or, later, a push notification) asks to go.
+enum Route: Hashable {
+    case host(UUID)
+    case terminal(UUID, command: String?)
+}
+
+/// `donut://host/<uuid>` opens a host; `donut://host/<uuid>/agent/<address>` opens that agent;
+/// `donut://host/<uuid>/shell` opens a shell. Nothing connects without a saved, pinned host.
+func parseRoute(_ url: URL, hosts: [Host]) -> [Route]? {
+    guard url.scheme == "donut", url.host() == "host" else { return nil }
+    let parts = url.pathComponents.filter { $0 != "/" }
+    guard let first = parts.first, let id = UUID(uuidString: first), hosts.contains(where: { $0.id == id }) else { return nil }
+    switch parts.dropFirst().first {
+    case "agent" where parts.count >= 3:
+        let address = parts[2...].joined(separator: "/")
+        guard isValidAddress(address: address) else { return nil }
+        return [.host(id), .terminal(id, command: attachCommand(address: address))]
+    case "shell": return [.host(id), .terminal(id, command: nil)]
+    default: return [.host(id)]
+    }
+}
+
 struct HostsScreen: View {
     @Environment(HostStore.self) private var store
+    @State private var path: [Route] = []
     @State private var editing: Host?
     @State private var scanning = false
     @State private var showKey = false
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 ForEach(store.hosts) { h in
-                    NavigationLink(value: h) {
+                    NavigationLink(value: Route.host(h.id)) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(h.name).font(.headline)
                             Text(h.subtitle).font(Theme.monoSmall).foregroundStyle(Theme.dim)
@@ -35,7 +58,23 @@ struct HostsScreen: View {
                 }
             }
             .navigationTitle("donut")
-            .navigationDestination(for: Host.self) { HostScreen(host: $0) }
+            .navigationDestination(for: Route.self) { route in
+                switch route {
+                case .host(let id):
+                    if let h = store.hosts.first(where: { $0.id == id }) { HostScreen(host: h) }
+                case .terminal(let id, let command):
+                    if let h = store.hosts.first(where: { $0.id == id }) { TerminalScreen(host: h, command: command) }
+                }
+            }
+            .onOpenURL { url in if let r = parseRoute(url, hosts: store.hosts) { path = r } }
+            #if DEBUG
+            // Simulator automation: `simctl launch <dev> dev.donut.app --open-url donut://…`
+            .task {
+                let args = ProcessInfo.processInfo.arguments
+                if let i = args.firstIndex(of: "--open-url"), i + 1 < args.count,
+                   let url = URL(string: args[i + 1]), let r = parseRoute(url, hosts: store.hosts) { path = r }
+            }
+            #endif
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { showKey = true } label: { Image(systemName: "key") }

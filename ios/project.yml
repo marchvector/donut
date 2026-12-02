@@ -20,8 +20,12 @@ targets:
         NSCameraUsageDescription: donut scans your host's enrolment QR to pin its SSH host key.
         NSFaceIDUsageDescription: Face ID unlocks donut.
         UIStatusBarStyle: UIStatusBarStyleLightContent
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.donut.app
+            CFBundleURLSchemes: [donut]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.donut.app
         SWIFT_VERSION: "5.10"
         OTHER_LDFLAGS: ["-lc++"]
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
