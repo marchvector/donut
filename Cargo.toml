@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["core/donut-ffi", "core/donut-hc", "core/donut-ssh", "core/donut-term", "tools/testsshd"]
+members = ["core/donut-ffi", "core/donut-hc", "core/donut-mosh", "core/donut-ssh", "core/donut-term", "tools/testsshd"]
 
 [workspace.package]
 edition = "2021"

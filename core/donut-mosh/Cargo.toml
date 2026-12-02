@@ -1,0 +1,18 @@
+[package]
+name = "donut-mosh"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+description = "Clean-room mosh (State Synchronization Protocol) client"
+
+[dependencies]
+aes = "0.8"
+ocb3 = "0.1"
+base64 = "0.22"
+flate2 = "1"
+thiserror.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util"] }
+donut-term = { path = "../donut-term" }
