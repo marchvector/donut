@@ -22,11 +22,16 @@ import uniffi.donut_ffi.AgentRow
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -> Unit, onFiles: () -> Unit, onBack: () -> Unit) {
+    var showCompany by remember { mutableStateOf(false) }
     val hub = remember(host.id) { HubController(host, onPin) }
     val scope = rememberCoroutineScope()
     var peeking by remember { mutableStateOf<AgentRow?>(null) }
     var peekText by remember { mutableStateOf("") }
     LaunchedEffect(hub) { hub.start() }
+    if (showCompany) {
+        CompanyScreen(hub, onAttach = { onOpen(hub.attachCommand(it)) }, onBack = { showCompany = false })
+        return
+    }
     DisposableEffect(hub) { onDispose { scope.launch { hub.stop() } } }
 
     Scaffold(topBar = { TopAppBar(title = { Text(host.name) }, navigationIcon = { TextButton(onClick = onBack) { Text("Back") } }) }) { pad ->
@@ -45,6 +50,7 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
                 is HubPhase.NoHc -> item { ListItem(headlineContent = { Text("No herdr on this host (${p.why}). The shell still works.") }) }
                 HubPhase.Live -> {
                     hub.problem?.let { pr -> item { ListItem(headlineContent = { Text(pr, color = Color(0xFFFFA500)) }) } }
+                    item { ListItem(headlineContent = { Text("Company") }, modifier = Modifier.combinedClickable(onClick = { showCompany = true })) }
                     val (blocked, others) = hub.agents.partition { it.blocked }
                     if (blocked.isNotEmpty()) {
                         item { Text("Needs you", Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp), style = MaterialTheme.typography.labelLarge) }

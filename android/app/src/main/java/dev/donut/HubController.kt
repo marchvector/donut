@@ -57,5 +57,7 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
     suspend fun peek(address: String): String =
         runCatching { hub?.readScreen(address, 60u) }.getOrNull() ?: "Couldn't read the screen."
 
+    suspend fun org() = hub?.org() ?: throw IllegalStateException("not connected")
+
     fun attachCommand(address: String?): String = hub?.attachCommand(address) ?: "hc"
 }

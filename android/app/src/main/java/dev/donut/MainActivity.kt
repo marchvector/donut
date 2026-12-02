@@ -4,7 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -35,13 +35,25 @@ import uniffi.donut_ffi.parseEnrolment
 
 val Accent = Color(0xFFF28CBF)
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
+    private lateinit var lock: AppLock
+
+    override fun onStart() { super.onStart(); lock.onStart() }
+    override fun onStop() { super.onStop(); lock.onStop() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val store = HostStore(applicationContext)
+        lock = AppLock(this)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Accent)) {
+                if (lock.locked) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Button(onClick = { lock.unlock() }) { Text("Unlock donut") }
+                    }
+                    return@MaterialTheme
+                }
                 var openId by remember { mutableStateOf<String?>(null) }
                 // null = no terminal; "" = shell; else the command (e.g. hc attach t3)
                 var terminal by remember { mutableStateOf<String?>(null) }
