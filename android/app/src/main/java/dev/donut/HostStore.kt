@@ -1,0 +1,65 @@
+package dev.donut
+
+import android.content.Context
+import androidx.compose.runtime.mutableStateListOf
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+import uniffi.donut_ffi.HostTarget
+
+/** A saved server. The pin is a public fingerprint; the private key stays in the Keystore. */
+data class Host(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String,
+    val host: String,
+    val port: Int = 22,
+    val user: String,
+    val home: String? = null,
+    val pin: String? = null,
+    /** Run instead of the login shell, e.g. `hc` (agent picker) or `hc attach t3`. */
+    val startCommand: String? = null,
+) {
+    val target get() = HostTarget(host, port.toUShort(), user, pin)
+    val subtitle get() = "$user@$host" + if (port == 22) "" else ":$port"
+
+    fun toJson() = JSONObject().apply {
+        put("id", id); put("name", name); put("host", host); put("port", port); put("user", user)
+        home?.let { put("home", it) }; pin?.let { put("pin", it) }; startCommand?.let { put("startCommand", it) }
+    }
+
+    companion object {
+        fun fromJson(o: JSONObject) = Host(
+            id = o.getString("id"), name = o.getString("name"), host = o.getString("host"),
+            port = o.optInt("port", 22), user = o.getString("user"),
+            home = o.optString("home").ifEmpty { null }, pin = o.optString("pin").ifEmpty { null },
+            startCommand = o.optString("startCommand").ifEmpty { null },
+        )
+    }
+}
+
+class HostStore(context: Context) {
+    private val prefs = context.getSharedPreferences("donut", Context.MODE_PRIVATE)
+    val hosts = mutableStateListOf<Host>()
+
+    init {
+        val arr = JSONArray(prefs.getString("hosts.v1", "[]"))
+        for (i in 0 until arr.length()) hosts += Host.fromJson(arr.getJSONObject(i))
+    }
+
+    fun upsert(h: Host) {
+        val i = hosts.indexOfFirst { it.id == h.id }
+        if (i >= 0) hosts[i] = h else hosts += h
+        save()
+    }
+
+    fun remove(h: Host) { hosts.removeAll { it.id == h.id }; save() }
+
+    fun setPin(id: String, pin: String) {
+        val i = hosts.indexOfFirst { it.id == id }
+        if (i >= 0) { hosts[i] = hosts[i].copy(pin = pin); save() }
+    }
+
+    private fun save() {
+        prefs.edit().putString("hosts.v1", JSONArray(hosts.map { it.toJson() }).toString()).apply()
+    }
+}

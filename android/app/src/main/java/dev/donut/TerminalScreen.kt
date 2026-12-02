@@ -1,0 +1,123 @@
+package dev.donut
+
+import android.content.ClipboardManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.launch
+import uniffi.donut_ffi.TermKey
+
+@Composable
+fun TerminalScreen(host: Host, onPin: (String) -> Unit, onClose: () -> Unit) {
+    val controller = remember(host.id) { TerminalController(host, onPin) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(controller) { controller.connect() }
+    DisposableEffect(controller) { onDispose { scope.launch { controller.disconnect() } } }
+
+    Column(Modifier.fillMaxSize().background(Color(TerminalGridView.BACKGROUND)).systemBarsPadding().imePadding()) {
+        Text(controller.title.ifEmpty { host.name }, Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.titleSmall)
+        when (val p = controller.phase) {
+            Phase.Connecting -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            is Phase.ConfirmPin -> Column(Modifier.padding(16.dp)) {
+                Text("First connection to ${host.host}", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                Text(p.fingerprint, fontFamily = FontFamily.Monospace)
+                Spacer(Modifier.height(8.dp))
+                Text("Compare with `ssh-keygen -l -E sha256 -f /etc/ssh/ssh_host_ed25519_key.pub` on the host.",
+                    style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = { scope.launch { controller.trust(p.fingerprint) } }) { Text("Trust and connect") }
+            }
+            is Phase.PinMismatch -> Message("Host key changed",
+                "Expected ${p.expected}\nGot ${p.got}\n\nThis can mean the host was reinstalled, or someone is in the middle. Not connecting.")
+            is Phase.Failed -> Message("Couldn't connect", p.why) {
+                Button(onClick = { scope.launch { controller.connect() } }) { Text("Retry") }
+            }
+            Phase.Live, is Phase.Ended -> {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    AndroidView(
+                        factory = { ctx -> TerminalGridView(ctx, controller).also { it.post { it.showKeyboard() } } },
+                        update = { v -> controller.frame; v.refresh() },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    if (p is Phase.Ended) {
+                        Row(Modifier.align(Alignment.BottomCenter).padding(12.dp)
+                            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp)).padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(p.why, Modifier.weight(1f))
+                            TextButton(onClick = { scope.launch { controller.disconnect(); controller.connect() } }) { Text("Reconnect") }
+                            TextButton(onClick = onClose) { Text("Close") }
+                        }
+                    }
+                }
+                KeyBar(controller)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Message(title: String, body: String, action: @Composable () -> Unit = {}) {
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
+        Text(title, style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(8.dp))
+        Text(body, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(16.dp))
+        action()
+    }
+}
+
+/** Esc, sticky Ctrl/Alt, Tab, arrows and the symbols soft keyboards bury. */
+@Composable
+fun KeyBar(c: TerminalController) {
+    val context = LocalContext.current
+    val symbols = listOf("|", "~", "/", "-", "_", "`", "{", "}", "[", "]", "<", ">", "$", "&")
+    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).horizontalScroll(rememberScrollState())
+        .padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Key("esc") { c.key(TermKey.Escape) }
+        Sticky("ctrl", c.ctrl) { c.ctrl = c.ctrl.next() }
+        Sticky("alt", c.alt) { c.alt = c.alt.next() }
+        Key("tab") { c.key(TermKey.Tab) }
+        Key("↑") { c.key(TermKey.Up) }
+        Key("↓") { c.key(TermKey.Down) }
+        Key("←") { c.key(TermKey.Left) }
+        Key("→") { c.key(TermKey.Right) }
+        Key("^C") { c.ctrlC() }
+        symbols.forEach { s -> Key(s) { c.type(s) } }
+        Key("paste") {
+            context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.coerceToText(context)
+                ?.let { c.paste(it.toString()) }
+        }
+    }
+}
+
+@Composable
+private fun Key(label: String, onClick: () -> Unit) {
+    FilledTonalButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 10.dp), shape = RoundedCornerShape(6.dp),
+        modifier = Modifier.heightIn(min = 36.dp)) { Text(label, fontFamily = FontFamily.Monospace) }
+}
+
+@Composable
+private fun Sticky(label: String, state: dev.donut.Sticky, onClick: () -> Unit) {
+    val colors = when (state) {
+        dev.donut.Sticky.OFF -> ButtonDefaults.filledTonalButtonColors()
+        dev.donut.Sticky.ONCE -> ButtonDefaults.filledTonalButtonColors(containerColor = Accent.copy(alpha = 0.6f), contentColor = Color.Black)
+        dev.donut.Sticky.LOCKED -> ButtonDefaults.filledTonalButtonColors(containerColor = Accent, contentColor = Color.Black)
+    }
+    FilledTonalButton(onClick = onClick, colors = colors, contentPadding = PaddingValues(horizontal = 10.dp),
+        shape = RoundedCornerShape(6.dp), modifier = Modifier.heightIn(min = 36.dp)) { Text(label, fontFamily = FontFamily.Monospace) }
+}
