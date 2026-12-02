@@ -87,7 +87,7 @@ impl server::Handler for Srv {
             self.fake_hc.insert(ch, Vec::new());
             return Ok(());
         }
-        if cmd.starts_with("mosh-server new") {
+        if cmd.contains("mosh-server new") {
             // Fixed command on loopback: the client's requested command is deliberately ignored.
             let out = std::process::Command::new("mosh-server")
                 .args(["new", "-i", "127.0.0.1", "-l", "LANG=en_US.UTF-8", "--", "/bin/sh", "-c",

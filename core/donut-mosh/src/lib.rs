@@ -17,7 +17,10 @@ pub use wire::HostEvent;
 /// Command to start a server over SSH. `command` runs instead of the login shell (e.g. `hc`).
 pub fn server_command(command: Option<&str>) -> String {
     // -s: bind to the address the SSH connection came in on; UTF-8 locale is required.
-    let mut c = String::from("mosh-server new -s -c 256 -l LANG=en_US.UTF-8 -l LC_ALL=en_US.UTF-8");
+    // The exec runs under the user's shell without a profile: Homebrew's bin isn't on PATH.
+    let mut c = String::from(
+        r#"PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH" mosh-server new -s -c 256 -l LANG=en_US.UTF-8 -l LC_ALL=en_US.UTF-8"#,
+    );
     if let Some(cmd) = command {
         c.push_str(" -- /bin/sh -c ");
         c.push_str(&shell_quote(cmd));
