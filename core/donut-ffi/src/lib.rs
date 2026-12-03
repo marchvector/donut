@@ -21,7 +21,9 @@ mod predict;
 mod repos;
 mod start;
 mod spend;
-mod transcript;
+/// Public for tools/fuzz (an untrusted-input parser); the app uses it through `HcHub`.
+#[doc(hidden)]
+pub mod transcript;
 mod wall;
 mod voice;
 pub use transcript::{Bubble, BubbleKind};

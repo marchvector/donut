@@ -24,6 +24,8 @@
 # _AFTER for a server that cuts every TCP connection after DONUT_DROP_AFTER (20) seconds.
 # Screenshot failures leave golden / actual / diff PNGs and a report.html in ios/build/snapshots.
 # Exits non-zero if any run failed.
+# DONUT_TESTSSHD_FLAGS="--mosh-chaos lossy --chaos-seed 3" adds flags to every scenario's testsshd
+# (scripts/soak.sh). Any TEST_RUNNER_X in the environment reaches the tests as X (xcodebuild).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$(brew --prefix rustup 2>/dev/null)/bin:$HOME/.cargo/bin:$PATH"
@@ -48,7 +50,7 @@ while [ $# -gt 0 ]; do
     --nightly) nightly=1; shift ;;
     --snapshots) snap_mode="${snap_mode:-compare}"; shift ;;
     --record-goldens) snap_mode=record; shift ;;
-    -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,28p' "$0"; exit 0 ;;
     -*) echo "unknown flag $1"; exit 2 ;;
     *) dev="$1"; shift ;;
   esac
@@ -171,7 +173,8 @@ failed=()
 for sc in "${scenarios[@]}"; do
   sshd_args=(--scenario "$sc")
   case "$sc" in chaos-*) sshd_args=(--scenario default --mosh-chaos "$(chaos_profile "${sc#chaos-}")") ;; esac
-  start_sshd "$work/sshd-$sc.log" "${sshd_args[@]}"
+  # shellcheck disable=SC2086 # DONUT_TESTSSHD_FLAGS is a word list
+  start_sshd "$work/sshd-$sc.log" "${sshd_args[@]}" ${DONUT_TESTSSHD_FLAGS:-}
   spid=$sshd_pid port=$sshd_port pin=$sshd_pin sandbox=$sshd_sandbox
   for d in "${runs[@]}"; do
     name=$(xcrun simctl list devices | grep "$d" | sed -E 's/^ *(.*) \([0-9A-F-]{36}\).*/\1/' | head -1)

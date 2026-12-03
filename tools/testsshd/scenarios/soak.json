@@ -1,0 +1,24 @@
+{
+ "description": "Overnight soak (#28): seven live agents plus the Shell make eight tabs, and every mosh session streams a numbered line every 100 ms for as long as it lives (soak NNNNNN HH:MM:SS) while still echoing what is typed. scripts/soak.sh runs it behind udp-chaos (--mosh-chaos) for hours and records memory and CPU over time.",
+ "hc": {
+  "terminals": [
+   {"address": "t1", "name": "soak-1", "agent": true, "status": "working", "cwd": "/home/fake/soak1"},
+   {"address": "t2", "name": "soak-2", "agent": true, "status": "idle", "cwd": "/home/fake/soak2"},
+   {"address": "t3", "name": "soak-3", "agent": true, "status": "working", "cwd": "/home/fake/soak3"},
+   {"address": "t4", "name": "soak-4", "agent": true, "status": "idle", "cwd": "/home/fake/soak4"},
+   {"address": "t5", "name": "soak-5", "agent": true, "status": "working", "cwd": "/home/fake/soak5"},
+   {"address": "t6", "name": "soak-6", "agent": true, "status": "idle", "cwd": "/home/fake/soak6"},
+   {"address": "t7", "name": "soak-7", "agent": true, "status": "working", "cwd": "/home/fake/soak7"}
+  ]
+ },
+ "mosh": {
+  "shell": "printf 'donut mosh ok\\ndonut soak\\n'; stty -echo; (n=0; while printf 'soak %06d %s\\n' \"$n\" \"$(date +%H:%M:%S)\"; do n=$((n+1)); sleep 0.1; done) & cat"
+ },
+ "expect": {
+  "hc": true,
+  "agents": 7,
+  "blocked": 0,
+  "teams": false,
+  "spend": false
+ }
+}

@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","method":"event","params":{"data":{"records":{},"reported":true,"status":{"app":"claude-code","msg":"Lorem ipsum dolor sit amet 8","state":"working"}},"seq":3508,"terminal":"t10p","type":"status"}}

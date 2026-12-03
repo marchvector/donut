@@ -1,0 +1,78 @@
+# cargo-fuzz targets (#28): `cargo +nightly fuzz run <target>` (scripts/fuzz.sh runs them all).
+# Not a workspace member: it needs nightly and libFuzzer. Each target calls its driver in
+# tools/fuzz (donut-fuzz), which stable `cargo test -p donut-fuzz` also replays and proptests.
+[package]
+name = "donut-fuzz-targets"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+donut-fuzz = { path = "../tools/fuzz" }
+
+# Its own workspace, so the root workspace (stable) never builds it.
+[workspace]
+members = ["."]
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "layout_spec"
+path = "fuzz_targets/layout_spec.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "prompt"
+path = "fuzz_targets/prompt.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "transcript"
+path = "fuzz_targets/transcript.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "teams_spend"
+path = "fuzz_targets/teams_spend.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mosh_frames"
+path = "fuzz_targets/mosh_frames.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "hc_lines"
+path = "fuzz_targets/hc_lines.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "enrol_qr"
+path = "fuzz_targets/enrol_qr.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "git_roots"
+path = "fuzz_targets/git_roots.rs"
+test = false
+doc = false
+bench = false

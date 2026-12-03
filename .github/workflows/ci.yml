@@ -7,6 +7,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
       - run: cargo test --workspace
+      - name: Soak smoke (3 min, 8 mosh tabs through udp-chaos; nightly.yml runs the long ones)
+        run: brew install mosh && scripts/soak.sh --core --smoke --out soak-smoke
       - run: scripts/swift-smoke.sh && scripts/swift-state-tests.sh && scripts/ios-typecheck.sh
       - run: brew install xcodegen && scripts/build-ios.sh
       - run: cd ios && xcodegen generate && xcodebuild -project Donut.xcodeproj -scheme Donut -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

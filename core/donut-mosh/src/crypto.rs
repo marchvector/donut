@@ -75,8 +75,8 @@ impl Session {
         Ok((tail & SEQ_MASK, pt))
     }
 
-    /// Test helper: seal in the server→client direction.
-    #[cfg(test)]
+    /// Test helper: seal in the server→client direction (also for fuzz seeds: `test-util`).
+    #[cfg(any(test, feature = "test-util"))]
     pub fn seal_to_client(&self, seq: u64, plaintext: &[u8]) -> Vec<u8> {
         let tail = (seq & SEQ_MASK) | DIRECTION_TO_CLIENT;
         let ct = self.cipher.encrypt(&Self::nonce(tail).into(), plaintext).unwrap();

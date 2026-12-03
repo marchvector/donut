@@ -1,0 +1,11 @@
+│ Use the Bash tool to run the cleanup │
+ Bash command
+ rm -rf ~/work; cat <<'X'
+ Bash command
+ ls -la
+ X
+╌╌╌╌
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. No
+ Esc to cancel · Tab to amend

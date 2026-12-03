@@ -1,0 +1,22 @@
+[package]
+name = "donut-fuzz"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+publish = false
+description = "Fuzz drivers for every parser of untrusted input: shared by the cargo-fuzz targets in fuzz/ and the stable-toolchain corpus replay + proptest in tests/"
+
+[lib]
+name = "donut_fuzz"
+
+[dependencies]
+donut-hc = { path = "../../core/donut-hc" }
+donut-layout = { path = "../../core/donut-layout" }
+donut-mosh = { path = "../../core/donut-mosh", features = ["test-util"] }
+donut-org = { path = "../../core/donut-org" }
+donut-ffi = { path = "../../core/donut-ffi" }
+serde_json.workspace = true
+
+[dev-dependencies]
+proptest = "1"
+donut-testsshd = { path = "../testsshd" }
