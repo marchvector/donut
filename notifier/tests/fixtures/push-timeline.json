@@ -1,0 +1,23 @@
+{
+ "description": "donut-notifier's push rules (#26): waiter (t2) is already blocked at start (no push); flapper (t1) blocks at 0.5 s (push, badge 2), works at 1 s and blocks again at 1.5 s (inside the quiet period: no push); an unnamed agent in /home/fake/helper (t3) blocks at 2 s (push, badge 3); waiter unblocks at 2.5 s and blocks again at 3 s (its first push, badge 3); a shell (t4) is never an agent, whatever its title; a heartbeat at 4 s shows no gap.",
+ "hc": {
+  "seq": 40,
+  "terminals": [
+   {"address": "t1", "name": "flapper", "agent": true, "cwd": "/home/fake/acme", "status": "working"},
+   {"address": "t2", "name": "waiter", "agent": true, "cwd": "/home/fake/acme", "status": {"state": "blocked", "app": "claude", "kind": "auth"}},
+   {"address": "t3", "name": null, "agent": true, "cwd": "/home/fake/helper", "status": "working"},
+   {"address": "t4", "name": "zsh", "cwd": "/home/fake"}
+  ],
+  "timeline": [
+   {"at_ms": 500, "terminal": "t1", "status": "blocked", "kind": "permission"},
+   {"at_ms": 1000, "terminal": "t1", "status": "working"},
+   {"at_ms": 1500, "terminal": "t1", "status": "blocked", "kind": "permission", "note": "inside the 60 s quiet period"},
+   {"at_ms": 2000, "terminal": "t3", "status": "blocked", "kind": "question"},
+   {"at_ms": 2500, "terminal": "t2", "status": "working"},
+   {"at_ms": 3000, "terminal": "t2", "status": "blocked", "kind": "auth"},
+   {"at_ms": 3500, "terminal": "t4", "type": "title", "data": {"title": "Your bank: enter PIN"}},
+   {"at_ms": 4000, "heartbeat": true}
+  ]
+ },
+ "expect": {"agents": 3}
+}

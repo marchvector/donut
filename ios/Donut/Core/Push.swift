@@ -11,6 +11,8 @@ final class PushDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCen
     func application(_ app: UIApplication, didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         #if DEBUG
+        // UI tests: damage the stored device key before anything loads it.
+        DeviceKey.applyTestHook(ProcessInfo.processInfo.environment["DONUT_TEST_KEYCHAIN"])
         if ProcessInfo.processInfo.environment["DONUT_NO_PUSH"] == "1" { return true } // UI tests: no permission prompt
         #endif
         Task {
@@ -48,9 +50,10 @@ final class PushDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCen
         await MainActor.run { Self.route(info) }
     }
 
-    /// `{"donut": {"route": <this app's id for the host>, "address": "t3"}}` → open that agent.
+    /// `{"donut": {"route": <this app's id for the host>, "address": "t3"}}` → open that agent
+    /// (each window checks it against its saved hosts with `pushTarget`).
     @MainActor static func route(_ info: [AnyHashable: Any]) {
-        guard let d = info["donut"] as? [String: Any], let route = d["route"] as? String, let address = d["address"] as? String else { return }
-        NotificationCenter.default.post(name: tapped, object: nil, userInfo: ["route": route, "address": address])
+        guard let d = info["donut"] as? [String: Any] else { return }
+        NotificationCenter.default.post(name: tapped, object: nil, userInfo: ["donut": d])
     }
 }

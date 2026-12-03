@@ -136,7 +136,9 @@ final class TerminalController {
 
     static func describe(_ e: Error) -> String {
         switch e {
-        case DonutError.AuthRejected(let user): "The host refused this phone's key for \(user). Add it to ~/.ssh/authorized_keys."
+        case DonutError.AuthRejected(let user):
+            // A key donut had to replace is the likely reason: say so.
+            "The host refused this phone's key for \(user). Add it to ~/.ssh/authorized_keys." + (DeviceKey.recoveryNotice.map { " \($0)" } ?? "")
         case DonutError.Network(let m): m
         case DonutError.Key(let m): m
         default: String(describing: e)
