@@ -3,7 +3,7 @@
 //! herdr-mobile's OrgKit and checked against the same golden answers (`tests/golden.rs`).
 
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use donut_hc::HcTerminal;
 use serde_json::{Map, Value};
@@ -84,6 +84,21 @@ pub struct TeamsDoc {
     pub members: Vec<Member>,
     pub teams: Vec<Team>,
     companies: Vec<(String, CompanyRecord)>,
+    /// Lookups built once by `parse`: a hostile host's 20 000-team org must not cost a scan of
+    /// every team per lookup (that made the org and spend views O(n^3)).
+    index: Index,
+}
+
+#[derive(Debug, Default)]
+struct Index {
+    /// (teams, members) counts when built: a doc changed since falls back to scanning.
+    built_for: (usize, usize),
+    teams: HashMap<String, usize>,
+    members: HashMap<String, usize>,
+    /// Child team positions, sorted as `children` sorts them.
+    children: HashMap<String, Vec<usize>>,
+    /// Member positions by their `team`, in file order.
+    team_members: HashMap<String, Vec<usize>>,
 }
 
 fn s(o: &Map<String, Value>, k: &str) -> Option<String> {
@@ -132,13 +147,46 @@ impl TeamsDoc {
                 },
             ));
         }
+        doc.reindex();
         Some(doc)
     }
 
+    fn reindex(&mut self) {
+        let mut ix = Index { built_for: (self.teams.len(), self.members.len()), ..Default::default() };
+        for (i, t) in self.teams.iter().enumerate() {
+            ix.teams.insert(t.id.clone(), i);
+        }
+        for (i, m) in self.members.iter().enumerate() {
+            ix.members.insert(m.id.clone(), i);
+            if let Some(t) = &m.team {
+                ix.team_members.entry(t.clone()).or_default().push(i);
+            }
+        }
+        for (i, t) in self.teams.iter().enumerate() {
+            if let Some(p) = &t.parent {
+                ix.children.entry(p.clone()).or_default().push(i);
+            }
+        }
+        for kids in ix.children.values_mut() {
+            kids.sort_by(|a, b| js_cmp(&self.teams[*a].id, &self.teams[*b].id));
+        }
+        self.index = ix;
+    }
+
+    fn indexed(&self) -> bool {
+        self.index.built_for == (self.teams.len(), self.members.len())
+    }
+
     pub fn member(&self, id: &str) -> Option<&Member> {
+        if self.indexed() {
+            return self.index.members.get(id).and_then(|&i| self.members.get(i)).filter(|m| m.id == id);
+        }
         self.members.iter().find(|m| m.id == id)
     }
     pub fn team(&self, id: &str) -> Option<&Team> {
+        if self.indexed() {
+            return self.index.teams.get(id).and_then(|&i| self.teams.get(i)).filter(|t| t.id == id);
+        }
         self.teams.iter().find(|t| t.id == id)
     }
     fn has_team(&self, id: Option<&str>) -> bool {
@@ -166,14 +214,19 @@ impl TeamsDoc {
         if self.team(team).is_none() {
             return vec![];
         }
-        self.members
-            .iter()
-            .filter(|m| m.is_live() && m.team.as_deref() == Some(team) && kind.is_none_or(|k| m.kind == k))
-            .map(|m| m.id.as_str())
-            .collect()
+        let keep = |m: &&Member| m.is_live() && m.team.as_deref() == Some(team) && kind.is_none_or(|k| m.kind == k);
+        if self.indexed() {
+            let at = self.index.team_members.get(team).map(Vec::as_slice).unwrap_or_default();
+            return at.iter().filter_map(|&i| self.members.get(i)).filter(keep).map(|m| m.id.as_str()).collect();
+        }
+        self.members.iter().filter(keep).map(|m| m.id.as_str()).collect()
     }
 
     pub fn children(&self, team: &str) -> Vec<&str> {
+        if self.indexed() {
+            let at = self.index.children.get(team).map(Vec::as_slice).unwrap_or_default();
+            return at.iter().filter_map(|&i| self.teams.get(i)).map(|t| t.id.as_str()).collect();
+        }
         let mut v: Vec<&str> = self.teams.iter().filter(|t| t.parent.as_deref() == Some(team)).map(|t| t.id.as_str()).collect();
         v.sort_by(|a, b| js_cmp(a, b));
         v
@@ -208,6 +261,24 @@ impl TeamsDoc {
             out.push(t);
             let kids = self.children(t);
             stack.extend(kids.into_iter().rev());
+        }
+        out
+    }
+
+    /// `subtree_of(top)` with each team's parent position in the result (None for `top`), so
+    /// views get depth and subtree totals in one pass instead of one walk per team.
+    pub fn walk(&self, top: &str) -> Vec<(&str, Option<usize>)> {
+        let mut out: Vec<(&str, Option<usize>)> = vec![];
+        let Some(t) = self.team(top) else { return out };
+        let mut stack: Vec<(&str, Option<usize>)> = vec![(t.id.as_str(), None)];
+        let mut seen = HashSet::new();
+        while let Some((t, parent)) = stack.pop() {
+            if !seen.insert(t) {
+                continue;
+            }
+            out.push((t, parent));
+            let at = out.len() - 1;
+            stack.extend(self.children(t).into_iter().rev().map(|c| (c, Some(at))));
         }
         out
     }

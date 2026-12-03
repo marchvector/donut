@@ -76,6 +76,19 @@ impl RemoteFiles {
         on_runtime(async move { Ok(s.write_atomic(&path, &data).await?) }).await
     }
 
+    /// The file `path` really is (symlinks followed). The editor keeps it from open to save.
+    pub async fn real_path(&self, path: String) -> Result<String, DonutError> {
+        let s = self.sftp.clone();
+        on_runtime(async move { Ok(s.canonical(&path).await?) }).await
+    }
+
+    /// The editor's save: like `write`, but only into `opened` (`real_path` at open) and only
+    /// while `path` still resolves to it; a symlink re-pointed since is refused.
+    pub async fn write_opened(&self, path: String, opened: String, data: Vec<u8>) -> Result<(), DonutError> {
+        let s = self.sftp.clone();
+        on_runtime(async move { Ok(s.write_opened(&path, &opened, &data).await?) }).await
+    }
+
     pub async fn mkdir(&self, path: String) -> Result<(), DonutError> {
         let s = self.sftp.clone();
         on_runtime(async move { Ok(s.mkdir(&path).await?) }).await

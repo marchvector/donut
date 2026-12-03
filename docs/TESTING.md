@@ -177,7 +177,7 @@ client notices missed events). UI tests may read the same facts.
 | `needs-you` | every prompt kind: Bash, edit and fetch permissions, each with an "always allow" option. Also a described question, a multi-select, a multi-tab question, plan mode (unsure: no one-tap), auth (expired login), a blocked agent with no kind, and a remote permission |
 | `live` | builder goes working → blocked → working → done. reviewer's blocked event is dropped (gap at 4 s). scout is created and removed. A final dropped event is revealed by a heartbeat |
 | `multi-host` | `#alpha` (3 agents), `#beta` (2 agents, its own org), `#gamma` (no hc) |
-| `hostile` | a 1 MiB title, bidi and zero-width names, ANSI in names, a 64 KiB label, a shell-injection cwd, OSC 52 in screen text and in the mosh banner, planted and mis-shaped prompts, a malformed `donut.layouts`, an 8 MiB `claude.sessions`, a 20 000-deep org, a malformed spend.json, a transcript symlinked to `/dev/zero`, a newline in a filename, an endless hc line after `templates.list`, and a resize hook that answers with an xterm resize request plus 4 MiB |
+| `hostile` | a 1 MiB title, bidi and zero-width names, ANSI in names, a 64 KiB label, a shell-injection cwd, OSC 52 in screen text and in the mosh banner, planted and mis-shaped prompts, a malformed `donut.layouts`, an 8 MiB `claude.sessions`, a 20 000-deep org, a malformed spend.json, a transcript symlinked to `/dev/zero`, a newline in a filename, an endless hc line after `templates.list`, a resize hook that answers with an xterm resize request plus 4 MiB, a transcript whose reply carries fake Approve links (t9), a mosh title naming another machine, and `swap/link.txt` (a symlink the UI tests re-point mid-edit). `tests/hostile.rs` drives the app's core through it (#20); the `testInHostile…` UI tests check the same from the screen (#25) |
 | `repos` | real repos: alpha (main, edits, a deletion, an untracked file), beta (`feature/login`), gamma (clean), plus agents in them and one outside |
 | `older-hc` | #22: hc speaks generation 0 and answers donut's hello with it. donut refuses it with a clear message |
 | `newer-hc` | #22: hc speaks only generation 2 and refuses donut's hello with `unsupported_generation` |
@@ -278,6 +278,11 @@ builds once (`build-for-testing`). Then, for each scenario, it starts its own te
 | `DONUT_SCENARIO` | the scenario's name |
 | `DONUT_TEST_PORT`, `DONUT_TEST_PIN` | that scenario's testsshd |
 | `DONUT_TEST_MANIFEST` | the fleet manifest JSON (empty without `--fleet`) |
+| `DONUT_TEST_SANDBOX` | that testsshd's SFTP root on this Mac; a simulator test may change it directly (the symlink swap) |
+
+Debug builds also take two app-side switches the UI tests set: `DONUT_TEST_LOCK=1` (locked at
+launch, opened only by tapping Unlock: no Face ID) and `DONUT_QR_PASTE=1` (the enrolment scan
+sheet takes QR text in a field instead of the camera, then parses and confirms it as usual).
 
 `DONUT_SCENARIOS` (space- or comma-separated), `DONUT_FLEET=1` and `DONUT_FLEET_SPECS` do the same
 from the environment. A test named `testIn<Scenario>…` (CamelCase, so `testInNeedsYou…` →

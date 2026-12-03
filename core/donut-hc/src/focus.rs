@@ -5,7 +5,7 @@
 
 use serde_json::{json, Value};
 
-use crate::{is_address, HcTerminal};
+use crate::{is_address, printable, HcTerminal};
 
 /// Largest quick reply, in bytes (a long prompt fits; a pasted file doesn't).
 pub const MAX_REPLY_BYTES: usize = 8 * 1024;
@@ -27,10 +27,6 @@ pub enum ReplyError {
     BadAddress,
     #[error("not a key donut sends")]
     BadKey,
-}
-
-fn printable(c: char) -> bool {
-    !c.is_control() && !matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}')
 }
 
 /// A reply as typed or dictated, made safe to paste: CRLF/CR become newlines, tabs become spaces,

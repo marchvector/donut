@@ -12,7 +12,8 @@
 #                     Also DONUT_FLEET=1 / DONUT_FLEET_SPECS="good nohc:--no-hc".
 #   --only TEST       -only-testing:DonutUITests/DonutUITests/TEST (repeatable).
 # Each scenario gets its own testsshd and sandbox; tests see TEST_RUNNER_DONUT_SCENARIO,
-# _DONUT_TEST_PORT, _DONUT_TEST_PIN and _DONUT_TEST_MANIFEST. Exits non-zero if any run failed.
+# _DONUT_TEST_PORT, _DONUT_TEST_PIN, _DONUT_TEST_MANIFEST and _DONUT_TEST_SANDBOX (the SFTP root on
+# this Mac, which simulator tests may change directly). Exits non-zero if any run failed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$(brew --prefix rustup 2>/dev/null)/bin:$HOME/.cargo/bin:$PATH"
@@ -87,10 +88,11 @@ for sc in "${scenarios[@]}"; do
   for _ in $(seq 100); do grep -q '^pin ' "$log" 2>/dev/null && break; sleep 0.1; done
   pin=$(sed -n 's/^pin //p' "$log")
   port=$(sed -n 's/^listening 127.0.0.1://p' "$log")
+  sandbox=$(sed -n 's/^scenario [^ ]* sandbox //p' "$log")
   [ -n "$pin" ] || { echo "testsshd ($sc) did not start"; cat "$log"; exit 1; }
   echo "== scenario $sc (port $port)"
   TEST_RUNNER_DONUT_TEST_PORT="$port" TEST_RUNNER_DONUT_TEST_PIN="$pin" TEST_RUNNER_DONUT_SCENARIO="$sc" \
-  TEST_RUNNER_DONUT_TEST_MANIFEST="$manifest" \
+  TEST_RUNNER_DONUT_TEST_MANIFEST="$manifest" TEST_RUNNER_DONUT_TEST_SANDBOX="$sandbox" \
   xcodebuild test-without-building -project ios/Donut.xcodeproj -scheme Donut -destination "id=$dev" \
     -derivedDataPath ios/build ${only[@]+"${only[@]}"} ${XCODEBUILD_EXTRA:-} 2>&1 | tee "$work/test-$sc.log" \
     | grep -E "Test Case .*(passed|failed)|error:|\*\* TEST" || true

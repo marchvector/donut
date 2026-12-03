@@ -66,7 +66,7 @@ fn row(t: &HcTerminal) -> AgentRow {
         // A terminal that isn't live shows its hc state (finished, lost).
         state: if t.state != "live" { t.state.clone() } else if st.state.is_empty() { "idle".into() } else { st.state },
         blocked_kind: st.kind,
-        message: st.msg,
+        message: st.msg.map(|m| donut_hc::shown(&m, donut_hc::MAX_NAME)).filter(|m| !m.is_empty()),
         cwd: t.cwd.clone(),
         turn: t.turn,
         status_ms: t.status_ms,

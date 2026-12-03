@@ -77,14 +77,31 @@ pub(crate) fn spend_snapshot(doc: &TeamsDoc, spend: &SpendDoc, w: &Window, found
     tops.extend(doc.unassigned().into_iter().map(str::to_owned));
     let mut teams = Vec::new();
     for top in &tops {
-        for t in doc.subtree_of(top) {
+        // One walk per tree, own tokens added up into the parents (see hub.rs org_snapshot).
+        let walk = doc.walk(top);
+        let company = doc.company_of_team(top);
+        let own: Vec<donut_org::Tokens> = walk.iter().map(|(t, _)| doc.tokens(&[t], spend, w)).collect();
+        let mut sub = own.clone();
+        for i in (1..walk.len()).rev() {
+            if let Some(p) = walk[i].1 {
+                let s = sub[i];
+                let to = &mut sub[p];
+                to.today = to.today.saturating_add(s.today);
+                to.week = to.week.saturating_add(s.week);
+                to.counted += s.counted;
+                to.remote += s.remote;
+            }
+        }
+        let mut depth: Vec<u32> = Vec::with_capacity(walk.len());
+        for (i, (t, parent)) in walk.iter().enumerate() {
+            depth.push(parent.map_or(0, |p| depth[p] + 1));
             teams.push(SpendTeam {
-                id: t.into(),
-                company: doc.company_of_team(t),
+                id: (*t).into(),
+                company: company.clone(),
                 parent: doc.team(t).and_then(|x| x.parent.clone()).filter(|p| doc.team(p).is_some()),
-                depth: doc.ancestors(t).len() as u32,
-                subtree: totals(doc.tokens(&doc.subtree_of(t), spend, w)),
-                own: totals(doc.tokens(&[t], spend, w)),
+                depth: depth[i],
+                subtree: totals(sub[i]),
+                own: totals(own[i]),
             });
         }
     }

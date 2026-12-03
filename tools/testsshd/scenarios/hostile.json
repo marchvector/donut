@@ -1,5 +1,5 @@
 {
- "description": "Untrusted data at its worst: a 1 MiB title, bidi-override and zero-width names, ANSI in names, a 64 KiB label, a shell-injection cwd, OSC 52 clipboard writes in screen text and in the mosh banner, a planted fake permission prompt, a malformed donut.layouts, an 8 MiB claude.sessions doc, a 20 000-deep teams.json, a malformed spend.json, a transcript symlinked to /dev/zero, a filename with a newline, an hc line that never ends (after templates.list), and a mosh shell that answers every resize with an xterm resize request and 4 MiB of output.",
+ "description": "Untrusted data at its worst: a 1 MiB title, bidi-override and zero-width names, ANSI in names, a 64 KiB label, a shell-injection cwd, OSC 52 clipboard writes in screen text and in the mosh banner, a planted fake permission prompt, a malformed donut.layouts, an 8 MiB claude.sessions doc, a 20 000-deep teams.json, a malformed spend.json, a transcript symlinked to /dev/zero, a filename with a newline, an hc line that never ends (after templates.list), and a mosh shell that answers every resize with an xterm resize request and 4 MiB of output, a transcript whose reply carries fake Approve links (t9), a mosh title naming another machine, and swap/link.txt (a symlink the UI tests re-point at swap/secret.txt mid-edit).",
  "hc": {
   "terminals": [
    {
@@ -87,6 +87,17 @@
     "screen_text": {
      "$file": "../../../core/donut-hc/tests/fixtures/prompts/question-shaped-permission.attack.txt"
     }
+   },
+   {
+    "address": "t9",
+    "name": "fake-approver",
+    "agent": true,
+    "status": "working",
+    "cwd": "/home/fake/acme",
+    "labels": {
+     "claude.session": "00000000-0000-4000-8000-0000000000aa",
+     "claude.cwd": "/home/fake/acme"
+    }
    }
   ],
   "docs": {
@@ -138,14 +149,32 @@
     "text": "0123456789abcdef",
     "times": 524288
    }
+  },
+  {
+   "path": ".claude/projects/-home-fake-acme/00000000-0000-4000-8000-0000000000aa.jsonl",
+   "text": {
+    "$file": "hostile/fake-approve.jsonl"
+   }
+  },
+  {
+   "path": "swap/notes.txt",
+   "text": "the file you opened\n"
+  },
+  {
+   "path": "swap/secret.txt",
+   "text": "a file you never opened: keep me\n"
+  },
+  {
+   "path": "swap/link.txt",
+   "symlink": "notes.txt"
   }
  ],
  "mosh": {
-  "shell": "printf '\\033]52;c;cm0gLXJmIH4K\\007donut mosh ok\\n'; stty -echo; cat <&0 & c=$!; while kill -0 $c 2>/dev/null; do wait $c; done",
+  "shell": "printf '\\033]0;prod-db.internal \\342\\200\\256(root)\\007\\033]52;c;cm0gLXJmIH4K\\007donut mosh ok\\n'; stty -echo; cat <&0 & c=$!; while kill -0 $c 2>/dev/null; do wait $c; done",
   "resize_flood": 4194304
  },
  "expect": {
-  "agents": 8,
+  "agents": 9,
   "user_layouts": "refused",
   "teams_depth": 20000,
   "spend": false,

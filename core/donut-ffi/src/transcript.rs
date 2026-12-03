@@ -34,7 +34,10 @@ pub fn transcript_path(cwd: &str, session: &str) -> Option<String> {
 const MAX_TOOL_LINE: usize = 120;
 const MAX_TEXT: usize = 4000;
 
+/// Transcript text is untrusted (an agent quotes whatever it read): keep newlines and tabs, drop
+/// escapes, bidi overrides and zero-width characters, then bound it.
 fn clip(s: &str, n: usize) -> String {
+    let s: String = s.chars().filter(|&c| c == '\n' || c == '\t' || donut_hc::printable(c)).collect();
     let s = s.trim();
     if s.chars().count() <= n {
         s.to_owned()
