@@ -45,9 +45,9 @@ final class PushDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCen
         await MainActor.run { Self.route(info) }
     }
 
-    /// `{"donut": {"core": <hc core id>, "address": "t3"}}` → open that agent.
+    /// `{"donut": {"route": <this app's id for the host>, "address": "t3"}}` → open that agent.
     @MainActor static func route(_ info: [AnyHashable: Any]) {
-        guard let d = info["donut"] as? [String: Any], let core = d["core"] as? String, let address = d["address"] as? String else { return }
-        NotificationCenter.default.post(name: tapped, object: nil, userInfo: ["core": core, "address": address])
+        guard let d = info["donut"] as? [String: Any], let route = d["route"] as? String, let address = d["address"] as? String else { return }
+        NotificationCenter.default.post(name: tapped, object: nil, userInfo: ["route": route, "address": address])
     }
 }

@@ -130,14 +130,16 @@ impl Assembler {
             return Err(DecodeError);
         }
         let body = &payload[10..];
-        if !self.parts.contains_key(&num) {
-            self.bytes += body.len();
-            if self.bytes > MAX_INSTRUCTION_BYTES {
-                self.parts.clear();
-                self.total = None;
-                self.bytes = 0;
-                return Err(DecodeError);
-            }
+        if self.parts.contains_key(&num) {
+            // A retransmit of a fragment we hold: keep the first copy (no re-sizing past the cap).
+            return Ok(None);
+        }
+        self.bytes += body.len();
+        if self.bytes > MAX_INSTRUCTION_BYTES {
+            self.parts.clear();
+            self.total = None;
+            self.bytes = 0;
+            return Err(DecodeError);
         }
         self.parts.insert(num, body.to_vec());
         if is_final {
@@ -317,6 +319,15 @@ mod tests {
             if a.add(&f).is_err() { err = true; break; }
         }
         assert!(!err, "1024 x 1200 bytes fits under the 4 MiB cap");
+        // Re-sending a held fragment number with a bigger body can't grow memory past the cap.
+        let mut b = Assembler::default();
+        let mut small = 3u64.to_be_bytes().to_vec();
+        small.extend_from_slice(&0u16.to_be_bytes());
+        b.add(&small).unwrap();
+        let mut bigger = small.clone();
+        bigger.extend_from_slice(&vec![1u8; 60_000]);
+        assert_eq!(b.add(&bigger).unwrap(), None);
+        assert_eq!(b.bytes, 0, "duplicate ignored, not re-counted or stored");
     }
 
     #[test]

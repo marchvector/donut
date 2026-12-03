@@ -7,6 +7,7 @@ enum Route: Hashable {
     case files(UUID)
     case company(UUID)
     case chat(UUID, address: String)
+    case forwards(UUID)
 }
 
 /// `donut://host/<uuid>` opens a host; `donut://host/<uuid>/agent/<address>` opens that agent;
@@ -14,7 +15,8 @@ enum Route: Hashable {
 func parseRoute(_ url: URL, hosts: [Host]) -> [Route]? {
     guard url.scheme == "donut", url.host() == "host" else { return nil }
     let parts = url.pathComponents.filter { $0 != "/" }
-    guard let first = parts.first, let id = UUID(uuidString: first), hosts.contains(where: { $0.id == id }) else { return nil }
+    // Only saved hosts whose key is already pinned: a link can never start a first connection.
+    guard let first = parts.first, let id = UUID(uuidString: first), hosts.contains(where: { $0.id == id && $0.pin != nil }) else { return nil }
     switch parts.dropFirst().first {
     case "agent" where parts.count >= 3:
         let address = parts[2...].joined(separator: "/")
@@ -23,6 +25,7 @@ func parseRoute(_ url: URL, hosts: [Host]) -> [Route]? {
     case "shell": return [.host(id), .terminal(id, command: nil)]
     case "files": return [.host(id), .files(id)]
     case "company": return [.host(id), .company(id)]
+    case "forwards": return [.host(id), .forwards(id)]
     case "chat" where parts.count >= 3:
         let address = parts[2...].joined(separator: "/")
         guard isValidAddress(address: address) else { return nil }
@@ -82,17 +85,19 @@ struct HostsScreen: View {
                     if let h = store.hosts.first(where: { $0.id == id }) { FilesRoot(host: h) }
                 case .company(let id):
                     if let h = store.hosts.first(where: { $0.id == id }) { CompanyRoot(host: h) }
+                case .forwards(let id):
+                    if let h = store.hosts.first(where: { $0.id == id }) { ForwardsScreen(host: h) }
                 case .chat(let id, let address):
                     if let h = store.hosts.first(where: { $0.id == id }) { ChatRoot(host: h, address: address) }
                 }
             }
             .onOpenURL { url in if let r = parseRoute(url, hosts: store.hosts) { go(r) } }
             .onReceive(NotificationCenter.default.publisher(for: PushDelegate.tapped)) { n in
-                guard let core = n.userInfo?["core"] as? String, let address = n.userInfo?["address"] as? String,
-                      isValidAddress(address: address) else { return }
-                // A core id two hosts claim is ambiguous (or spoofed): don't guess.
-                let matches = store.hosts.filter { $0.coreId == core }
-                guard matches.count == 1, let h = matches.first else { return }
+                // The route id is the one this app gave the host when it registered for pushes, so
+                // only that host's notifier can produce it.
+                guard let route = n.userInfo?["route"] as? String, let id = UUID(uuidString: route),
+                      let address = n.userInfo?["address"] as? String, isValidAddress(address: address),
+                      let h = store.hosts.first(where: { $0.id == id && $0.pin != nil }) else { return }
                 go([.host(h.id), .chat(h.id, address: address)])
             }
             .onChange(of: lock.locked) { _, locked in

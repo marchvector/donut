@@ -118,6 +118,7 @@ class TerminalController(private var host: Host, private val onPin: (String) -> 
 
     fun ctrlC() = key(TermKey.Char("c"), KeyMods(true, false, false))
     fun paste(text: String) { runCatching { terminal?.paste(text) } }
+    fun insert(text: String) { runCatching { terminal?.insert(text) } }
     fun scroll(lines: Int) { terminal?.scroll(lines); frame++ }
 
     private inner class Observer : TerminalObserver {

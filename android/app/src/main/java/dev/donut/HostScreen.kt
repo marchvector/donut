@@ -23,6 +23,8 @@ import uniffi.donut_ffi.AgentRow
 @Composable
 fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -> Unit, onFiles: () -> Unit, onBack: () -> Unit) {
     var showCompany by remember { mutableStateOf(false) }
+    var showForwards by remember { mutableStateOf(false) }
+    if (showForwards) { ForwardsScreen(host) { showForwards = false }; return }
     val hub = remember(host.id) { HubController(host, onPin) }
     val scope = rememberCoroutineScope()
     var peeking by remember { mutableStateOf<AgentRow?>(null) }
@@ -67,6 +69,7 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
             item { HorizontalDivider() }
             item { ListItem(headlineContent = { Text("Shell") }, modifier = Modifier.combinedClickable(onClick = { onOpen(null) })) }
             item { ListItem(headlineContent = { Text("Files") }, modifier = Modifier.combinedClickable(onClick = onFiles)) }
+            item { ListItem(headlineContent = { Text("Port forwards") }, modifier = Modifier.combinedClickable(onClick = { showForwards = true })) }
             if (hub.phase == HubPhase.Live) item {
                 ListItem(headlineContent = { Text("hc picker") }, modifier = Modifier.combinedClickable(onClick = { onOpen(hub.attachCommand(null)) }))
             }

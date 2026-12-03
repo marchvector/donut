@@ -54,7 +54,7 @@ impl EventListener for Listener {
         match event {
             Event::PtyWrite(s) => out.reply.extend_from_slice(s.as_bytes()),
             // Remote-controlled: keep it short and printable.
-            Event::Title(t) => out.title = Some(t.chars().filter(|c| !c.is_control()).take(120).collect()),
+            Event::Title(t) => out.title = Some(t.chars().filter(|c| printable(*c)).take(120).collect()),
             Event::ResetTitle => out.title = Some(String::new()),
             Event::Bell => out.bell = true,
             _ => {}
@@ -159,15 +159,25 @@ impl Terminal {
         }
     }
 
-    /// Wrap pasted (or dictated) text for the current mode; strips ESC so a paste can't escape
-    /// bracketed mode.
+    /// Wrap pasted (or dictated) text for the current mode. Control characters other than tab
+    /// and newline are removed (no ESC to break out of bracketed mode, no ^C/^D/^U smuggled in a
+    /// paste); CR and CRLF become newlines.
     pub fn encode_paste(&self, text: &str) -> Vec<u8> {
-        let clean: String = text.chars().filter(|c| *c != '\x1b').collect();
+        let clean = sanitize_paste(text);
         if self.input_mode().bracketed_paste {
             format!("\x1b[200~{clean}\x1b[201~").into_bytes()
         } else {
-            clean.replace("\r\n", "\r").replace('\n', "\r").into_bytes()
+            clean.replace('\n', "\r").into_bytes()
         }
+    }
+
+    /// Like `encode_paste`, but never runs anything: without bracketed paste the newlines that
+    /// would each press Enter become spaces. For "insert without sending".
+    pub fn encode_insert(&self, text: &str) -> Vec<u8> {
+        if self.input_mode().bracketed_paste {
+            return self.encode_paste(text);
+        }
+        sanitize_paste(text).replace('\n', " ").into_bytes()
     }
 
     /// Character at a live-screen cell (ignores scrollback offset); None when out of range.
@@ -271,6 +281,16 @@ impl Terminal {
     }
 }
 
+/// Visible text for titles: no C0/C1 controls, no bidi overrides or zero-width tricks.
+fn printable(c: char) -> bool {
+    !c.is_control() && !matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}')
+}
+
+fn sanitize_paste(text: &str) -> String {
+    let unified = text.replace("\r\n", "\n").replace('\r', "\n");
+    unified.chars().filter(|&c| c == '\n' || c == '\t' || !c.is_control()).collect()
+}
+
 fn same_style(a: &Run, b: &Run) -> bool {
     a.fg == b.fg
         && a.bg == b.bg
@@ -348,6 +368,19 @@ mod tests {
         t.feed(b"\x1b[?1h\x1b[?2004h");
         assert_eq!(t.input_mode(), InputMode { app_cursor: true, bracketed_paste: true });
         assert_eq!(t.encode_paste("hi\x1b[201~x"), b"\x1b[200~hi[201~x\x1b[201~".to_vec());
+    }
+
+    #[test]
+    fn paste_strips_controls_and_insert_never_runs_lines() {
+        let t = Terminal::new(10, 2, 0); // no bracketed paste
+        assert_eq!(t.encode_paste("a\x03b\x04\u{9b}c\td\r\ne"), b"abc\td\re".to_vec());
+        assert_eq!(t.encode_insert("rm -rf build\nmake"), b"rm -rf build make".to_vec());
+        let mut b = Terminal::new(10, 2, 0);
+        b.feed(b"\x1b[?2004h");
+        assert_eq!(b.encode_insert("a\nb"), b"\x1b[200~a\nb\x1b[201~".to_vec());
+        let mut title = Terminal::new(10, 2, 0);
+        let r = title.feed("\x1b]0;evil\u{202E}gpj.exe\u{200B}x\x07".as_bytes());
+        assert_eq!(r.title.as_deref(), Some("evilgpj.exex"));
     }
 
     #[test]

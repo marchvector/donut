@@ -41,8 +41,8 @@ final class HubController {
                     onCore(hub.coreId())
                     if let token = PushDelegate.token {
                         // Best effort: a host without write access to ~/.config just won't push.
-                        try? await hub.registerDevice(platform: "ios", token: token,
-                                                      label: UIDevice.current.name, env: PushDelegate.environment)
+                        try? await hub.registerDevice(platform: "ios", token: token, label: UIDevice.current.name,
+                                                      env: PushDelegate.environment, route: host.id.uuidString)
                     }
                 }
             } catch DonutError.Network(let why) {

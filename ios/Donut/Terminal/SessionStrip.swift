@@ -13,7 +13,9 @@ struct SessionStrip: View {
                         Button { currentId = s.id } label: {
                             HStack(spacing: 5) {
                                 Circle().fill(dot(s.controller)).frame(width: 7, height: 7)
-                                Text(s.label).lineLimit(1).font(.caption.weight(s.id == currentId ? .semibold : .regular))
+                                // Our host name first: the remote title can't impersonate another machine.
+                                Text("\(s.hostName) · \(String(s.label.prefix(40)))").lineLimit(1)
+                                    .font(.caption.weight(s.id == currentId ? .semibold : .regular))
                             }
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(s.id == currentId ? Theme.accent.opacity(0.3) : Color(.tertiarySystemFill), in: .capsule)

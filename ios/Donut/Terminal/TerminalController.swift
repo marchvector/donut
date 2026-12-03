@@ -122,6 +122,7 @@ final class TerminalController {
     func ctrlC() { try? terminal?.sendKey(key: .char(c: "c"), mods: KeyMods(ctrl: true, alt: false, shift: false)) }
 
     func paste(_ text: String) { try? terminal?.paste(text: text) }
+    func insert(_ text: String) { try? terminal?.insert(text: text) }
     func scroll(_ lines: Int32) { terminal?.scroll(lines: lines); frame &+= 1 }
 
     // MARK: core callbacks (already on main)

@@ -51,6 +51,9 @@ final class AppLock {
             obscured = enabled
         case .inactive:
             obscured = enabled
+            // Coming back from the background: relock *before* the scene delivers any link or
+            // notification tap that woke us (those arrive ahead of .active).
+            if let t = backgroundedAt, Date().timeIntervalSince(t) > 60, enabled { locked = true }
         case .active:
             if let t = backgroundedAt, Date().timeIntervalSince(t) > 60, enabled { locked = true }
             backgroundedAt = nil

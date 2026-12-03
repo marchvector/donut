@@ -51,7 +51,7 @@ struct ComposeSheet: View {
                     .background(.thinMaterial)
                 }
                 if text.contains("\n") && !(controller.terminal?.bracketedPaste() ?? true) {
-                    note("This terminal runs each line as you send it. Insert will run them too.")
+                    note("This terminal runs each line on Send. Insert joins them into one line.")
                 }
                 if case .denied(let why) = dictation.state { note(why) }
                 if case .failed(let why) = dictation.state { note(why) }
@@ -103,8 +103,12 @@ struct ComposeSheet: View {
 
     private func deliver(enter: Bool) {
         dictation.stop()
-        controller.paste(text)
-        if enter { controller.key(.enter) }
+        if enter {
+            controller.paste(text)
+            controller.key(.enter)
+        } else {
+            controller.insert(text)
+        }
         dismiss()
     }
 }

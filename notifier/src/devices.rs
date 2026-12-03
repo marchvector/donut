@@ -14,6 +14,9 @@ pub struct Device {
     /// "sandbox" or "production" for iOS (which APNs host the token belongs to).
     #[serde(default)]
     pub env: String,
+    /// The phone's own id for this host, echoed in the push so the tap opens this host.
+    #[serde(default)]
+    pub route: String,
 }
 
 pub fn load(path: &std::path::Path) -> Vec<Device> {

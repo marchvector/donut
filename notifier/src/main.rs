@@ -101,11 +101,11 @@ async fn run_once(cfg: &Config, apns: &mut Apns, devices_path: &std::path::Path,
     }
 }
 
-async fn push(apns: &mut Apns, devices_path: &std::path::Path, alert: &Alert, core: &str, private: bool) -> usize {
-    let body = payload(alert, core, private);
+async fn push(apns: &mut Apns, devices_path: &std::path::Path, alert: &Alert, _core: &str, private: bool) -> usize {
     let mut sent = 0;
     let mut dead = vec![];
     for d in devices::load(devices_path).into_iter().filter(|d| d.platform == "ios") {
+        let body = payload(alert, &d.route, private);
         match apns.send(&d.token, &d.env, &body, &alert.address).await {
             Outcome::Sent => sent += 1,
             Outcome::Unregistered => dead.push(d.token),

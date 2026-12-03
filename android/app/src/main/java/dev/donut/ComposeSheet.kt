@@ -50,8 +50,12 @@ fun ComposeSheet(controller: TerminalController, onDismiss: () -> Unit) {
         }
     }
     fun deliver(enter: Boolean) {
-        controller.paste(text)
-        if (enter) controller.key(TermKey.Enter, uniffi.donut_ffi.KeyMods(false, false, false))
+        if (enter) {
+            controller.paste(text)
+            controller.key(TermKey.Enter, uniffi.donut_ffi.KeyMods(false, false, false))
+        } else {
+            controller.insert(text) // never runs lines, even without bracketed paste
+        }
         onDismiss()
     }
 

@@ -581,6 +581,13 @@ impl TerminalSession {
         self.send(text.into_bytes())
     }
 
+    /// Insert text without running it: like `paste`, but without bracketed paste the newlines
+    /// become spaces so nothing is submitted.
+    pub fn insert(&self, text: String) -> Result<(), DonutError> {
+        let bytes = self.term.lock().unwrap().encode_insert(&text);
+        self.send(bytes)
+    }
+
     /// Pasted or dictated text: bracketed when the remote asked for it, ESC stripped.
     pub fn paste(&self, text: String) -> Result<(), DonutError> {
         let bytes = self.term.lock().unwrap().encode_paste(&text);

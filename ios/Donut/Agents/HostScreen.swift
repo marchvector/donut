@@ -52,6 +52,9 @@ struct HostScreen: View {
                 NavigationLink { FilesRoot(host: current) } label: {
                     Label("Files", systemImage: "folder")
                 }
+                NavigationLink { ForwardsScreen(host: current) } label: {
+                    Label("Port forwards", systemImage: "point.3.connected.trianglepath.dotted")
+                }
                 if hub?.phase == .live {
                     NavigationLink { TerminalScreen(host: current, command: hub?.attachCommand(nil)) } label: {
                         Label("hc picker", systemImage: "list.bullet.rectangle")

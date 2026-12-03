@@ -311,13 +311,17 @@ enum Cmd {
 /// block on the network.
 pub struct Pty {
     tx: mpsc::UnboundedSender<Cmd>,
-    rx: Mutex<mpsc::UnboundedReceiver<PtyEvent>>,
+    rx: Mutex<mpsc::Receiver<PtyEvent>>,
 }
+
+/// Chunks buffered between the channel and its reader. Bounded so a remote that outpaces the
+/// reader stalls its own SSH window instead of growing our memory.
+const PTY_QUEUE: usize = 256;
 
 impl Pty {
     fn spawn(mut ch: russh::Channel<client::Msg>) -> Pty {
         let (cmd_tx, mut cmd_rx) = mpsc::unbounded_channel::<Cmd>();
-        let (ev_tx, ev_rx) = mpsc::unbounded_channel();
+        let (ev_tx, ev_rx) = mpsc::channel(PTY_QUEUE);
         tokio::spawn(async move {
             loop {
                 tokio::select! {
@@ -328,15 +332,15 @@ impl Pty {
                         None => { let _ = ch.close().await; break; }
                     },
                     msg = ch.wait() => match msg {
-                        Some(ChannelMsg::Data { data }) => { let _ = ev_tx.send(PtyEvent::Data(data.to_vec())); }
-                        Some(ChannelMsg::ExtendedData { data, .. }) => { let _ = ev_tx.send(PtyEvent::Data(data.to_vec())); }
-                        Some(ChannelMsg::ExitStatus { exit_status }) => { let _ = ev_tx.send(PtyEvent::Exit(exit_status)); }
+                        Some(ChannelMsg::Data { data }) => { if ev_tx.send(PtyEvent::Data(data.to_vec())).await.is_err() { break; } }
+                        Some(ChannelMsg::ExtendedData { data, .. }) => { if ev_tx.send(PtyEvent::Data(data.to_vec())).await.is_err() { break; } }
+                        Some(ChannelMsg::ExitStatus { exit_status }) => { let _ = ev_tx.send(PtyEvent::Exit(exit_status)).await; }
                         Some(_) => {}
                         None => break,
                     },
                 }
             }
-            let _ = ev_tx.send(PtyEvent::Closed);
+            let _ = ev_tx.send(PtyEvent::Closed).await;
         });
         Pty { tx: cmd_tx, rx: Mutex::new(ev_rx) }
     }

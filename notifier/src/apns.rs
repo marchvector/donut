@@ -131,9 +131,9 @@ impl Apns {
     }
 }
 
-/// The notification for one blocked agent. `core` is hc's core id, so the app can find the host
-/// the alert came from and deep-link to the agent.
-pub fn payload(alert: &crate::watch::Alert, core: &str, private: bool) -> serde_json::Value {
+/// The notification for one blocked agent. `route` is the id the receiving phone gave this host
+/// (from devices.json), so a tap opens this host's agent.
+pub fn payload(alert: &crate::watch::Alert, route: &str, private: bool) -> serde_json::Value {
     let (title, body) = if private {
         ("donut".to_owned(), "An agent needs you".to_owned())
     } else {
@@ -153,7 +153,7 @@ pub fn payload(alert: &crate::watch::Alert, core: &str, private: bool) -> serde_
             "thread-id": "donut-needs-you",
             "interruption-level": "time-sensitive",
         },
-        "donut": {"core": core, "address": alert.address},
+        "donut": {"route": route, "address": alert.address},
     })
 }
 
@@ -192,10 +192,10 @@ mod tests {
     #[test]
     fn payload_privacy() {
         let alert = crate::watch::Alert { address: "t1".into(), name: "web-lead".into(), kind: Some("question".into()), blocked_now: 2 };
-        let p = payload(&alert, "core1", false);
+        let p = payload(&alert, "route1", false);
         assert_eq!(p["aps"]["alert"]["body"], "web-lead has a question");
-        assert_eq!(p["donut"], json!({"core": "core1", "address": "t1"}));
-        let p = payload(&alert, "core1", true);
+        assert_eq!(p["donut"], json!({"route": "route1", "address": "t1"}));
+        let p = payload(&alert, "route1", true);
         assert_eq!(p["aps"]["alert"]["body"], "An agent needs you");
         assert!(!p.to_string().contains("web-lead"), "private mode leaks no names to the lock screen");
     }

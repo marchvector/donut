@@ -43,6 +43,7 @@ impl DeviceSigner for TestSigner {
 #[derive(Clone)]
 struct Srv {
     allowed: PublicKey,
+    tunnels: std::sync::Arc<std::sync::Mutex<std::collections::HashSet<ChannelId>>>,
 }
 
 impl server::Server for Srv {
@@ -103,6 +104,9 @@ impl server::Handler for Srv {
     }
 
     async fn data(&mut self, ch: ChannelId, data: &[u8], s: &mut SrvSession) -> Result<(), Self::Error> {
+        if self.tunnels.lock().unwrap().contains(&ch) {
+            return Ok(()); // the Channel stream carries tunnel bytes
+        }
         if data == b"exit\r" {
             s.exit_status_request(ch, 7)?;
             s.close(ch)?;
@@ -125,6 +129,7 @@ impl server::Handler for Srv {
         if host != "127.0.0.1" {
             return Ok(());
         }
+        self.tunnels.lock().unwrap().insert(channel.id());
         reply.accept().await;
         tokio::spawn(async move {
             let Ok(mut tcp) = tokio::net::TcpStream::connect(("127.0.0.1", port as u16)).await else { return };
@@ -160,7 +165,7 @@ async fn start(allowed: PublicKey) -> (u16, String) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     tokio::spawn(async move {
-        let mut srv = Srv { allowed };
+        let mut srv = Srv { allowed, tunnels: Default::default() };
         let _ = srv.run_on_socket(config, &listener).await;
     });
     (port, fp)
@@ -227,7 +232,8 @@ async fn exec_and_pty_round_trip() {
 #[tokio::test]
 async fn local_port_forward_carries_tcp() {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    // The "dev server" on the host side: uppercases one line.
+    // The "dev server" on the host side: reverses what it gets (the fake shell uppercases, so a
+    // mixed-up path can't pass by accident).
     let upstream = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let target_port = upstream.local_addr().unwrap().port();
     tokio::spawn(async move {
@@ -236,7 +242,9 @@ async fn local_port_forward_carries_tcp() {
             tokio::spawn(async move {
                 let mut buf = [0u8; 64];
                 let n = s.read(&mut buf).await.unwrap();
-                s.write_all(&buf[..n].to_ascii_uppercase()).await.unwrap();
+                let mut r = buf[..n].to_vec();
+                r.reverse();
+                s.write_all(&r).await.unwrap();
             });
         }
     });
@@ -250,7 +258,8 @@ async fn local_port_forward_carries_tcp() {
         c.write_all(word.as_bytes()).await.unwrap();
         let mut buf = [0u8; 16];
         let n = tokio::time::timeout(Duration::from_secs(5), c.read(&mut buf)).await.unwrap().unwrap();
-        assert_eq!(&buf[..n], word.to_uppercase().as_bytes());
+        let want: String = word.chars().rev().collect();
+        assert_eq!(&buf[..n], want.as_bytes());
     }
     fwd.stop();
     tokio::time::sleep(Duration::from_millis(100)).await;

@@ -5,9 +5,10 @@ hc events ──► donut-notifier (on the host) ──► APNs ──► phone
                  ▲ reads ~/.config/donut/devices.json (the app writes it over SFTP on connect)
 ```
 
-No cloud relay: the APNs key stays on the host. A push carries the agent's name and why it is
-blocked (or only "An agent needs you" with `detail = "private"`), plus hc's core id and the
-terminal address so a tap opens that agent's chat.
+No cloud relay: the APNs key stays on the host. A push carries the agent's hc name and why it is
+blocked (only "An agent needs you" unless `detail = "detailed"`), plus the id the phone gave this
+host when it registered and the terminal address, so a tap opens that agent's chat on the right
+host. Terminal titles never reach the lock screen.
 
 ## Set up (once per host)
 
@@ -16,7 +17,7 @@ terminal address so a tap opens that agent's chat.
    ```sh
    mkdir -p ~/.config/donut && mv ~/Downloads/AuthKey_*.p8 ~/.config/donut/apns.p8 && chmod 600 ~/.config/donut/apns.p8
    cat > ~/.config/donut/notifier.toml <<'TOML'
-   detail = "detailed"          # or "private"
+   detail = "detailed"          # anything else = private (fixed text only)
    quiet_seconds = 60
    [apns]
    key_path = "/Users/YOU/.config/donut/apns.p8"

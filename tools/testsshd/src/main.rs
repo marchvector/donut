@@ -18,6 +18,8 @@ struct Srv {
     fake_hc: std::collections::HashMap<ChannelId, Vec<u8>>,
     /// sftp subsystem channels: stdin of the sftp-server child serving that channel.
     sftp: std::collections::HashMap<ChannelId, std::sync::Arc<tokio::sync::Mutex<tokio::process::ChildStdin>>>,
+    /// Port-forward channels: their bytes belong to the Channel stream, not the fake shell.
+    tunnels: std::collections::HashSet<ChannelId>,
 }
 
 /// Sandbox the dev sftp subsystem serves (never the real home directory).
@@ -148,6 +150,9 @@ impl server::Handler for Srv {
     }
 
     async fn data(&mut self, ch: ChannelId, data: &[u8], s: &mut Session) -> Result<(), Self::Error> {
+        if self.tunnels.contains(&ch) {
+            return Ok(());
+        }
         if let Some(stdin) = self.sftp.get(&ch).cloned() {
             use tokio::io::AsyncWriteExt;
             let _ = stdin.lock().await.write_all(data).await;
@@ -163,6 +168,22 @@ impl server::Handler for Srv {
         }
         let echo: Vec<u8> = data.iter().flat_map(|&b| if b == b'\r' { b"\r\n$ ".to_vec() } else { vec![b] }).collect();
         s.data(ch, echo)?;
+        Ok(())
+    }
+
+    /// `ssh -L` to loopback only (dev): lets the app's port-forward screen be tested locally.
+    async fn channel_open_direct_tcpip(&mut self, channel: Channel<Msg>, host: &str, port: u32, _: &str, _: u32,
+        reply: server::ChannelOpenHandle, _: &mut Session) -> Result<(), Self::Error> {
+        if host != "localhost" && host != "127.0.0.1" {
+            return Ok(());
+        }
+        self.tunnels.insert(channel.id());
+        reply.accept().await;
+        tokio::spawn(async move {
+            let Ok(mut tcp) = tokio::net::TcpStream::connect(("127.0.0.1", port as u16)).await else { return };
+            let mut stream = channel.into_stream();
+            let _ = tokio::io::copy_bidirectional(&mut tcp, &mut stream).await;
+        });
         Ok(())
     }
 

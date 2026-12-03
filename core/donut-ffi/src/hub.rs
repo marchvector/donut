@@ -158,12 +158,14 @@ pub struct HcHub {
 struct LineChannel {
     pty: donut_ssh::Pty,
     buf: Vec<u8>,
+    /// Bytes of `buf` already searched for a newline (each byte is scanned once).
+    scanned: usize,
 }
 
 impl LineChannel {
     async fn open(session: &Session) -> Result<LineChannel, DonutError> {
         let pty = session.open_stream(&donut_hc::connect_command()).await?;
-        Ok(LineChannel { pty, buf: Vec::new() })
+        Ok(LineChannel { pty, buf: Vec::new(), scanned: 0 })
     }
 
     fn send(&self, line: String) -> Result<(), DonutError> {
@@ -172,14 +174,18 @@ impl LineChannel {
 
     async fn next_line(&mut self) -> Option<String> {
         // A snapshot of a few hundred terminals is well under a megabyte; refuse runaway lines.
-        const MAX_LINE: usize = 16 << 20;
+        const MAX_LINE: usize = 4 << 20;
         loop {
-            if let Some(i) = self.buf.iter().position(|&b| b == b'\n') {
+            if let Some(off) = self.buf[self.scanned..].iter().position(|&b| b == b'\n') {
+                let i = self.scanned + off;
                 let line: Vec<u8> = self.buf.drain(..=i).collect();
+                self.scanned = 0;
                 return Some(String::from_utf8_lossy(&line).into_owned());
             }
+            self.scanned = self.buf.len();
             if self.buf.len() > MAX_LINE {
                 self.buf.clear();
+                self.scanned = 0;
                 return None; // treated as a dead channel: the caller reconnects
             }
             match self.pty.recv().await {
@@ -392,7 +398,9 @@ impl HcHub {
 
     /// Add (or refresh) this phone in the host's `~/.config/donut/devices.json`, which
     /// donut-notifier reads to know where to push. Merges by token; written atomically.
-    pub async fn register_device(&self, platform: String, token: String, label: String, env: String) -> Result<(), DonutError> {
+    /// `route` is an id the app chose for this host (never shown to other hosts); pushes carry it
+    /// back, so a tap always opens the host that sent it — a host can't claim another's alerts.
+    pub async fn register_device(&self, platform: String, token: String, label: String, env: String, route: String) -> Result<(), DonutError> {
         let session = self.session.clone();
         on_runtime(async move {
             let sftp = donut_sftp::Sftp::over_ssh(&session).await?;
@@ -407,7 +415,7 @@ impl HcHub {
                 Err(e) => return Err(e.into()),
             };
             list.retain(|d| d["token"] != token.as_str() && !(d["label"] == label.as_str() && d["platform"] == platform.as_str()));
-            list.push(json!({"platform": platform, "token": token, "label": label, "env": env}));
+            list.push(json!({"platform": platform, "token": token, "label": label, "env": env, "route": route}));
             let body = serde_json::to_vec_pretty(&list).unwrap_or_default();
             Ok(sftp.write_atomic(path, &body).await?)
         })
