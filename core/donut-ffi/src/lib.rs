@@ -15,6 +15,8 @@ mod focus;
 mod hub;
 mod layouts;
 pub use files::{FileEntry, RemoteFiles};
+mod palette;
+pub use palette::{palette_rank, PaletteEntry};
 mod predict;
 mod repos;
 mod start;

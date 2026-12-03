@@ -23,6 +23,9 @@ targets:
       properties:
         CFBundleDisplayName: donut
         UILaunchScreen: {}
+        # iPad: Stage Manager / Split View windows, each with its own sessions.
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
         NSCameraUsageDescription: donut scans your host's enrolment QR to pin its SSH host key.
         NSFaceIDUsageDescription: Face ID unlocks donut.
         NSMicrophoneUsageDescription: donut listens while you dictate a message for the terminal.

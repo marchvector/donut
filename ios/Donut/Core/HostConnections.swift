@@ -19,6 +19,9 @@ final class HostConnections {
         return h
     }
 
+    /// The hub already open for a host (the palette lists its agents), without opening one.
+    func existingHub(_ id: UUID) -> HubController? { hubs[id] }
+
     func files(for host: Host) -> FilesController {
         if let f = files[host.id] { return f }
         let f = FilesController(host: host)
@@ -37,4 +40,7 @@ final class HostConnections {
             Task { await f.stop() }
         }
     }
+
+    /// The window closed: stop every hub feed and SFTP session.
+    func closeAll() { retain([]) }
 }
