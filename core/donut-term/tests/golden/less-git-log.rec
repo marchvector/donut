@@ -1,0 +1,153 @@
+donut-rec 1 80 24
+o 10
+[?1034h$ o 3
+echo 4
+o beo 1
+fo 1
+oo 1
+ro 1
+eo 1
+-o 2
+pao 1
+go 2
+ero 2
+
+o 14
+before-pager
+o 2
+$ o 3
+gito 3
+ loo 11
+g -p --coloo 1
+ro 1
+=o 1
+ao 2
+lwo 2
+ayo 1
+so 1
+ o 1
+-o 1
+-o 1
+so 1
+to 1
+ao 3
+t
+o 23
+[?1049h[24;1H[?1h=o 797
+[33mcommit dfcbb7620694facac98ac01ac6de1b93628b7000[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m[m
+Author: Donut Test <test@example.invalid>[m
+Date:   Sat Jan 10 09:00:00 2026 +0000[m
+[m
+    fix: wide chars at the right margin[m
+---[m
+ term.rs | 1 [32m+[m[m
+ 1 file changed, 1 insertion(+)[m
+[m
+[1mdiff --git a/term.rs b/term.rs[m[m
+[1mindex 763d456..d879e8a 100644[m[m
+[1m--- a/term.rs[m[m
+[1m+++ b/term.rs[m[m
+[36m@@ -1 +1,2 @@[m[m
+ parser[m[m
+[32m+[m[32mwide[m[m
+[m
+[33mcommit 82c963a068f4c03d15d5a918cd2dc6e8e0147c37[m[33m ([m[1;33mtag: [m[1;33mv0.1.0[m[33m)[m[m
+Merge: 6e13faa 2f45589[m
+Author: Donut Test <test@example.invalid>[m
+Date:   Fri Jan 9 09:00:00 2026 +0000[m
+[m
+    merge: feat/keys[m
+:[Km pager
+o 17
+[K/[Kww[Kiio 16
+[Kdd[Kee[Ko 1024
+[1;1H[K[33mcommit dfcbb7620694facac98ac01ac6de1b93628b7000[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m[m
+[2;1H[KAuthor: Donut Test <test@example.invalid>[m
+[3;1H[KDate:   Sat Jan 10 09:00:00 2026 +0000[m
+[4;1H[K[m
+[5;1H[K    fix: wide chars at the right margin[m
+[6;1H[K---[m
+[7;1H[K term.rs | 1 [32m+[m[m
+[8;1H[K 1 file changed, 1 insertion(+)[m
+[9;1H[K[m
+[10;1H[K[1mdiff --git a/term.rs b/term.rs[m[m
+[11;1H[K[1mindex 763d456..d879e8a 100644[m[m
+[12;1H[K[1m--- a/term.rs[m[m
+[13;1H[K[1m+++ b/term.rs[m[m
+[14;1H[K[36m@@ -1 +1,2 @@[m[m
+[15;1H[K parser[m[m
+[16;1H[K[32m+[m[32mwide[m[m
+[17;1H[K[m
+[18;1H[K[33mcommit 82c963a068f4c03d15d5a918cd2dc6e8e0147c37[m[33m ([m[1;33mtag: [m[1;33mv0.1.0[m[33m)[m[m
+[19;1H[KMerge: 6e13faa 2f45589[m
+[20;1H[KAuthor: Donut Test <test@example.invalid>[m
+[21;1H[KDate:   Fri Jan 9 09:00:00 2026 +0000[m
+[22;1H[K[m
+[23;1H[K    merge: feat/keys[m
+[24;1H[1o 22
+;1H[K[33mcommit dfcbo 1024
+b7620694facac98ac01ac6de1b93628b7000[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m[m
+[2;1H[KAuthor: Donut Test <test@example.invalid>[m
+[3;1H[KDate:   Sat Jan 10 09:00:00 2026 +0000[m
+[4;1H[K[m
+[5;1H[K    fix: [7mwide[27m chars at the right margin[m
+[6;1H[K---[m
+[7;1H[K term.rs | 1 [32m+[m[m
+[8;1H[K 1 file changed, 1 insertion(+)[m
+[9;1H[K[m
+[10;1H[K[1mdiff --git a/term.rs b/term.rs[m[m
+[11;1H[K[1mindex 763d456..d879e8a 100644[m[m
+[12;1H[K[1m--- a/term.rs[m[m
+[13;1H[K[1m+++ b/term.rs[m[m
+[14;1H[K[36m@@ -1 +1,2 @@[m[m
+[15;1H[K parser[m[m
+[16;1H[K[32m+[m[32m[7mwide[27m[32m[m[32m[m[m
+[17;1H[K[m
+[18;1H[K[33mcommit 82c963a068f4c03d15d5a918cd2dc6e8e0147c37[m[33m ([m[1;33mtag: [m[1;33mv0.1.0[m[33m)[m[m
+[19;1H[KMerge: 6e13faa 2f45589[m
+[20;1H[KAuthor: Donut Test <test@example.invalid>[m
+[21;1H[KDate:   Fri Jan 9 09:00:00 2026 +0000[m
+[22;1H[K[m
+[23;1H[K    merge: feat/keys[m
+[24o 23
+;1H[m
+[33mcommit 6e1o 137
+3faaa6f30f2fd6071102299758ff46833fe20[m[m
+Author: Donut Test <test@example.invalid>[m
+Date:   Thu Jan 8 09:00:00 2026 +0000[m
+:[Km search
+o 4
+[Ko 692
+...skipping...
+[1mnew file mode 100644[m[m
+[1mindex 0000000..763d456[m[m
+[1m--- /dev/null[m[m
+[1m+++ b/term.rs[m[m
+[36m@@ -0,0 +1 @@[m[m
+[32m+[m[32mparser[m[m
+[m
+[33mcommit 913d99fc079064dcd8bd7ace08cd7934e699ff24[m[m
+Author: Donut Test <test@example.invalid>[m
+Date:   Thu Jan 1 09:00:00 2026 +0000[m
+[m
+    init: empty terminal core[m
+---[m
+ README.md | 1 [32m+[m[m
+ 1 file changed, 1 insertion(+)[m
+[m
+[1mdiff --git a/README.md b/README.md[m[m
+[1mnew file mode 100644[m[m
+[1mindex 0000000..836b7f9[m[m
+[1m--- /dev/null[m[m
+[1m+++ b/README.md[m[m
+[36m@@ -0,0 +1 @@[m[m
+[32m+[m[32m# donut[m[m
+[7m(END)[27m[Km bottom
+o 19
+[K[?1l>[?1049lo 2
+$ m back-to-shell
+o 3
+exio 3
+t
+o 6
+exit

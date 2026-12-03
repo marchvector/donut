@@ -1,0 +1,198 @@
+# vim-resize : donut-term golden, regenerate with scripts/golden-update.sh
+
+## opened @2095
+size 80x24 cursor 0,4 shown alt=1 app_cursor=1 bracketed_paste=1
+reply \x1b[2;2R\x1b[3;1R\x1b[>0;2600;1c
+ 0|  1 line 01: the quick brown fox jumps over the lazy dog #
+   ^ 0-4 fg=af5f00
+ 1|  2 line 02: the quick brown fox jumps over the lazy dog ##
+   ^ 0-4 fg=af5f00
+ 2|  3 line 03: the quick brown fox jumps over the lazy dog ###
+   ^ 0-4 fg=af5f00
+ 3|  4 line 04: the quick brown fox jumps over the lazy dog ####
+   ^ 0-4 fg=af5f00
+ 4|  5 line 05: the quick brown fox jumps over the lazy dog #####
+   ^ 0-4 fg=af5f00
+ 5|  6 line 06: the quick brown fox jumps over the lazy dog ######
+   ^ 0-4 fg=af5f00
+ 6|  7 line 07: the quick brown fox jumps over the lazy dog #######
+   ^ 0-4 fg=af5f00
+ 7|  8 line 08: the quick brown fox jumps over the lazy dog ########
+   ^ 0-4 fg=af5f00
+ 8|  9 line 09: the quick brown fox jumps over the lazy dog #########
+   ^ 0-4 fg=af5f00
+ 9| 10 line 10: the quick brown fox jumps over the lazy dog ##########
+   ^ 0-4 fg=af5f00
+10| 11 line 11: the quick brown fox jumps over the lazy dog ###########
+   ^ 0-4 fg=af5f00
+11| 12 line 12: the quick brown fox jumps over the lazy dog ############
+   ^ 0-4 fg=af5f00
+12| 13 line 13: the quick brown fox jumps over the lazy dog #############
+   ^ 0-4 fg=af5f00
+13| 14 line 14: the quick brown fox jumps over the lazy dog ##############
+   ^ 0-4 fg=af5f00
+14| 15 line 15: the quick brown fox jumps over the lazy dog ###############
+   ^ 0-4 fg=af5f00
+15| 16 line 16: the quick brown fox jumps over the lazy dog ################
+   ^ 0-4 fg=af5f00
+16| 17 line 17: the quick brown fox jumps over the lazy dog
+   ^ 0-4 fg=af5f00
+17| 18 line 18: the quick brown fox jumps over the lazy dog #
+   ^ 0-4 fg=af5f00
+18| 19 line 19: the quick brown fox jumps over the lazy dog ##
+   ^ 0-4 fg=af5f00
+19| 20 line 20: the quick brown fox jumps over the lazy dog ###
+   ^ 0-4 fg=af5f00
+20| 21 line 21: the quick brown fox jumps over the lazy dog ####
+   ^ 0-4 fg=af5f00
+21| 22 line 22: the quick brown fox jumps over the lazy dog #####
+   ^ 0-4 fg=af5f00
+22|notes.txt
+   ^ 0-80 fg=121214 bg=d8d8d8 bold
+23|"notes.txt" 60L, 3693B
+
+## narrow @3689
+size 50x30 cursor 0,4 shown alt=1 app_cursor=1 bracketed_paste=1
+ 0|  1 line 01: the quick brown fox jumps over the la
+   ^ 0-4 fg=af5f00
+ 1|    zy dog #
+   ^ 0-4 fg=af5f00
+ 2|  2 line 02: the quick brown fox jumps over the la
+   ^ 0-4 fg=af5f00
+ 3|    zy dog ##
+   ^ 0-4 fg=af5f00
+ 4|  3 line 03: the quick brown fox jumps over the la
+   ^ 0-4 fg=af5f00
+ 5|    zy dog ###
+   ^ 0-4 fg=af5f00
+ 6|  4 line 04: the quick brown fox jumps over the la
+   ^ 0-4 fg=af5f00
+ 7|    zy dog ####
+   ^ 0-4 fg=af5f00
+ 8|  5 line 05: the quick brown fox jumps over the la
+   ^ 0-4 fg=af5f00
+ 9|    zy dog #####
+   ^ 0-4 fg=af5f00
+10|  6 line 06: the quick brown fox jumps over the la
+   ^ 0-4 fg=af5f00
+11|    zy dog ######
+   ^ 0-4 fg=af5f00
+12|  7 line 07: the quick brown fox jumps over the la
+   ^ 0-4 fg=af5f00
+13|    zy dog #######
+   ^ 0-4 fg=af5f00
+14|  8 line 08: the quick brown fox jumps over the la
+   ^ 0-4 fg=af5f00
+15|    zy dog ########
+   ^ 0-4 fg=af5f00
+16|  9 line 09: the quick brown fox jumps over the la
+   ^ 0-4 fg=af5f00
+17|    zy dog #########
+   ^ 0-4 fg=af5f00
+18| 10 line 10: the quick brown fox jumps over the la
+   ^ 0-4 fg=af5f00
+19|    zy dog ##########
+   ^ 0-4 fg=af5f00
+20| 11 line 11: the quick brown fox jumps over the la
+   ^ 0-4 fg=af5f00
+21|    zy dog ###########
+   ^ 0-4 fg=af5f00
+22| 12 line 12: the quick brown fox jumps over the la
+   ^ 0-4 fg=af5f00
+23|    zy dog ############
+   ^ 0-4 fg=af5f00
+24| 13 line 13: the quick brown fox jumps over the la
+   ^ 0-4 fg=af5f00
+25|    zy dog #############
+   ^ 0-4 fg=af5f00
+26| 14 line 14: the quick brown fox jumps over the la
+   ^ 0-4 fg=af5f00
+27|    zy dog ##############
+   ^ 0-4 fg=af5f00
+28|notes.txt
+   ^ 0-50 fg=121214 bg=d8d8d8 bold
+29|
+
+## wide @4631
+size 100x12 cursor 0,4 shown alt=1 app_cursor=1 bracketed_paste=1
+ 0|  1 line 01: the quick brown fox jumps over the lazy dog #
+   ^ 0-4 fg=af5f00
+ 1|  2 line 02: the quick brown fox jumps over the lazy dog ##
+   ^ 0-4 fg=af5f00
+ 2|  3 line 03: the quick brown fox jumps over the lazy dog ###
+   ^ 0-4 fg=af5f00
+ 3|  4 line 04: the quick brown fox jumps over the lazy dog ####
+   ^ 0-4 fg=af5f00
+ 4|  5 line 05: the quick brown fox jumps over the lazy dog #####
+   ^ 0-4 fg=af5f00
+ 5|  6 line 06: the quick brown fox jumps over the lazy dog ######
+   ^ 0-4 fg=af5f00
+ 6|  7 line 07: the quick brown fox jumps over the lazy dog #######
+   ^ 0-4 fg=af5f00
+ 7|  8 line 08: the quick brown fox jumps over the lazy dog ########
+   ^ 0-4 fg=af5f00
+ 8|  9 line 09: the quick brown fox jumps over the lazy dog #########
+   ^ 0-4 fg=af5f00
+ 9| 10 line 10: the quick brown fox jumps over the lazy dog ##########
+   ^ 0-4 fg=af5f00
+10|notes.txt
+   ^ 0-100 fg=121214 bg=d8d8d8 bold
+11|
+
+## bottom @5046
+size 100x12 cursor 9,4 shown alt=1 app_cursor=1 bracketed_paste=1
+ 0| 51 line 51: the quick brown fox jumps over the lazy dog
+   ^ 0-4 fg=af5f00
+ 1| 52 line 52: the quick brown fox jumps over the lazy dog #
+   ^ 0-4 fg=af5f00
+ 2| 53 line 53: the quick brown fox jumps over the lazy dog ##
+   ^ 0-4 fg=af5f00
+ 3| 54 line 54: the quick brown fox jumps over the lazy dog ###
+   ^ 0-4 fg=af5f00
+ 4| 55 line 55: the quick brown fox jumps over the lazy dog ####
+   ^ 0-4 fg=af5f00
+ 5| 56 line 56: the quick brown fox jumps over the lazy dog #####
+   ^ 0-4 fg=af5f00
+ 6| 57 line 57: the quick brown fox jumps over the lazy dog ######
+   ^ 0-4 fg=af5f00
+ 7| 58 line 58: the quick brown fox jumps over the lazy dog #######
+   ^ 0-4 fg=af5f00
+ 8| 59 line 59: the quick brown fox jumps over the lazy dog ########
+   ^ 0-4 fg=af5f00
+ 9| 60 line 60: the quick brown fox jumps over the lazy dog #########
+   ^ 0-4 fg=af5f00
+10|notes.txt
+   ^ 0-100 fg=121214 bg=d8d8d8 bold
+11|
+
+## quit @5148
+size 100x12 cursor 0,0 shown alt=0 app_cursor=0 bracketed_paste=0
+title 
+ 0|
+ 1|
+ 2|
+ 3|
+ 4|
+ 5|
+ 6|
+ 7|
+ 8|
+ 9|
+10|
+11|
+
+## end @5148
+size 100x12 cursor 0,0 shown alt=0 app_cursor=0 bracketed_paste=0
+title 
+ 0|
+ 1|
+ 2|
+ 3|
+ 4|
+ 5|
+ 6|
+ 7|
+ 8|
+ 9|
+10|
+11|

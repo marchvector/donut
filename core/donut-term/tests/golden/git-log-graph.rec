@@ -1,0 +1,154 @@
+donut-rec 1 80 24
+o 10
+[?1034h$ o 3
+gito 13
+ log --graph o 1
+-o 1
+-o 1
+oo 3
+nelo 1
+io 1
+no 1
+eo 2
+ -o 1
+-o 1
+do 1
+eo 1
+co 1
+oo 1
+ro 2
+ato 1
+eo 2
+ -o 1
+-o 2
+alo 1
+lo 2
+ -o 1
+-o 1
+co 1
+oo 2
+loo 1
+ro 1
+=o 1
+ao 2
+lwo 1
+ao 2
+yso 2
+
+o 114
+* [33mdfcbb76[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m fix: wide chars at the right margin
+o 110
+*   [33m82c963a[m[33m ([m[1;33mtag: [m[1;33mv0.1.0[m[33m)[m merge: feat/keys
+[32m|[m[33m\[m  
+o 81
+[32m|[m * [33m2f45589[m[33m ([m[1;32mfeat/keys[m[33m)[m feat: key bar
+o 43
+* [33m|[m [33m6e13faa[m docs: layouts
+o 144
+* [33m|[m   [33mb2de6b4[m merge: feat/sftp
+[33m|[m[35m\[m [33m\[m  
+[33m|[m [35m|[m[33m/[m  
+[33m|[m[33m/[m[35m|[m   
+o 90
+[33m|[m * [33m27c1a93[m[33m ([m[1;32mfeat/sftp[m[33m)[m fix: sftp symlink loop
+o 48
+[33m|[m * [33m78f5db6[m feat: sftp browser
+o 72
+* [35m|[m [33m5651349[m feat: mosh transport
+[35m|[m[35m/[m  
+o 35
+* [33m06f8706[m feat: vt parser
+o 45
+* [33m913d99f[m init: empty terminal core
+o 2
+$ m oneline
+o 3
+cleo 2
+aro 1
+;o 2
+ go 2
+ito 2
+ lo 1
+oo 1
+go 1
+ o 1
+-o 1
+-o 1
+go 1
+ro 1
+ao 1
+po 1
+ho 1
+ o 2
+--o 2
+coo 2
+loo 1
+ro 2
+=ao 2
+lwo 1
+ao 1
+yo 2
+s o 2
+--o 2
+foo 1
+ro 1
+mo 2
+ato 1
+=o 1
+'o 1
+%o 2
+C(o 2
+yeo 2
+llo 2
+owo 2
+)%o 2
+h%o 2
+C(o 2
+reo 2
+seo 2
+t)o 2
+ %o 2
+C(o 2
+boo 2
+ldo 4
+  bo 1
+lo 9
+ue)%an%C(o 2
+reo 2
+seo 13
+t) %ad%n  %s'o 10
+ --date=sho 2
+oro 2
+t o 1
+-o 1
+6o 2
+
+o 11
+[3J[H[2Jo 100
+* [33mdfcbb76[m [1;34mDonut Test[m 2026-01-10
+[31m|[m   fix: wide chars at the right margin
+o 93
+*   [33m82c963a[m [1;34mDonut Test[m 2026-01-09
+[32m|[m[33m\[m    merge: feat/keys
+o 98
+[32m|[m * [33m2f45589[m [1;34mDonut Test[m 2026-01-06
+[32m|[m [33m|[m   feat: key bar
+o 98
+* [33m|[m [33m6e13faa[m [1;34mDonut Test[m 2026-01-08
+[33m|[m [33m|[m   docs: layouts
+o 113
+* [33m|[m   [33mb2de6b4[m [1;34mDonut Test[m 2026-01-07
+[33m|[m[35m\[m [33m\[m    merge: feat/sftp
+o 64
+[33m|[m [35m|[m[33m/[m  
+[33m|[m[33m/[m[35m|[m   
+o 107
+[33m|[m * [33m27c1a93[m [1;34mDonut Test[m 2026-01-04
+[33m|[m [35m|[m   fix: sftp symlink loop
+o 2
+$ m full
+o 3
+exio 3
+t
+o 6
+exit
