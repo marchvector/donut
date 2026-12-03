@@ -6,8 +6,39 @@ final class DonutUITests: XCTestCase {
     let hostId = "11111111-2222-3333-4444-555555555555"
     var app: XCUIApplication!
 
-    override func setUp() {
+    /// The testsshd scenario this run is against (scripts/ios-ui-tests.sh sets it; docs/TESTING.md).
+    var scenario: String { ProcessInfo.processInfo.environment["DONUT_SCENARIO"] ?? "default" }
+
+    /// The multi-server manifest (tools/testsshd/fleet.sh) when the run started a fleet:
+    /// [{name, port, pin, presented, flags}]. Empty otherwise.
+    var manifest: [[String: Any]] {
+        guard let s = ProcessInfo.processInfo.environment["DONUT_TEST_MANIFEST"], let d = s.data(using: .utf8),
+              let v = try? JSONSerialization.jsonObject(with: d) as? [[String: Any]] else { return [] }
+        return v
+    }
+
+    /// A fleet server by name: its port and the pin the app should hold for it.
+    func fleetServer(_ name: String) -> (port: Int, pin: String?)? {
+        guard let e = manifest.first(where: { $0["name"] as? String == name }), let port = e["port"] as? Int else { return nil }
+        return (port, e["pin"] as? String)
+    }
+
+    /// Which scenario a test belongs to, from its name: `testIn<Scenario>…` (scenario in
+    /// CamelCase: testInNeedsYou… → needs-you) runs only against that scenario; every other test
+    /// is a `default` test.
+    static func camel(_ scenario: String) -> String {
+        scenario.split(separator: "-").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined()
+    }
+
+    func runsInThisScenario() -> Bool {
+        let method = name.split(separator: " ").last.map { String($0.dropLast()) } ?? name
+        if method.hasPrefix("testIn") { return method.hasPrefix("testIn" + Self.camel(scenario)) }
+        return scenario == "default"
+    }
+
+    override func setUpWithError() throws {
         continueAfterFailure = false
+        try XCTSkipUnless(runsInThisScenario(), "not a \(scenario) scenario test")
         let env = ProcessInfo.processInfo.environment
         guard let port = env["DONUT_TEST_PORT"], let pin = env["DONUT_TEST_PIN"] else {
             XCTFail("run via scripts/ios-ui-tests.sh (needs DONUT_TEST_PORT / DONUT_TEST_PIN)")

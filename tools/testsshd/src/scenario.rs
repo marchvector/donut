@@ -1,0 +1,705 @@
+//! Scenarios (issue #17): one JSON file describing everything the app reads from a host: the hc
+//! terminal table and its event timeline, hc docs and templates, the SFTP sandbox's files, real
+//! temp git repos, and the mosh shell. Schema: docs/TESTING.md. Built-ins live in
+//! `tools/testsshd/scenarios/<name>.json`.
+//!
+//! Loading is strict: unknown keys, bad addresses, events for unknown terminals, paths that
+//! escape the sandbox, and unknown generators are all refused with the JSON path of the problem.
+
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Component, Path, PathBuf};
+
+use serde::Deserialize;
+use serde_json::{json, Map, Value};
+
+/// Where the built-in scenarios live.
+pub const BUILTIN_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/scenarios");
+
+/// The scenarios shipped with testsshd.
+pub fn builtin_names() -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(BUILTIN_DIR)
+        .map(|d| {
+            d.filter_map(|e| e.ok())
+                .filter_map(|e| e.file_name().to_str()?.strip_suffix(".json").map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default();
+    v.sort();
+    v
+}
+
+/// The fixed time scenario timestamps are relative to when they say `{"$gen": "now_ms"}`.
+fn now_ms() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Error(pub String);
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Error {}
+
+fn err<T>(msg: impl Into<String>) -> Result<T, Error> {
+    Err(Error(msg.into()))
+}
+
+// ------------------------------------------------------------------ schema
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Raw {
+    #[serde(default)]
+    description: String,
+    /// Wipe the sandbox before materialising (default true).
+    #[serde(default = "yes")]
+    fresh: bool,
+    #[serde(default)]
+    hc: Option<RawHc>,
+    #[serde(default)]
+    files: Vec<FileSpec>,
+    #[serde(default)]
+    repos: Vec<RepoSpec>,
+    #[serde(default)]
+    git: BTreeMap<String, String>,
+    #[serde(default)]
+    mosh: MoshSpec,
+    /// Facts tests may check (free-form; see docs/TESTING.md).
+    #[serde(default)]
+    expect: Value,
+}
+
+fn yes() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawHc {
+    #[serde(default)]
+    terminals: Vec<Value>,
+    #[serde(default = "default_seq")]
+    seq: u64,
+    #[serde(default)]
+    machines: Option<Value>,
+    #[serde(default)]
+    timeline: Vec<Value>,
+    #[serde(default)]
+    docs: BTreeMap<String, Value>,
+    #[serde(default)]
+    templates: Option<Value>,
+    #[serde(default = "yes")]
+    refuse_send_when_blocked: bool,
+    #[serde(default)]
+    endless_line: Option<EndlessLine>,
+}
+
+fn default_seq() -> u64 {
+    100
+}
+
+/// After answering `after`, stream `bytes` bytes with no newline on that hc channel.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct EndlessLine {
+    pub after: String,
+    pub bytes: u64,
+}
+
+/// A file in the SFTP sandbox: exactly one of `text`, `json`, `symlink`.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct FileSpec {
+    pub path: String,
+    #[serde(default)]
+    pub text: Option<String>,
+    #[serde(default)]
+    pub json: Option<Value>,
+    #[serde(default)]
+    pub symlink: Option<String>,
+    /// Leave an existing file alone (the app may have edited it).
+    #[serde(default)]
+    pub keep: bool,
+}
+
+/// A real git repository built in the sandbox with `git`.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct RepoSpec {
+    pub path: String,
+    #[serde(default = "main_branch")]
+    pub branch: String,
+    pub commits: Vec<Commit>,
+    /// Uncommitted changes left in the working tree: path → new text, or null to delete.
+    #[serde(default)]
+    pub worktree: BTreeMap<String, Option<String>>,
+}
+
+fn main_branch() -> String {
+    "main".into()
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Commit {
+    pub message: String,
+    /// path → text, or null to delete.
+    pub files: BTreeMap<String, Option<String>>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Default)]
+#[serde(deny_unknown_fields)]
+pub struct MoshSpec {
+    /// The `/bin/sh -c` script mosh-server runs (default: a banner, then `cat`).
+    #[serde(default)]
+    pub shell: Option<String>,
+    /// On every resize, the shell prints an xterm resize request and this many bytes.
+    #[serde(default)]
+    pub resize_flood: Option<u64>,
+}
+
+pub const DEFAULT_MOSH_SHELL: &str = "printf 'donut mosh ok\\n'; stty -echo; cat";
+
+// ------------------------------------------------------------------ loaded form
+
+/// One timeline step, `at_ms` after the connection's first `events.subscribe`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Step {
+    pub at_ms: u64,
+    pub what: StepKind,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum StepKind {
+    /// An hc event. `drop`: applied and given a seq, but never sent (a missed-event gap).
+    Event { terminal: String, kind: String, data: Value, drop: bool, screen: Option<String> },
+    /// A heartbeat carrying the current seq (reveals a gap at the end of a timeline).
+    Heartbeat,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Hc {
+    /// Full hc terminal objects, in order.
+    pub terminals: Vec<Value>,
+    pub seq: u64,
+    pub machines: Option<Value>,
+    /// terminal.read text by address.
+    pub screens: HashMap<String, String>,
+    pub timeline: Vec<Step>,
+    pub docs: BTreeMap<String, Value>,
+    /// The `templates.list` result.
+    pub templates: Value,
+    pub refuse_send_when_blocked: bool,
+    pub endless_line: Option<EndlessLine>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Scenario {
+    pub name: String,
+    pub description: String,
+    pub fresh: bool,
+    /// None: no hc on this host (`hc connect` fails like a missing command).
+    pub hc: Option<Hc>,
+    pub files: Vec<FileSpec>,
+    pub repos: Vec<RepoSpec>,
+    /// Fake git roots: a dir prefix (outside the sandbox) → its branch.
+    pub git: BTreeMap<String, String>,
+    pub mosh: MoshSpec,
+    /// What the scenario promises a client sees (counts, names); free-form, read by tests.
+    pub expect: Value,
+}
+
+// ------------------------------------------------------------------ loading
+
+/// Resolve `spec` (a built-in name, or a path to a .json file; `name#host` picks one host of a
+/// multi-host scenario) and load it for a sandbox at `sandbox`.
+pub fn load(spec: &str, sandbox: &Path) -> Result<Scenario, Error> {
+    let (file, host) = match spec.split_once('#') {
+        Some((f, h)) => (f, Some(h)),
+        None => (spec, None),
+    };
+    let path = if file.ends_with(".json") || file.contains('/') {
+        PathBuf::from(file)
+    } else {
+        Path::new(BUILTIN_DIR).join(format!("{file}.json"))
+    };
+    let text = std::fs::read_to_string(&path).map_err(|e| {
+        Error(format!("scenario {file}: {e} (built-ins: {})", builtin_names().join(", ")))
+    })?;
+    let name = path.file_stem().and_then(|s| s.to_str()).unwrap_or(file).to_owned();
+    let name = match host {
+        Some(h) => format!("{name}#{h}"),
+        None => name,
+    };
+    load_str(&name, &text, path.parent().unwrap_or(Path::new(".")), host, sandbox)
+}
+
+/// Load scenario JSON `text`. `dir` resolves `$file` references; `host` picks one of `hosts`.
+pub fn load_str(name: &str, text: &str, dir: &Path, host: Option<&str>, sandbox: &Path) -> Result<Scenario, Error> {
+    let mut v: Value = serde_json::from_str(text).map_err(|e| Error(format!("{name}: not JSON: {e}")))?;
+    let o = v.as_object_mut().ok_or_else(|| Error(format!("{name}: a scenario is a JSON object")))?;
+    o.remove("$schema");
+    o.remove("name");
+    match (o.remove("hosts"), host) {
+        (Some(Value::Object(hosts)), Some(h)) => {
+            let Some(Value::Object(over)) = hosts.get(h) else {
+                return err(format!("{name}: no host {h:?} (hosts: {})", hosts.keys().cloned().collect::<Vec<_>>().join(", ")));
+            };
+            for (k, val) in over {
+                o.insert(k.clone(), val.clone());
+            }
+        }
+        (Some(Value::Object(hosts)), None) => {
+            return err(format!("{name}: a multi-host scenario; pick one host with #name ({})", hosts.keys().cloned().collect::<Vec<_>>().join(", ")))
+        }
+        (Some(_), _) => return err(format!("{name}.hosts: must be an object of host name → overrides")),
+        (None, Some(h)) => return err(format!("{name}: has no hosts, so #{h} means nothing")),
+        (None, None) => {}
+    }
+    let sandbox_str = sandbox.to_str().ok_or_else(|| Error("sandbox path isn't UTF-8".into()))?;
+    expand(&mut v, dir, sandbox_str, name)?;
+    let raw: Raw = serde_path_to_error::deserialize(v).map_err(|e| Error(format!("{name}.{}: {}", e.path(), e.inner())))?;
+    build(name, raw)
+}
+
+/// Expand `{"$file": …}`, `{"$json_file": …}`, `{"$gen": …}` and `${SANDBOX}` in place.
+fn expand(v: &mut Value, dir: &Path, sandbox: &str, at: &str) -> Result<(), Error> {
+    match v {
+        Value::String(s) if s.contains("${SANDBOX}") => *s = s.replace("${SANDBOX}", sandbox),
+        Value::Array(a) => {
+            for (i, x) in a.iter_mut().enumerate() {
+                expand(x, dir, sandbox, &format!("{at}[{i}]"))?;
+            }
+        }
+        Value::Object(o) if o.keys().any(|k| k.starts_with('$')) && o.keys().any(|k| k == "$file" || k == "$json_file" || k == "$gen") => {
+            *v = directive(o, dir, sandbox, at)?;
+        }
+        Value::Object(o) => {
+            for (k, x) in o.iter_mut() {
+                expand(x, dir, sandbox, &format!("{at}.{k}"))?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn rel_file(dir: &Path, p: &str, at: &str) -> Result<PathBuf, Error> {
+    if Path::new(p).is_absolute() {
+        return err(format!("{at}: $file paths are relative to the scenario, not absolute: {p}"));
+    }
+    Ok(dir.join(p))
+}
+
+fn directive(o: &Map<String, Value>, dir: &Path, sandbox: &str, at: &str) -> Result<Value, Error> {
+    let only = |keys: &[&str]| -> Result<(), Error> {
+        match o.keys().find(|k| !keys.contains(&k.as_str())) {
+            Some(k) => err(format!("{at}: unknown key {k:?} next to a directive")),
+            None => Ok(()),
+        }
+    };
+    if let Some(p) = o.get("$file") {
+        only(&["$file"])?;
+        let p = p.as_str().ok_or_else(|| Error(format!("{at}.$file: a path string")))?;
+        let f = rel_file(dir, p, at)?;
+        return std::fs::read_to_string(&f).map(Value::String).map_err(|e| Error(format!("{at}.$file {p}: {e}")));
+    }
+    if let Some(p) = o.get("$json_file") {
+        only(&["$json_file"])?;
+        let p = p.as_str().ok_or_else(|| Error(format!("{at}.$json_file: a path string")))?;
+        let f = rel_file(dir, p, at)?;
+        let text = std::fs::read_to_string(&f).map_err(|e| Error(format!("{at}.$json_file {p}: {e}")))?;
+        let mut v: Value = serde_json::from_str(&text).map_err(|e| Error(format!("{at}.$json_file {p}: {e}")))?;
+        expand(&mut v, f.parent().unwrap_or(dir), sandbox, at)?;
+        return Ok(v);
+    }
+    let gen = o.get("$gen").and_then(Value::as_str).ok_or_else(|| Error(format!("{at}.$gen: a generator name")))?;
+    let num = |k: &str, max: u64| -> Result<u64, Error> {
+        let n = o.get(k).and_then(Value::as_u64).ok_or_else(|| Error(format!("{at}: $gen {gen} needs a whole number {k}")))?;
+        if n > max {
+            return err(format!("{at}.{k}: {n} is over the cap {max}"));
+        }
+        Ok(n)
+    };
+    match gen {
+        "repeat" => {
+            only(&["$gen", "text", "times"])?;
+            let t = o.get("text").and_then(Value::as_str).ok_or_else(|| Error(format!("{at}: $gen repeat needs text")))?;
+            let times = num("times", 64 << 20)?;
+            if t.len() as u64 * times > 64 << 20 {
+                return err(format!("{at}: $gen repeat makes over 64 MiB"));
+            }
+            Ok(Value::String(t.repeat(times as usize)))
+        }
+        "now_ms" => {
+            only(&["$gen", "offset_ms"])?;
+            let off = o.get("offset_ms").map(|v| v.as_i64().ok_or_else(|| Error(format!("{at}.offset_ms: a number")))).transpose()?.unwrap_or(0);
+            Ok(json!(now_ms() + off))
+        }
+        "spend" => {
+            only(&["$gen", "members"])?;
+            let members = o.get("members").and_then(Value::as_object).ok_or_else(|| Error(format!("{at}: $gen spend needs members {{id: tokens a day}}")))?;
+            let now = now_ms();
+            let mut out = Map::new();
+            for (i, (id, n)) in members.iter().enumerate() {
+                let n = n.as_u64().ok_or_else(|| Error(format!("{at}.members.{id}: tokens a day, a whole number")))?;
+                let days: Map<String, Value> = (-1..=1)
+                    .map(|d| (donut_org::day_key(now + d * donut_org::DAY_MS, 0), json!({"input": n, "output": 0, "cacheRead": 0, "cacheWrite": 0})))
+                    .collect();
+                out.insert(id.clone(), json!({"session": format!("00000000-0000-4000-8000-{:012}", i + 1), "days": days}));
+            }
+            Ok(json!({"v": 1, "at": "2026-12-02T10:00:00.000Z", "members": out, "cursors": {}}))
+        }
+        "deep-org" => {
+            only(&["$gen", "depth"])?;
+            let depth = num("depth", 100_000)?;
+            let mut teams = Map::new();
+            let mut members = Map::new();
+            for i in 0..depth {
+                let parent = if i == 0 { Value::Null } else { json!(format!("deep-{}", i - 1)) };
+                let lead = format!("m-deep-{i}");
+                teams.insert(format!("deep-{i}"), json!({"parent": parent, "lead": lead, "deputy": null, "about": format!("Level {i}")}));
+                members.insert(lead, json!({"kind": "agent", "name": format!("Deep {i}"), "team": format!("deep-{i}"), "state": "active"}));
+            }
+            Ok(json!({"version": 3, "teams": teams, "members": members,
+                "companies": {"deep": {"name": "Deep Co", "root": "deep-0", "partners": []}}}))
+        }
+        _ => err(format!("{at}: unknown generator {gen:?} (repeat, now_ms, spend, deep-org)")),
+    }
+}
+
+/// A sandbox-relative path: not absolute, no `..`, not empty.
+fn check_rel(p: &str, at: &str) -> Result<(), Error> {
+    let path = Path::new(p);
+    if p.is_empty() || path.is_absolute() || path.components().any(|c| !matches!(c, Component::Normal(_))) {
+        return err(format!("{at}: {p:?} must be a relative path inside the sandbox (no .., not absolute)"));
+    }
+    Ok(())
+}
+
+/// Fill in what hc always sends, and expand the shorthands (`status: "working"`, `agent: true`,
+/// `screen_text`). Returns the terminal and its screen text.
+fn normalize_terminal(t: &Value, at: &str) -> Result<(Value, Option<String>), Error> {
+    let mut o = t.as_object().cloned().ok_or_else(|| Error(format!("{at}: a terminal is an object")))?;
+    let addr = o.get("address").and_then(Value::as_str).ok_or_else(|| Error(format!("{at}.address: required")))?.to_owned();
+    if !donut_hc::is_address(&addr) {
+        return err(format!("{at}.address: {addr:?} isn't an hc address"));
+    }
+    let screen = match o.remove("screen_text") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(s)) => Some(s),
+        Some(_) => return err(format!("{at}.screen_text: a string")),
+    };
+    let agent = match o.remove("agent") {
+        None => false,
+        Some(Value::Bool(b)) => b,
+        Some(_) => return err(format!("{at}.agent: true or false")),
+    };
+    if let Some(Value::String(state)) = o.get("status") {
+        let state = state.clone();
+        o.insert("status".into(), json!({"state": state, "app": "claude"}));
+    }
+    if let Some(s) = o.get("status") {
+        if !s.is_null() && s.get("state").and_then(Value::as_str).is_none() {
+            return err(format!("{at}.status: a state word or an object with a state"));
+        }
+    }
+    let cwd = o.get("cwd").cloned().unwrap_or(json!("/home/fake"));
+    if agent && !o.contains_key("foreground") {
+        o.insert("foreground".into(), json!({"pid": 4000, "name": "2.1.330", "argv": ["claude"], "cwd": cwd}));
+    }
+    let defaults = [
+        ("name", Value::Null),
+        ("labels", json!({})),
+        ("argv", json!(["zsh"])),
+        ("cwd", cwd),
+        ("state", json!("live")),
+        ("created_ms", json!(1763800000000u64)),
+        ("screen", json!("exact")),
+        ("cols", json!(120)),
+        ("rows", json!(40)),
+        ("pid", json!(1000)),
+        ("status", Value::Null),
+        ("turn", json!(0)),
+    ];
+    for (k, v) in defaults {
+        o.entry(k).or_insert(v);
+    }
+    if !o["labels"].is_object() || o["labels"].as_object().unwrap().values().any(|v| !v.is_string()) {
+        return err(format!("{at}.labels: an object of strings"));
+    }
+    Ok((Value::Object(o), screen))
+}
+
+const EVENT_KINDS: &[&str] = &["status", "turn", "title", "labels", "finished", "lost", "restarted", "size", "keep", "created", "removed", "doc"];
+
+fn parse_step(v: &Value, at: &str, known: &mut Vec<String>) -> Result<Step, Error> {
+    let o = v.as_object().ok_or_else(|| Error(format!("{at}: a timeline step is an object")))?;
+    const KEYS: &[&str] = &["at_ms", "terminal", "type", "data", "drop", "status", "kind", "msg", "screen_text", "heartbeat", "note"];
+    if let Some(k) = o.keys().find(|k| !KEYS.contains(&k.as_str())) {
+        return err(format!("{at}: unknown key {k:?}"));
+    }
+    let at_ms = o.get("at_ms").and_then(Value::as_u64).ok_or_else(|| Error(format!("{at}.at_ms: required, milliseconds after subscribe")))?;
+    if o.get("heartbeat").and_then(Value::as_bool) == Some(true) {
+        return Ok(Step { at_ms, what: StepKind::Heartbeat });
+    }
+    let screen = match o.get("screen_text") {
+        None => None,
+        Some(Value::String(s)) => Some(s.clone()),
+        Some(_) => return err(format!("{at}.screen_text: a string")),
+    };
+    let drop = o.get("drop").and_then(Value::as_bool).unwrap_or(false);
+    let (kind, data) = if let Some(state) = o.get("status") {
+        let state = state.as_str().ok_or_else(|| Error(format!("{at}.status: a state word")))?;
+        let mut st = json!({"state": state, "app": "claude"});
+        for k in ["kind", "msg"] {
+            if let Some(x) = o.get(k) {
+                st[k] = x.clone();
+            }
+        }
+        ("status".to_owned(), json!({"status": st}))
+    } else {
+        let kind = o.get("type").and_then(Value::as_str).ok_or_else(|| Error(format!("{at}: needs type (or the status shorthand, or heartbeat)")))?;
+        if !EVENT_KINDS.contains(&kind) {
+            return err(format!("{at}.type: unknown event type {kind:?}"));
+        }
+        (kind.to_owned(), o.get("data").cloned().unwrap_or(Value::Null))
+    };
+    let (terminal, data) = if kind == "created" {
+        let (t, _) = normalize_terminal(&data, &format!("{at}.data"))?;
+        let a = t["address"].as_str().unwrap().to_owned();
+        if known.contains(&a) {
+            return err(format!("{at}: created {a} twice"));
+        }
+        known.push(a.clone());
+        (a, t)
+    } else {
+        let t = o.get("terminal").and_then(Value::as_str).ok_or_else(|| Error(format!("{at}.terminal: required")))?;
+        if !known.iter().any(|k| k == t) {
+            return err(format!("{at}.terminal: {t:?} isn't a terminal of this scenario (yet)"));
+        }
+        (t.to_owned(), data)
+    };
+    Ok(Step { at_ms, what: StepKind::Event { terminal, kind, data, drop, screen } })
+}
+
+fn build(name: &str, raw: Raw) -> Result<Scenario, Error> {
+    let hc = match raw.hc {
+        None => None,
+        Some(h) => {
+            let mut terminals = Vec::new();
+            let mut screens = HashMap::new();
+            let mut known: Vec<String> = Vec::new();
+            for (i, t) in h.terminals.iter().enumerate() {
+                let (t, screen) = normalize_terminal(t, &format!("{name}.hc.terminals[{i}]"))?;
+                let a = t["address"].as_str().unwrap().to_owned();
+                if known.contains(&a) {
+                    return err(format!("{name}.hc.terminals[{i}].address: {a} appears twice"));
+                }
+                known.push(a.clone());
+                if let Some(s) = screen {
+                    screens.insert(a, s);
+                }
+                terminals.push(t);
+            }
+            let mut timeline = Vec::new();
+            let mut last = 0;
+            for (i, s) in h.timeline.iter().enumerate() {
+                let at = format!("{name}.hc.timeline[{i}]");
+                let step = parse_step(s, &at, &mut known)?;
+                if step.at_ms < last {
+                    return err(format!("{at}.at_ms: {} is before the step above ({last})", step.at_ms));
+                }
+                last = step.at_ms;
+                timeline.push(step);
+            }
+            let templates = match h.templates {
+                Some(t) => {
+                    if !t.get("templates").is_some_and(Value::is_array) {
+                        return err(format!("{name}.hc.templates: a templates.list result {{\"templates\": [...]}}"));
+                    }
+                    t
+                }
+                None => json!({"templates": []}),
+            };
+            for k in h.docs.keys() {
+                if k.is_empty() || k.len() > 128 {
+                    return err(format!("{name}.hc.docs: bad doc name {k:?}"));
+                }
+            }
+            Some(Hc {
+                terminals,
+                seq: h.seq,
+                machines: h.machines,
+                screens,
+                timeline,
+                docs: h.docs,
+                templates,
+                refuse_send_when_blocked: h.refuse_send_when_blocked,
+                endless_line: h.endless_line,
+            })
+        }
+    };
+    for (i, f) in raw.files.iter().enumerate() {
+        let at = format!("{name}.files[{i}]");
+        check_rel(&f.path, &format!("{at}.path"))?;
+        let n = [f.text.is_some(), f.json.is_some(), f.symlink.is_some()].iter().filter(|b| **b).count();
+        if n != 1 {
+            return err(format!("{at}: give exactly one of text, json, symlink"));
+        }
+    }
+    for (i, r) in raw.repos.iter().enumerate() {
+        let at = format!("{name}.repos[{i}]");
+        check_rel(&r.path, &format!("{at}.path"))?;
+        if r.commits.is_empty() {
+            return err(format!("{at}.commits: at least one commit"));
+        }
+        if !r.branch.chars().all(|c| c.is_ascii_alphanumeric() || "-_/.".contains(c)) || r.branch.starts_with(['-', '/']) {
+            return err(format!("{at}.branch: {:?} isn't a plain branch name", r.branch));
+        }
+        for (j, c) in r.commits.iter().enumerate() {
+            for p in c.files.keys() {
+                check_rel(p, &format!("{at}.commits[{j}].files"))?;
+            }
+        }
+        for p in r.worktree.keys() {
+            check_rel(p, &format!("{at}.worktree"))?;
+        }
+    }
+    for k in raw.git.keys() {
+        if !k.starts_with('/') {
+            return err(format!("{name}.git: {k:?} must be an absolute dir"));
+        }
+    }
+    Ok(Scenario { name: name.to_owned(), description: raw.description, fresh: raw.fresh, hc, files: raw.files, repos: raw.repos, git: raw.git, mosh: raw.mosh, expect: raw.expect })
+}
+
+// ------------------------------------------------------------------ materialise
+
+/// Marks a directory testsshd made, so a fresh start only ever wipes its own sandboxes.
+pub const MARKER: &str = ".donut-testsshd-sandbox";
+
+impl Scenario {
+    /// Write the scenario's files and repos into `root` (wiping it first when `fresh` and it is
+    /// a sandbox testsshd made).
+    pub fn materialise(&self, root: &Path) -> Result<(), Error> {
+        let io = |what: &str, e: std::io::Error| Error(format!("{}: {what}: {e}", self.name));
+        if self.fresh && root.exists() {
+            let empty = std::fs::read_dir(root).map(|mut d| d.next().is_none()).unwrap_or(false);
+            if !root.join(MARKER).exists() && !empty {
+                return err(format!("{}: refusing to wipe {} (not a testsshd sandbox: no {MARKER})", self.name, root.display()));
+            }
+            std::fs::remove_dir_all(root).map_err(|e| io("wipe sandbox", e))?;
+        }
+        std::fs::create_dir_all(root).map_err(|e| io("sandbox", e))?;
+        std::fs::write(root.join(MARKER), format!("scenario {}\n", self.name)).map_err(|e| io("marker", e))?;
+        for f in &self.files {
+            let p = root.join(&f.path);
+            if f.keep && (p.exists() || p.symlink_metadata().is_ok()) {
+                continue;
+            }
+            if let Some(dir) = p.parent() {
+                std::fs::create_dir_all(dir).map_err(|e| io(&f.path, e))?;
+            }
+            if p.symlink_metadata().is_ok() {
+                std::fs::remove_file(&p).map_err(|e| io(&f.path, e))?;
+            }
+            if let Some(t) = &f.text {
+                std::fs::write(&p, t).map_err(|e| io(&f.path, e))?;
+            } else if let Some(j) = &f.json {
+                std::fs::write(&p, serde_json::to_string_pretty(j).unwrap()).map_err(|e| io(&f.path, e))?;
+            } else if let Some(target) = &f.symlink {
+                std::os::unix::fs::symlink(target, &p).map_err(|e| io(&f.path, e))?;
+            }
+        }
+        for r in &self.repos {
+            make_repo(&root.join(&r.path), r).map_err(|e| Error(format!("{}: repo {}: {e}", self.name, r.path)))?;
+        }
+        Ok(())
+    }
+
+    /// Every working-tree file of the scenario's repos, as absolute paths (the files the app
+    /// may ask a diff of).
+    pub fn repo_files(&self, root: &Path) -> Vec<PathBuf> {
+        let mut out = Vec::new();
+        for r in &self.repos {
+            walk(&root.join(&r.path), &mut out);
+        }
+        out
+    }
+}
+
+fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let p = e.path();
+        if e.file_name() == ".git" {
+            continue;
+        }
+        if p.is_dir() {
+            walk(&p, out);
+        } else {
+            out.push(p);
+        }
+    }
+}
+
+/// git with no user/system config (no hooks, signing or templates of the machine's).
+fn git(dir: &Path, args: &[&str]) -> Result<(), String> {
+    let out = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_AUTHOR_NAME", "Donut Test")
+        .env("GIT_AUTHOR_EMAIL", "test@donut.invalid")
+        .env("GIT_COMMITTER_NAME", "Donut Test")
+        .env("GIT_COMMITTER_EMAIL", "test@donut.invalid")
+        .env("GIT_AUTHOR_DATE", "2026-12-01T10:00:00Z")
+        .env("GIT_COMMITTER_DATE", "2026-12-01T10:00:00Z")
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .output()
+        .map_err(|e| format!("git: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("git {}: {}", args.join(" "), String::from_utf8_lossy(&out.stderr)));
+    }
+    Ok(())
+}
+
+fn apply_files(dir: &Path, files: &BTreeMap<String, Option<String>>) -> Result<(), String> {
+    for (p, text) in files {
+        let f = dir.join(p);
+        match text {
+            Some(t) => {
+                if let Some(d) = f.parent() {
+                    std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+                }
+                std::fs::write(&f, t).map_err(|e| e.to_string())?;
+            }
+            None => {
+                let _ = std::fs::remove_file(&f);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn make_repo(dir: &Path, r: &RepoSpec) -> Result<(), String> {
+    if dir.exists() {
+        std::fs::remove_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    git(dir, &["init", "-q", "-b", &r.branch])?;
+    for c in &r.commits {
+        apply_files(dir, &c.files)?;
+        git(dir, &["add", "-A"])?;
+        git(dir, &["commit", "-q", "--allow-empty", "--no-verify", "-m", &c.message])?;
+    }
+    apply_files(dir, &r.worktree)
+}

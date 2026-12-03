@@ -28,6 +28,8 @@ pub use transcript::{Bubble, BubbleKind};
 pub use answers::{BlockedPrompt, PromptChoice};
 mod changes;
 mod diff;
+/// The exact diff exec the app sends; tools/testsshd whitelists it for its scenario repos.
+pub use diff::diff_command;
 mod edits;
 mod syntax;
 pub use hub::{AgentRow, HcHub, HubObserver};

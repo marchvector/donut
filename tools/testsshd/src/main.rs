@@ -1,188 +1,384 @@
 //! Dev-only SSH server for exercising the app shells and bindings without touching a real
-//! sshd: accepts ANY public key, echoes a fake shell. Never ship or expose it.
-//! Usage: cargo run -p donut-testsshd [port]   (binds 127.0.0.1 only; prints the host pin)
+//! sshd: accepts ANY public key, echoes a fake shell, serves a fake hc and an SFTP sandbox from a
+//! scenario (docs/TESTING.md). Binds 127.0.0.1 only. Never ship or expose it.
+//!
+//! Usage: donut-testsshd [PORT] [--port N] [--scenario NAME|PATH[#host]] [--sandbox DIR]
+//!          [--host-key PATH|generate] [--reject-keys] [--no-hc] [--no-mosh]
+//!          [--drop-after SECONDS] [--mosh-chaos PROFILE[:k=v,...]] [--chaos-seed N]
+//! Port 0 picks a free port. Prints `scenario …`, `listening 127.0.0.1:PORT`, then `pin …` once
+//! it accepts connections.
 
-mod fake_run;
+use std::collections::{BTreeMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-use std::sync::Arc;
-
+use donut_testsshd::fake_run;
+use donut_testsshd::scenario::{self, Scenario, StepKind, DEFAULT_MOSH_SHELL};
 use russh::keys::PrivateKey;
-use russh::server::{self, Auth, Msg, Server as _, Session, VerifiedPublicKey};
+use russh::server::{self, Auth, Msg, Session, VerifiedPublicKey};
 use russh::{Channel, ChannelId};
+use serde_json::{json, Value};
 
 const HOST_KEY: &str = include_str!("../../../core/donut-ssh/tests/fixtures/host_ed25519");
 
-const LIST: &str = include_str!("../../../core/donut-hc/tests/fixtures/list.json");
-const QUESTION_SCREEN: &str = include_str!("../../../core/donut-hc/tests/fixtures/prompts/question-described.handbuilt.txt");
-const PERMISSION_SCREEN: &str = include_str!("../../../core/donut-hc/tests/fixtures/prompts/permission-bash-mkdir.v2.1.321.recorded.txt");
+/// Command-line behaviour flags (issue #18).
+#[derive(Debug, Default)]
+struct Opts {
+    port: u16,
+    scenario: String,
+    sandbox: Option<PathBuf>,
+    host_key: Option<String>,
+    reject_keys: bool,
+    no_hc: bool,
+    no_mosh: bool,
+    drop_after: Option<Duration>,
+    mosh_chaos: Option<udp_chaos::Profile>,
+    chaos_seed: u64,
+}
+
+fn usage(msg: &str) -> ! {
+    eprintln!(
+        "donut-testsshd: {msg}\nusage: donut-testsshd [PORT] [--port N] [--scenario NAME|PATH[#host]] [--sandbox DIR] \
+         [--host-key PATH|generate] [--reject-keys] [--no-hc] [--no-mosh] [--drop-after SECONDS] \
+         [--mosh-chaos PROFILE] [--chaos-seed N]\nscenarios: {}\nchaos profiles: {}",
+        scenario::builtin_names().join(", "),
+        udp_chaos::PROFILES.join(", ")
+    );
+    std::process::exit(2)
+}
+
+fn parse_opts() -> Opts {
+    let mut o = Opts { port: 2222, scenario: "default".into(), chaos_seed: 1, ..Default::default() };
+    let mut args = std::env::args().skip(1);
+    while let Some(a) = args.next() {
+        // --flag=value works too.
+        let (flag, inline) = match a.split_once('=') {
+            Some((f, v)) if f.starts_with("--") => (f.to_owned(), Some(v.to_owned())),
+            _ => (a.clone(), None),
+        };
+        let mut val = || inline.clone().or_else(|| args.next()).unwrap_or_else(|| usage(&format!("{flag} needs a value")));
+        match flag.as_str() {
+            "--port" => o.port = val().parse().unwrap_or_else(|_| usage("--port needs a number")),
+            "--scenario" => o.scenario = val(),
+            "--sandbox" => o.sandbox = Some(PathBuf::from(val())),
+            "--host-key" => o.host_key = Some(val()),
+            "--reject-keys" => o.reject_keys = true,
+            "--no-hc" => o.no_hc = true,
+            "--no-mosh" => o.no_mosh = true,
+            "--drop-after" => {
+                let s: f64 = val().parse().unwrap_or_else(|_| usage("--drop-after needs seconds"));
+                o.drop_after = Some(Duration::from_secs_f64(s.max(0.0)));
+            }
+            "--mosh-chaos" => o.mosh_chaos = Some(udp_chaos::Profile::parse(&val()).unwrap_or_else(|e| usage(&e))),
+            "--chaos-seed" => o.chaos_seed = val().parse().unwrap_or_else(|_| usage("--chaos-seed needs a number")),
+            "-h" | "--help" => usage("help"),
+            p if !p.starts_with('-') => o.port = p.parse().unwrap_or_else(|_| usage(&format!("not a port: {p}"))),
+            _ => usage(&format!("unknown flag {a}")),
+        }
+    }
+    o
+}
+
+/// The host key: the fixed fixture key, a fresh one (`generate`: a new fingerprint every run),
+/// or one kept at a path (made on first use).
+fn host_key(spec: Option<&str>) -> PrivateKey {
+    let fresh = || {
+        let mut seed = [0u8; 32];
+        use std::io::Read;
+        std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut seed)).expect("read /dev/urandom");
+        PrivateKey::from(russh::keys::ssh_key::private::Ed25519Keypair::from_seed(&seed))
+    };
+    match spec {
+        None => PrivateKey::from_openssh(HOST_KEY).unwrap(),
+        Some("generate") => fresh(),
+        Some(path) => {
+            if let Ok(text) = std::fs::read_to_string(path) {
+                return PrivateKey::from_openssh(&text).unwrap_or_else(|e| usage(&format!("--host-key {path}: {e}")));
+            }
+            let key = fresh();
+            let text = key.to_openssh(russh::keys::ssh_key::LineEnding::LF).unwrap();
+            std::fs::write(path, text.as_bytes()).unwrap_or_else(|e| usage(&format!("--host-key {path}: {e}")));
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+            key
+        }
+    }
+}
+
+/// The sandbox the dev sftp subsystem serves (never the real home directory). `default` keeps
+/// the historical `$TMPDIR/donut-testsshd-files`; every other scenario gets its own.
+fn sandbox_for(o: &Opts) -> PathBuf {
+    if let Some(s) = &o.sandbox {
+        return s.clone();
+    }
+    if o.scenario == "default" {
+        return std::env::temp_dir().join("donut-testsshd-files");
+    }
+    let stem = Path::new(&o.scenario).file_stem().and_then(|s| s.to_str()).unwrap_or("scenario");
+    let safe: String = stem.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '-' }).collect();
+    std::env::temp_dir().join(format!("donut-testsshd-{safe}"))
+}
+
+/// Everything shared by all connections.
+struct Ctx {
+    opts: Opts,
+    scenario: Scenario,
+    root: PathBuf,
+    /// The exact diff commands the app may exec for the scenario's repo files.
+    diff_commands: HashSet<String>,
+    /// Chaos relays in front of mosh-servers (kept alive for the server's lifetime).
+    relays: Mutex<Vec<udp_chaos::Relay>>,
+}
 
 /// Per-connection state: which channels are a fake `hc connect`, with their partial input line.
-#[derive(Clone, Default)]
 struct Srv {
+    ctx: Arc<Ctx>,
     fake_hc: std::collections::HashMap<ChannelId, Vec<u8>>,
     /// sftp subsystem channels: stdin of the sftp-server child serving that channel.
-    sftp: std::collections::HashMap<ChannelId, std::sync::Arc<tokio::sync::Mutex<tokio::process::ChildStdin>>>,
+    sftp: std::collections::HashMap<ChannelId, Arc<tokio::sync::Mutex<tokio::process::ChildStdin>>>,
     /// Port-forward channels: their bytes belong to the Channel stream, not the fake shell.
-    tunnels: std::collections::HashSet<ChannelId>,
+    tunnels: HashSet<ChannelId>,
     /// Fake `GIT_ROOTS_COMMAND` channels: partial stdin line and the next output index.
     fake_git: std::collections::HashMap<ChannelId, (Vec<u8>, usize)>,
     /// Fake hc state shared by this connection's `hc connect` channels (fake_run.rs).
     hc: fake_run::Shared<ChannelId>,
 }
 
-/// What the fake git lookup says about a cwd: everything under /home/fake/acme is one repo on
-/// branch `main`; nothing else is a repo. Never runs git or touches the real filesystem.
-fn fake_git_line(i: usize, dir: &str) -> String {
-    if dir == "/home/fake/acme" || dir.starts_with("/home/fake/acme/") {
-        format!("{i}\t/home/fake/acme\tmain\n")
-    } else {
-        format!("{i}\t\t\n")
+impl Srv {
+    fn new(ctx: Arc<Ctx>) -> Srv {
+        let hc: fake_run::Shared<ChannelId> = Default::default();
+        if let Some(h) = &ctx.scenario.hc {
+            let mut g = hc.lock().unwrap();
+            g.table = h.terminals.clone();
+            g.screens = h.screens.clone().into_iter().collect();
+            g.seq = h.seq;
+        }
+        Srv { ctx, fake_hc: Default::default(), sftp: Default::default(), tunnels: Default::default(), fake_git: Default::default(), hc }
     }
 }
 
-/// Sandbox the dev sftp subsystem serves (never the real home directory).
-const TEAMS: &str = include_str!("../../../core/donut-org/tests/fixtures/teams.json");
-
-/// A herdr-teams spend.json with tokens on yesterday, today and tomorrow (UTC), so the local
-/// "today" of any phone has some: Ada Ceo 1500 a day, Wes Zero 2000, Oz Two (offline) none.
-fn fake_spend() -> String {
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
-    let days = |n: u64| -> serde_json::Value {
-        (-1..=1).map(|i| (donut_org::day_key(now + i * donut_org::DAY_MS, 0), serde_json::json!({"input": n, "output": 0, "cacheRead": 0, "cacheWrite": 0})))
-            .collect::<serde_json::Map<_, _>>().into()
-    };
-    serde_json::json!({"v": 1, "at": "2026-12-02T10:00:00.000Z", "members": {
-        "m-ceo": {"session": "00000000-0000-4000-8000-000000000001", "days": days(1500)},
-        "m-w0": {"session": "00000000-0000-4000-8000-000000000002", "days": days(2000)},
-    }, "cursors": {}}).to_string()
-}
-
-fn sftp_root() -> std::path::PathBuf {
-    let d = std::env::temp_dir().join("donut-testsshd-files");
-    let proj = d.join(".claude/projects/-home-fake-acme");
-    if !proj.exists() {
-        std::fs::create_dir_all(&proj).unwrap();
-        let lines = [
-            r#"{"type":"user","message":{"content":"Can you make the login page load faster?"},"timestamp":"2026-12-02T10:00:00Z"}"#,
-            r#"{"type":"assistant","message":{"content":[{"type":"text","text":"Sure. Profiling first."},{"type":"tool_use","name":"Bash","input":{"description":"Profile the login route","command":"npm run profile -- /login"}}]}}"#,
-            r#"{"type":"assistant","message":{"content":[{"type":"text","text":"The bundle pulls in all of moment.js. Swapping it for date-fns cuts 240 KB. Want me to make the change?"}]}}"#,
-        ];
-        std::fs::write(proj.join("00000000-0000-4000-8000-000000000001.jsonl"), lines.join("\n") + "\n").unwrap();
+/// What the git lookup says about a cwd: inside the sandbox, ask real git (the scenario's repos
+/// are real); elsewhere the scenario's `git` map (a dir prefix → branch) answers.
+fn git_line(i: usize, dir: &str, ctx: &Ctx) -> String {
+    let root = ctx.root.to_str().unwrap_or("");
+    if dir == root || dir.starts_with(&format!("{root}/")) {
+        let run = |args: &[&str]| {
+            std::process::Command::new("git")
+                .arg("-C")
+                .arg(dir)
+                .args(args)
+                .env("GIT_OPTIONAL_LOCKS", "0")
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+                .output()
+                .ok()
+                .filter(|o| o.status.success())
+                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+        };
+        if let Some(top) = run(&["rev-parse", "--show-toplevel"]) {
+            let b = run(&["symbolic-ref", "-q", "--short", "HEAD"]).or_else(|| run(&["rev-parse", "-q", "--short", "HEAD"])).unwrap_or_default();
+            return format!("{i}\t{top}\t{b}\n");
+        }
+        return format!("{i}\t\t\n");
     }
-    let teams = d.join(".config/herdr-app/teams");
-    if !teams.join("teams.json").exists() {
-        std::fs::create_dir_all(&teams).unwrap();
-        std::fs::write(teams.join("teams.json"), TEAMS).unwrap();
-    }
-    // Spend (#15): rewritten every start so "today" is today wherever the phone's clock is.
-    std::fs::write(teams.join("spend.json"), fake_spend()).unwrap();
-    if !d.exists() {
-        std::fs::create_dir_all(d.join("projects/demo")).unwrap();
-        std::fs::write(d.join("README.md"), "# donut test files\n\nEdit me from the phone.\n").unwrap();
-        std::fs::write(d.join("projects/demo/main.rs"), "fn main() {\n    println!(\"hello from donut\");\n}\n").unwrap();
-        std::fs::write(d.join("notes.txt"), "sftp sandbox\n").unwrap();
-    }
-    d
-}
-
-impl server::Server for Srv {
-    type Handler = Self;
-    fn new_client(&mut self, _: Option<std::net::SocketAddr>) -> Self {
-        Srv::default()
+    let hit: Option<(&String, &String)> =
+        ctx.scenario.git.iter().filter(|(p, _)| dir == p.as_str() || dir.starts_with(&format!("{p}/"))).max_by_key(|(p, _)| p.len());
+    match hit {
+        Some((p, b)) => format!("{i}\t{p}\t{b}\n"),
+        None => format!("{i}\t\t\n"),
     }
 }
 
-/// A fake hc: answers hello / events.subscribe (snapshot from the fixture, then one status
-/// event making t1 blocked) / terminal.read (prompt screens for t1 and lab-box/t9) /
-/// terminal.send / terminal.keys (logged only, never typed) / doc.get / templates.list / terminal.run
-/// (fake_run.rs). Never runs or reaches the real hc.
-fn fake_hc_reply(line: &str, ch: ChannelId, s: &mut Session, hc: &fake_run::Shared<ChannelId>) -> Result<(), russh::Error> {
-    let Ok(req) = serde_json::from_str::<serde_json::Value>(line) else { return Ok(()) };
-    let id = req["id"].clone();
-    let reply = |result: serde_json::Value| format!("{}\n", serde_json::json!({"id": id, "jsonrpc": "2.0", "result": result}));
-    match req["method"].as_str().unwrap_or("") {
-        "hello" => s.data(ch, reply(serde_json::json!({"generation": 1, "version": "fake", "framed": false})).into_bytes())?,
-        "events.subscribe" => {
-            let list: serde_json::Value = serde_json::from_str(LIST).unwrap();
-            let mut terminals = list["result"]["terminals"].clone();
-            // t1 is a Claude session whose transcript sits in the sftp sandbox.
-            if let Some(t1) = terminals.as_array_mut().and_then(|a| a.iter_mut().find(|t| t["address"] == "t1")) {
-                t1["labels"]["claude.session"] = "00000000-0000-4000-8000-000000000001".into();
-                t1["labels"]["claude.cwd"] = "/home/fake/acme".into();
-            }
-            {
+fn rpc_reply(id: &Value, result: Value) -> String {
+    format!("{}\n", json!({"id": id, "jsonrpc": "2.0", "result": result}))
+}
+
+fn rpc_error(id: &Value, kind: &str) -> String {
+    format!("{}\n", json!({"id": id, "jsonrpc": "2.0", "error": {"code": -32000, "message": kind, "data": {"kind": kind}}}))
+}
+
+/// Play the scenario timeline on this connection, from its first `events.subscribe`.
+fn start_timeline(ctx: Arc<Ctx>, hc: fake_run::Shared<ChannelId>, handle: server::Handle) {
+    let Some(h) = &ctx.scenario.hc else { return };
+    if h.timeline.is_empty() {
+        return;
+    }
+    tokio::spawn(async move {
+        let t0 = tokio::time::Instant::now();
+        let steps = ctx.scenario.hc.as_ref().unwrap().timeline.clone();
+        for step in steps {
+            tokio::time::sleep_until(t0 + Duration::from_millis(step.at_ms)).await;
+            let line = {
                 let mut g = hc.lock().unwrap();
-                (g.events, g.seq) = (Some(ch), 100);
-                terminals.as_array_mut().unwrap().extend(g.started.iter().cloned());
+                match &step.what {
+                    StepKind::Heartbeat => Some(json!({"jsonrpc": "2.0", "method": "heartbeat", "params": {"seq": g.seq}})),
+                    StepKind::Event { terminal, kind, data, drop, screen } => {
+                        g.apply(terminal, kind, data);
+                        if let Some(s) = screen {
+                            g.screens.insert(terminal.clone(), s.clone());
+                        }
+                        let seq = g.next_seq();
+                        (!drop).then(|| json!({"jsonrpc": "2.0", "method": "event", "params": {"seq": seq, "terminal": terminal, "type": kind, "data": data}}))
+                    }
+                }
+                .and_then(|ev| g.events.map(|ch| (ch, format!("{ev}\n"))))
+            };
+            if let Some((ch, line)) = line {
+                if handle.data(ch, line.into_bytes()).await.is_err() {
+                    return;
+                }
             }
-            s.data(ch, reply(serde_json::json!({"seq": 100, "channel": null, "terminals": terminals})).into_bytes())?;
-            let handle = s.handle();
-            let hc = hc.clone();
-            tokio::spawn(async move {
-                tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-                let seq = hc.lock().unwrap().next_seq();
-                let ev = serde_json::json!({"jsonrpc": "2.0", "method": "event", "params": {
-                    "seq": seq, "terminal": "t1", "type": "status",
-                    "data": {"status": {"app": "claude", "state": "blocked", "kind": "question", "msg": "Pick one"}}}});
-                let _ = handle.data(ch, format!("{ev}\n").into_bytes()).await;
-            });
+        }
+    });
+}
+
+/// Stream `bytes` bytes with no newline (a hostile hc that never ends its line).
+fn endless(handle: server::Handle, ch: ChannelId, bytes: u64) {
+    tokio::spawn(async move {
+        let chunk = vec![b'x'; 64 * 1024];
+        let mut left = bytes;
+        while left > 0 {
+            let n = left.min(chunk.len() as u64) as usize;
+            if handle.data(ch, chunk[..n].to_vec()).await.is_err() {
+                return;
+            }
+            left -= n as u64;
+        }
+    });
+}
+
+/// The fake hc: answers hello / events.subscribe (a snapshot of the scenario table, then its
+/// timeline) / terminal.read (scenario screens) / terminal.send / terminal.keys (logged only,
+/// never typed) / doc.get (scenario docs) / templates.list / terminal.run (fake_run.rs). Never
+/// runs or reaches a real hc.
+fn fake_hc_reply(line: &str, ch: ChannelId, s: &mut Session, srv: &Srv) -> Result<(), russh::Error> {
+    let Ok(req) = serde_json::from_str::<Value>(line) else { return Ok(()) };
+    let Some(h) = &srv.ctx.scenario.hc else { return Ok(()) };
+    let hc = &srv.hc;
+    let id = req["id"].clone();
+    let method = req["method"].as_str().unwrap_or("").to_owned();
+    match method.as_str() {
+        "hello" => s.data(ch, rpc_reply(&id, json!({"generation": 1, "version": "fake", "framed": false})).into_bytes())?,
+        "events.subscribe" => {
+            let (snapshot, start) = {
+                let mut g = hc.lock().unwrap();
+                g.events = Some(ch);
+                let start = !g.timeline_started;
+                g.timeline_started = true;
+                let mut r = json!({"seq": g.seq, "channel": null, "terminals": g.table});
+                if let Some(m) = &h.machines {
+                    r["machines"] = m.clone();
+                }
+                (r, start)
+            };
+            s.data(ch, rpc_reply(&id, snapshot).into_bytes())?;
+            if start {
+                start_timeline(srv.ctx.clone(), hc.clone(), s.handle());
+            }
         }
         "terminal.read" => {
-            // Blocked agents show a Claude Code prompt (one-tap answers, issue #8).
             let who = req["params"]["terminal"].as_str().unwrap_or("?");
-            let prompt = match who {
-                "t1" => QUESTION_SCREEN,
-                "lab-box/t9" => PERMISSION_SCREEN,
-                _ => "> ",
-            };
-            let text = format!("fake screen of {who}\n{prompt}");
-            s.data(ch, reply(serde_json::json!({"complete": true, "how": "screen", "text": text})).into_bytes())?
+            let screen = hc.lock().unwrap().screens.get(who).cloned().unwrap_or_else(|| "> ".into());
+            let text = format!("fake screen of {who}\n{screen}");
+            s.data(ch, rpc_reply(&id, json!({"complete": true, "how": "screen", "text": text})).into_bytes())?
         }
         // Quick replies: like hc, a blocked terminal refuses a send unless forced. Nothing is typed.
         "terminal.send" | "terminal.keys" => {
             let p = &req["params"];
-            eprintln!("{} {} {}", req["method"], p["terminal"], p["keys"]);
-            let refuse = req["method"] == "terminal.send" && p["terminal"] == "t1" && p["force"] != true;
-            let out = if refuse {
-                serde_json::json!({"id": id, "jsonrpc": "2.0", "error": {"code": -32000, "message": "blocked", "data": {"kind": "blocked"}}})
+            eprintln!("{method} {} {}", p["terminal"], p["keys"]);
+            let blocked = hc.lock().unwrap().status_of(p["terminal"].as_str().unwrap_or("")) == Some("blocked");
+            let out = if method == "terminal.send" && h.refuse_send_when_blocked && blocked && p["force"] != true {
+                json!({"id": id, "jsonrpc": "2.0", "error": {"code": -32000, "message": "blocked", "data": {"kind": "blocked"}}})
             } else {
-                serde_json::json!({"id": id, "jsonrpc": "2.0", "result": {"turn": 5, "status": "idle", "started": true, "sent": true}})
+                json!({"id": id, "jsonrpc": "2.0", "result": {"turn": 5, "status": "idle", "started": true, "sent": true}})
             };
             s.data(ch, format!("{out}\n").into_bytes())?
         }
         "doc.get" => {
-            // A sample donut.layouts doc (docs/LAYOUTS.md); any other doc doesn't exist yet.
-            let value = match req["params"]["name"].as_str() {
-                Some("donut.layouts") => serde_json::json!({"version": 1, "layouts": [
-                    {"id": "acme", "name": "Acme work", "description": "Everything under ~/acme",
-                     "filter": {"cwd_prefix": "/home/fake/acme"}, "group_by": "label:team.member", "card": "tail", "tail_lines": 3},
-                    {"id": "remote", "name": "Remote agents", "filter": {"agents": true, "machine": "lab-box"}, "card": "metrics"}
-                ]}),
-                _ => serde_json::Value::Null,
+            let name = req["params"]["name"].as_str().unwrap_or("");
+            let r = match h.docs.get(name) {
+                Some(v) => json!({"value": v, "version": 1}),
+                None => json!({"value": null, "version": 0}),
             };
-            let version = if value.is_null() { 0 } else { 1 };
-            s.data(ch, reply(serde_json::json!({"value": value, "version": version})).into_bytes())?
+            s.data(ch, rpc_reply(&id, r).into_bytes())?
         }
-        "templates.list" => s.data(ch, reply(fake_run::templates_result()).into_bytes())?,
+        "templates.list" => s.data(ch, rpc_reply(&id, h.templates.clone()).into_bytes())?,
         "terminal.run" => {
-            let list: serde_json::Value = serde_json::from_str(LIST).unwrap();
-            let taken: Vec<String> = list["result"]["terminals"].as_array().unwrap().iter()
-                .filter_map(|t| t["name"].as_str().map(str::to_owned)).collect();
-            match fake_run::run(hc, &req["params"], &taken, sftp_root().to_str().unwrap()) {
+            let taken: Vec<String> = h.terminals.iter().filter_map(|t| t["name"].as_str().map(str::to_owned)).collect();
+            match fake_run::run(hc, &req["params"], &taken, srv.ctx.root.to_str().unwrap(), &h.templates) {
                 Ok((result, event)) => {
-                    s.data(ch, reply(result).into_bytes())?;
+                    s.data(ch, rpc_reply(&id, result).into_bytes())?;
                     if let Some((events, line)) = event {
                         s.data(events, line.into_bytes())?;
                     }
                 }
-                Err(kind) => s.data(ch, format!("{}\n", serde_json::json!({"id": id, "jsonrpc": "2.0",
-                    "error": {"code": -32000, "message": kind, "data": {"kind": kind}}})).into_bytes())?,
+                Err(kind) => s.data(ch, rpc_error(&id, kind).into_bytes())?,
             }
         }
-        m => s.data(ch, format!("{}\n", serde_json::json!({"id": id, "jsonrpc": "2.0",
+        m => s.data(ch, format!("{}\n", json!({"id": id, "jsonrpc": "2.0",
             "error": {"code": -32000, "message": "refused", "data": {"kind": "refused"}}, "method": m})).into_bytes())?,
     }
+    if let Some(e) = &h.endless_line {
+        if e.after == method {
+            endless(s.handle(), ch, e.bytes);
+        }
+    }
     Ok(())
+}
+
+/// Like a shell that lacks the program: stderr, exit 127.
+fn missing_command(ch: ChannelId, s: &mut Session, what: &str) -> Result<(), russh::Error> {
+    s.extended_data(ch, 1, format!("sh: {what}: command not found\n").into_bytes())?;
+    s.exit_status_request(ch, 127)?;
+    s.eof(ch)?;
+    s.close(ch)
+}
+
+/// The mosh shell script: the scenario's (default: a banner, then cat), with a WINCH hook when
+/// the scenario floods on resize.
+fn mosh_script(sc: &Scenario) -> String {
+    let shell = sc.mosh.shell.as_deref().unwrap_or(DEFAULT_MOSH_SHELL);
+    match sc.mosh.resize_flood {
+        Some(n) => format!("trap 'printf \"\\033[8;65535;65535t\"; head -c {n} /dev/zero | tr \"\\000\" R' WINCH; {shell}"),
+        None => shell.to_owned(),
+    }
+}
+
+/// `mosh-server new` on loopback (the client's requested command is deliberately ignored); with
+/// --mosh-chaos the MOSH CONNECT line names a chaos relay's port instead of the server's.
+async fn mosh_bootstrap(ctx: &Ctx) -> Vec<u8> {
+    let out = tokio::process::Command::new("mosh-server")
+        .args(["new", "-i", "127.0.0.1", "-l", "LANG=en_US.UTF-8", "--", "/bin/sh", "-c", &mosh_script(&ctx.scenario)])
+        .env("LANG", "en_US.UTF-8")
+        // A session nobody talks to (the app or test went away) ends after 2 minutes instead of
+        // lingering forever.
+        .env("MOSH_SERVER_NETWORK_TMOUT", "120")
+        .current_dir(&ctx.root)
+        .output()
+        .await;
+    let text = match out {
+        Ok(o) => String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned(),
+        Err(e) => return format!("mosh-server: not found ({e})\n").into_bytes(),
+    };
+    let Some(profile) = &ctx.opts.mosh_chaos else { return text.into_bytes() };
+    let mut out = String::new();
+    for line in text.split_inclusive('\n') {
+        let mut it = line.trim().strip_prefix("MOSH CONNECT ").map(|r| r.split_whitespace()).into_iter().flatten();
+        if let (Some(port), Some(key)) = (it.next().and_then(|p| p.parse::<u16>().ok()), it.next()) {
+            let up = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+            match udp_chaos::Relay::start("127.0.0.1:0".parse().unwrap(), up, profile.clone(), ctx.opts.chaos_seed).await {
+                Ok(r) => {
+                    eprintln!("mosh-chaos {profile}: {} -> {up}", r.addr());
+                    out.push_str(&format!("MOSH CONNECT {} {key}\n", r.addr().port()));
+                    ctx.relays.lock().unwrap().push(r);
+                    continue;
+                }
+                Err(e) => eprintln!("mosh-chaos: {e}"),
+            }
+        }
+        out.push_str(line);
+    }
+    out.into_bytes()
 }
 
 impl server::Handler for Srv {
@@ -190,6 +386,9 @@ impl server::Handler for Srv {
 
     async fn auth_publickey(&mut self, user: &str, key: VerifiedPublicKey<'_>) -> Result<Auth, Self::Error> {
         eprintln!("auth {user} {}", donut_ssh::fingerprint(key.public_key));
+        if self.ctx.opts.reject_keys {
+            return Ok(Auth::Reject { proceed_with_methods: None, partial_success: false });
+        }
         Ok(Auth::Accept)
     }
 
@@ -213,6 +412,9 @@ impl server::Handler for Srv {
         s.channel_success(ch)?;
         let cmd = String::from_utf8_lossy(data).to_string();
         if cmd == donut_hc::connect_command() {
+            if self.ctx.opts.no_hc || self.ctx.scenario.hc.is_none() {
+                return missing_command(ch, s, "hc");
+            }
             self.fake_hc.insert(ch, Vec::new());
             return Ok(());
         }
@@ -220,17 +422,24 @@ impl server::Handler for Srv {
             self.fake_git.insert(ch, (Vec::new(), 0));
             return Ok(());
         }
-        if cmd.contains("mosh-server new") {
-            // Fixed command on loopback: the client's requested command is deliberately ignored.
-            let out = std::process::Command::new("mosh-server")
-                .args(["new", "-i", "127.0.0.1", "-l", "LANG=en_US.UTF-8", "--", "/bin/sh", "-c",
-                       "printf 'donut mosh ok\\n'; stty -echo; cat"])
-                .env("LANG", "en_US.UTF-8")
-                .output();
-            let text = match out {
-                Ok(o) => [o.stdout, o.stderr].concat(),
-                Err(e) => format!("mosh-server: not found ({e})\n").into_bytes(),
+        if self.ctx.diff_commands.contains(&cmd) {
+            // One of the app's own diff commands for a scenario repo file: run it for real.
+            let out = tokio::process::Command::new("/bin/sh").arg("-c").arg(&cmd).output().await;
+            let (bytes, code) = match out {
+                Ok(o) => ([o.stdout, o.stderr].concat(), o.status.code().unwrap_or(1) as u32),
+                Err(e) => (format!("{e}\n").into_bytes(), 1),
             };
+            s.data(ch, bytes)?;
+            s.exit_status_request(ch, code)?;
+            s.eof(ch)?;
+            s.close(ch)?;
+            return Ok(());
+        }
+        if cmd.contains("mosh-server new") {
+            if self.ctx.opts.no_mosh {
+                return missing_command(ch, s, "mosh-server");
+            }
+            let text = mosh_bootstrap(&self.ctx).await;
             s.data(ch, text)?;
             s.exit_status_request(ch, 0)?;
             s.eof(ch)?;
@@ -258,16 +467,20 @@ impl server::Handler for Srv {
             while let Some(i) = buf.iter().position(|&b| b == b'\n') {
                 let line: Vec<u8> = buf.drain(..=i).collect();
                 let dir = String::from_utf8_lossy(&line[..line.len() - 1]).into_owned();
-                s.data(ch, fake_git_line(*next, &dir).into_bytes())?;
+                s.data(ch, git_line(*next, &dir, &self.ctx).into_bytes())?;
                 *next += 1;
             }
             return Ok(());
         }
-        if let Some(buf) = self.fake_hc.get_mut(&ch) {
+        if self.fake_hc.contains_key(&ch) {
+            let buf = self.fake_hc.get_mut(&ch).unwrap();
             buf.extend_from_slice(data);
+            let mut lines = Vec::new();
             while let Some(i) = buf.iter().position(|&b| b == b'\n') {
-                let line: Vec<u8> = buf.drain(..=i).collect();
-                fake_hc_reply(&String::from_utf8_lossy(&line), ch, s, &self.hc)?;
+                lines.push(buf.drain(..=i).collect::<Vec<u8>>());
+            }
+            for line in lines {
+                fake_hc_reply(&String::from_utf8_lossy(&line), ch, s, self)?;
             }
             return Ok(());
         }
@@ -307,9 +520,8 @@ impl server::Handler for Srv {
             s.channel_failure(ch)?;
             return Ok(());
         }
-        let root = sftp_root();
         let Ok(mut child) = tokio::process::Command::new("/usr/libexec/sftp-server")
-            .args(["-d", root.to_str().unwrap()])
+            .args(["-d", self.ctx.root.to_str().unwrap()])
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .kill_on_drop(true)
@@ -320,7 +532,7 @@ impl server::Handler for Srv {
         };
         let stdin = child.stdin.take().unwrap();
         let mut stdout = child.stdout.take().unwrap();
-        self.sftp.insert(ch, std::sync::Arc::new(tokio::sync::Mutex::new(stdin)));
+        self.sftp.insert(ch, Arc::new(tokio::sync::Mutex::new(stdin)));
         let handle = s.handle();
         tokio::spawn(async move {
             use tokio::io::AsyncReadExt;
@@ -343,11 +555,59 @@ impl server::Handler for Srv {
 
 #[tokio::main]
 async fn main() {
-    let port: u16 = std::env::args().nth(1).and_then(|p| p.parse().ok()).unwrap_or(2222);
-    let key = PrivateKey::from_openssh(HOST_KEY).unwrap();
-    println!("pin {}", donut_ssh::fingerprint(key.public_key()));
-    let config = Arc::new(server::Config { keys: vec![key], ..Default::default() });
-    let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await.unwrap();
+    let opts = parse_opts();
+    let root = sandbox_for(&opts);
+    std::fs::create_dir_all(&root).unwrap_or_else(|e| usage(&format!("sandbox {}: {e}", root.display())));
+    // Canonical, so paths in the scenario match what git and the sftp server report.
+    let root = std::fs::canonicalize(&root).unwrap();
+    let sc = scenario::load(&opts.scenario, &root).unwrap_or_else(|e| usage(&e.to_string()));
+    sc.materialise(&root).unwrap_or_else(|e| usage(&e.to_string()));
+    let diff_commands = sc.repo_files(&root).iter().filter_map(|p| donut_ffi::diff_command(p.to_str()?)).collect();
+    let key = host_key(opts.host_key.as_deref());
+    let pin = donut_ssh::fingerprint(key.public_key());
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", opts.port)).await.unwrap_or_else(|e| usage(&format!("bind: {e}")));
+    let port = listener.local_addr().unwrap().port();
+    let flags: BTreeMap<&str, String> = [
+        ("reject-keys", opts.reject_keys.then(String::new)),
+        ("no-hc", opts.no_hc.then(String::new)),
+        ("no-mosh", opts.no_mosh.then(String::new)),
+        ("drop-after", opts.drop_after.map(|d| format!("{}s", d.as_secs_f64()))),
+        ("mosh-chaos", opts.mosh_chaos.as_ref().map(|p| p.to_string())),
+    ]
+    .into_iter()
+    .filter_map(|(k, v)| Some((k, v?)))
+    .collect();
+    println!("scenario {} sandbox {}", sc.name, root.display());
+    if !flags.is_empty() {
+        println!("flags {}", flags.iter().map(|(k, v)| if v.is_empty() { k.to_string() } else { format!("{k}={v}") }).collect::<Vec<_>>().join(" "));
+    }
     println!("listening 127.0.0.1:{port}");
-    Srv::default().run_on_socket(config, &listener).await.unwrap();
+    println!("pin {pin}");
+    let config = Arc::new(server::Config { keys: vec![key], ..Default::default() });
+    let ctx = Arc::new(Ctx { opts, scenario: sc, root, diff_commands, relays: Mutex::new(Vec::new()) });
+    loop {
+        let Ok((stream, _)) = listener.accept().await else { continue };
+        let (config, ctx) = (config.clone(), ctx.clone());
+        tokio::spawn(async move {
+            let Some(d) = ctx.opts.drop_after else {
+                if let Ok(session) = server::run_stream(config, stream, Srv::new(ctx)).await {
+                    let _ = session.await;
+                }
+                return;
+            };
+            // Flaky host: the session runs over an in-process pipe; after N seconds the TCP side
+            // is simply closed, with no SSH goodbye, like a network that died (mosh lives on).
+            let (ours, theirs) = tokio::io::duplex(1 << 16);
+            let pump = tokio::spawn(async move {
+                let (mut tcp, mut theirs) = (stream, theirs);
+                let _ = tokio::io::copy_bidirectional(&mut tcp, &mut theirs).await;
+            });
+            let Ok(session) = server::run_stream(config, ours, Srv::new(ctx)).await else { return };
+            tokio::spawn(session);
+            if tokio::time::timeout(d, async { while !pump.is_finished() { tokio::time::sleep(Duration::from_millis(50)).await } }).await.is_err() {
+                eprintln!("drop-after: dropping a connection after {}s", d.as_secs_f64());
+                pump.abort();
+            }
+        });
+    }
 }

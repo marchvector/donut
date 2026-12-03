@@ -24,7 +24,12 @@ against `tools/testsshd` (fake hc, SFTP sandbox, real `mosh-server`). Boot an iP
 
 ```sh
 scripts/ios-ui-tests.sh            # first booted iPhone, or pass a simulator UDID
+DONUT_SCENARIOS="default needs-you big-org" scripts/ios-ui-tests.sh   # a scenario matrix
 ```
+
+The test harness has three parts. **Scenarios** are simulated hosts. **fleet.sh** runs many
+hosts at once. **udp-chaos** is a UDP proxy that damages mosh traffic. All three are covered in
+[docs/TESTING.md](docs/TESTING.md).
 
 Needs `mosh-server` (`brew install mosh`), `xcodegen` and the Rust iOS targets. Without the team
 certificate, run with `XCODEBUILD_EXTRA="CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Manual"`

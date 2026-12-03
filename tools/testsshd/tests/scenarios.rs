@@ -1,0 +1,349 @@
+//! Every shipped scenario loads, materialises, and keeps its promises (`expect`) when the app's
+//! own parsers and evaluators (donut-hc, donut-layout, donut-org) read it; schema errors are
+//! refused with the path of the problem.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+use donut_hc::prompt::Prompt;
+use donut_hc::{Applied, HcTerminal, Message, Table};
+use donut_org::{SpendDoc, TeamsDoc};
+use donut_testsshd::fake_run::FakeHc;
+use donut_testsshd::scenario::{self, load, load_str, Scenario, StepKind, BUILTIN_DIR, MARKER};
+use serde_json::{json, Value};
+
+fn tmp(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("donut-testsshd-test-{}-{name}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    std::fs::canonicalize(d).unwrap()
+}
+
+/// Every shipped scenario spec: plain names, and `name#host` for each host of a multi-host one.
+fn all_specs() -> Vec<String> {
+    let mut v = Vec::new();
+    for name in scenario::builtin_names() {
+        let raw: Value = serde_json::from_str(&std::fs::read_to_string(Path::new(BUILTIN_DIR).join(format!("{name}.json"))).unwrap()).unwrap();
+        match raw.get("hosts").and_then(Value::as_object) {
+            Some(hosts) => v.extend(hosts.keys().map(|h| format!("{name}#{h}"))),
+            None => v.push(name),
+        }
+    }
+    v
+}
+
+#[test]
+fn ships_the_seven_scenarios_and_default() {
+    let names = scenario::builtin_names();
+    for want in ["default", "empty", "big-org", "needs-you", "live", "multi-host", "hostile", "repos"] {
+        assert!(names.iter().any(|n| n == want), "missing scenario {want}: {names:?}");
+    }
+}
+
+fn terminals(sc: &Scenario) -> Vec<HcTerminal> {
+    sc.hc.as_ref().map(|h| h.terminals.iter().map(|t| HcTerminal::from_value(t).expect("terminal parses")).collect()).unwrap_or_default()
+}
+
+fn table(sc: &Scenario) -> Table {
+    let mut t = Table::default();
+    if let Some(h) = &sc.hc {
+        t.snapshot(h.seq, &h.terminals);
+    }
+    t
+}
+
+fn exp<'a>(sc: &'a Scenario, k: &str) -> Option<&'a Value> {
+    sc.expect.get(k)
+}
+
+/// The app's readers over one scenario; panics with the scenario's name on a broken promise.
+fn check(spec: &str) {
+    let root = tmp(&spec.replace('#', "-"));
+    let sc = load(spec, &root).unwrap_or_else(|e| panic!("{spec}: {e}"));
+    assert!(!sc.description.is_empty(), "{spec}: describe the scenario");
+    sc.materialise(&root).unwrap_or_else(|e| panic!("{spec}: {e}"));
+    assert!(root.join(MARKER).exists());
+    let name = &sc.name;
+    let terms = terminals(&sc);
+    let tab = table(&sc);
+
+    // hc: the table, blocked agents, and the one-tap prompt parser over every screen.
+    if let Some(n) = exp(&sc, "hc") {
+        assert_eq!(sc.hc.is_some(), n.as_bool().unwrap(), "{name}: hc");
+    }
+    if let Some(n) = exp(&sc, "agents") {
+        assert_eq!(tab.agents().len() as u64, n.as_u64().unwrap(), "{name}: live agents");
+    }
+    if let Some(n) = exp(&sc, "blocked") {
+        assert_eq!(tab.agents().iter().filter(|t| t.is_blocked()).count() as u64, n.as_u64().unwrap(), "{name}: blocked agents");
+    }
+    let prompt_of = |addr: &str| {
+        let h = sc.hc.as_ref()?;
+        let t = terms.iter().find(|t| t.address == addr)?;
+        let kind = t.status.as_ref().and_then(|s| s.kind.as_deref());
+        Prompt::parse_for(h.screens.get(addr)?, kind)
+    };
+    for a in exp(&sc, "one_tap").and_then(Value::as_array).into_iter().flatten() {
+        let a = a.as_str().unwrap();
+        assert!(prompt_of(a).is_some(), "{name}: {a} should offer one-tap answers");
+    }
+    for a in exp(&sc, "no_one_tap").and_then(Value::as_array).into_iter().flatten() {
+        let a = a.as_str().unwrap();
+        assert!(prompt_of(a).is_none(), "{name}: {a} must not offer one-tap answers");
+    }
+    for (a, n) in exp(&sc, "lasting").and_then(Value::as_object).into_iter().flatten() {
+        let p = prompt_of(a).unwrap_or_else(|| panic!("{name}: {a} has no prompt"));
+        let o = p.options.iter().find(|o| o.n as u64 == n.as_u64().unwrap()).unwrap();
+        assert!(o.lasting, "{name}: {a} option {} grants a lasting permission", o.n);
+    }
+    // Whatever the screen, parsing never panics.
+    for s in sc.hc.iter().flat_map(|h| h.screens.values()) {
+        let _ = Prompt::parse(s);
+        let _ = donut_hc::focus::parse_choices(s);
+    }
+
+    // Layouts: the user doc through the app's strict parser, then every layout evaluated.
+    let user = match sc.hc.as_ref().and_then(|h| h.docs.get("donut.layouts")) {
+        Some(v) => donut_layout::user_layouts(v),
+        None => Ok(vec![]),
+    };
+    match exp(&sc, "user_layouts") {
+        Some(Value::String(s)) if s == "refused" => assert!(user.is_err(), "{name}: donut.layouts must be refused"),
+        Some(n) => assert_eq!(user.as_ref().map(Vec::len).unwrap_or_else(|e| panic!("{name}: {e:?}")) as u64, n.as_u64().unwrap(), "{name}: user layouts"),
+        None => {}
+    }
+    let ctx = donut_layout::Context::default();
+    for spec in donut_layout::builtins().iter().chain(user.as_deref().unwrap_or(&[])) {
+        let view = donut_layout::evaluate(spec, &terms, &ctx);
+        let shown: usize = view.groups.iter().map(|g| g.items.len()).sum();
+        assert!(shown <= donut_layout::MAX_ITEMS, "{name}: layout {} shows {shown}", spec.id);
+    }
+
+    // The org and spend files over SFTP, through donut-org.
+    let teams_txt = std::fs::read_to_string(root.join(".config/herdr-app/teams/teams.json")).ok();
+    let teams = teams_txt.as_deref().and_then(TeamsDoc::parse);
+    if let Some(b) = exp(&sc, "teams") {
+        assert_eq!(teams.is_some(), b.as_bool().unwrap(), "{name}: teams.json parses");
+    }
+    if let (Some(d), Some(n)) = (&teams, exp(&sc, "members")) {
+        assert_eq!(d.members.len() as u64, n.as_u64().unwrap(), "{name}: members");
+    }
+    if let (Some(d), Some(names)) = (&teams, exp(&sc, "companies").and_then(Value::as_array)) {
+        let got: BTreeSet<String> = d.companies().iter().map(|c| c.name.clone()).collect();
+        let want: BTreeSet<String> = names.iter().map(|n| n.as_str().unwrap().to_owned()).collect();
+        assert_eq!(got, want, "{name}: companies");
+        // Every agent member's terminal is in the table.
+        let status = d.status_map(&terms);
+        assert!(d.members.iter().all(|m| status.contains_key(&m.id)), "{name}: a member without a terminal");
+    }
+    if let (Some(d), Some(n)) = (&teams, exp(&sc, "max_depth")) {
+        let deepest = d.teams.iter().map(|t| d.ancestors(&t.id).len() + 1).max().unwrap();
+        assert_eq!(deepest as u64, n.as_u64().unwrap(), "{name}: deepest team");
+    }
+    if let Some(n) = exp(&sc, "teams_depth") {
+        let d = teams.as_ref().unwrap_or_else(|| panic!("{name}: a deep teams.json still parses"));
+        let root_team = d.roots()[0];
+        assert_eq!(d.subtree_of(root_team).len() as u64, n.as_u64().unwrap(), "{name}: walks the whole deep org");
+        let leaf = format!("deep-{}", n.as_u64().unwrap() - 1);
+        assert_eq!(d.top_of(&leaf), Some(root_team));
+    }
+    let spend_txt = std::fs::read_to_string(root.join(".config/herdr-app/teams/spend.json")).ok();
+    if let Some(b) = exp(&sc, "spend") {
+        assert_eq!(spend_txt.as_deref().and_then(SpendDoc::parse).is_some(), b.as_bool().unwrap(), "{name}: spend.json parses");
+    }
+
+    // Repos: real git, through the app's own git-roots command and diff command.
+    for (path, branch) in exp(&sc, "repos").and_then(Value::as_object).into_iter().flatten() {
+        let dirs = vec![root.join(path).to_str().unwrap().to_owned(), root.join(path).join("src").to_str().unwrap().to_owned(), "/".into()];
+        let out = std::process::Command::new("sh")
+            .args(["-c", &format!("printf '%s\\n' '{}' '{}' '{}' | {}", dirs[0], dirs[1], dirs[2], donut_layout::GIT_ROOTS_COMMAND)])
+            .output()
+            .unwrap();
+        let facts = donut_layout::parse_git_roots(&dirs, &out.stdout);
+        let fact = facts.iter().find(|(i, _)| *i == 0).and_then(|(_, f)| f.clone()).unwrap_or_else(|| panic!("{name}: {path} isn't a repo: {facts:?}"));
+        assert_eq!((fact.root.as_str(), fact.branch.as_deref()), (dirs[0].as_str(), branch.as_str()), "{name}: {path}");
+        assert!(facts.iter().any(|(i, f)| *i == 2 && f.is_none()), "{name}: / is no repo");
+    }
+    for (path, files) in exp(&sc, "dirty").and_then(Value::as_object).into_iter().flatten() {
+        let out = std::process::Command::new("git").args(["-C", root.join(path).to_str().unwrap(), "status", "--porcelain", "-uall"]).output().unwrap();
+        let got: BTreeSet<String> = String::from_utf8_lossy(&out.stdout).lines().map(|l| l[3..].to_owned()).collect();
+        let want: BTreeSet<String> = files.as_array().unwrap().iter().map(|f| f.as_str().unwrap().to_owned()).collect();
+        assert_eq!(got, want, "{name}: dirty files in {path}");
+        for f in &want {
+            let abs = root.join(path).join(f);
+            let cmd = donut_ffi::diff_command(abs.to_str().unwrap()).unwrap();
+            let diff = String::from_utf8_lossy(&std::process::Command::new("/bin/sh").args(["-c", &cmd]).output().unwrap().stdout).into_owned();
+            assert!(diff.contains("diff --git") || diff.contains("the file is gone"), "{name}: diff of {f}: {diff}");
+        }
+    }
+    // The app's diff commands are what testsshd whitelists: one per working-tree file.
+    for f in sc.repo_files(&root) {
+        assert!(donut_ffi::diff_command(f.to_str().unwrap()).is_some(), "{name}: {f:?} has no diff command");
+    }
+
+    // The timeline, as a client sees it: dropped events leave a seq gap the table notices.
+    if let Some(h) = &sc.hc {
+        let mut client = table(&sc);
+        let mut server: FakeHc<u8> = FakeHc { table: h.terminals.clone(), seq: h.seq, ..Default::default() };
+        let mut gaps = Vec::new();
+        let checkpoints: BTreeMap<u64, Vec<String>> = exp(&sc, "blocked_at_ms")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+            .map(|(k, v)| (k.parse().unwrap(), v.as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_owned()).collect()))
+            .collect();
+        let blocked = |s: &FakeHc<u8>| -> Vec<String> {
+            s.table.iter().filter(|t| t["status"]["state"] == "blocked").map(|t| t["address"].as_str().unwrap().to_owned()).collect()
+        };
+        let mut cps = checkpoints.iter().peekable();
+        for step in &h.timeline {
+            while let Some((at, want)) = cps.next_if(|(at, _)| **at < step.at_ms) {
+                assert_eq!(&blocked(&server), want, "{name}: blocked at {at} ms");
+            }
+            let msg = match &step.what {
+                StepKind::Heartbeat => Some(Message::Heartbeat { seq: server.seq }),
+                StepKind::Event { terminal, kind, data, drop, .. } => {
+                    server.apply(terminal, kind, data);
+                    let seq = server.next_seq();
+                    (!drop).then(|| Message::Event { seq, terminal: terminal.clone(), kind: kind.clone(), data: data.clone() })
+                }
+            };
+            if let Some(m) = msg {
+                if client.apply(&m) == Applied::NeedsSnapshot {
+                    gaps.push(step.at_ms);
+                    // The client re-subscribes: a fresh snapshot of the server's table.
+                    client.snapshot(server.seq, &server.table);
+                }
+            }
+        }
+        for (at, want) in cps {
+            assert_eq!(&blocked(&server), want, "{name}: blocked at {at} ms");
+        }
+        let want_gaps: Vec<u64> = exp(&sc, "gaps_at_ms").and_then(Value::as_array).map(|a| a.iter().map(|v| v.as_u64().unwrap()).collect()).unwrap_or_default();
+        assert_eq!(gaps, want_gaps, "{name}: where the client notices missed events");
+        // After the last step (and any re-subscribe), the client agrees with the server.
+        let server_view: BTreeMap<String, Option<String>> =
+            server.table.iter().map(|t| (t["address"].as_str().unwrap().to_owned(), t["status"]["state"].as_str().map(str::to_owned))).collect();
+        let client_view: BTreeMap<String, Option<String>> = client.terminals.values().map(|t| (t.address.clone(), t.status.as_ref().map(|s| s.state.clone()))).collect();
+        assert_eq!(client_view, server_view, "{name}: client and server tables converge");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn every_shipped_scenario_loads_and_keeps_its_promises() {
+    let specs = all_specs();
+    assert!(specs.len() >= 10, "{specs:?}");
+    for spec in specs {
+        check(&spec);
+    }
+}
+
+#[test]
+fn hostile_scenario_materialises_its_traps() {
+    let root = tmp("hostile-traps");
+    let sc = load("hostile", &root).unwrap();
+    sc.materialise(&root).unwrap();
+    let link = root.join(".claude/projects/-home-fake-acme/00000000-0000-4000-8000-0000000000ff.jsonl");
+    assert_eq!(std::fs::read_link(&link).unwrap(), Path::new("/dev/zero"));
+    assert!(root.join("weird\nname.txt").exists());
+    let h = sc.hc.as_ref().unwrap();
+    assert!(h.terminals[0]["title"].as_str().unwrap().len() > 1 << 20, "a 1 MiB title");
+    assert!(h.docs["claude.sessions"].as_str().unwrap().len() >= 8 << 20);
+    assert!(h.screens["t6"].contains("\u{1b}]52;"), "OSC 52 in screen text");
+    assert_eq!(h.endless_line.as_ref().map(|e| e.after.as_str()), Some("templates.list"));
+    assert_eq!(sc.mosh.resize_flood, Some(4 << 20));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+fn refused(text: &str, why: &str) {
+    let root = tmp("refused");
+    let e = load_str("bad", text, Path::new(BUILTIN_DIR), None, &root).expect_err(text);
+    assert!(e.0.contains(why), "{text}\n  refused with {e:?}\n  expected it to mention {why:?}");
+}
+
+#[test]
+fn schema_errors_are_refused() {
+    refused("[]", "a JSON object");
+    refused("{not json", "not JSON");
+    refused(r#"{"description": "x", "colour": "red"}"#, "unknown field `colour`");
+    refused(r#"{"hc": {"terminals": [], "extra": 1}}"#, "unknown field `extra`");
+    refused(r#"{"hc": {"terminals": [{"name": "no address"}]}}"#, "terminals[0].address: required");
+    refused(r#"{"hc": {"terminals": [{"address": "t1; rm -rf ~"}]}}"#, "isn't an hc address");
+    refused(r#"{"hc": {"terminals": [{"address": "t1"}, {"address": "t1"}]}}"#, "appears twice");
+    refused(r#"{"hc": {"terminals": [{"address": "t1", "labels": {"a": 1}}]}}"#, "labels: an object of strings");
+    refused(r#"{"hc": {"terminals": [{"address": "t1", "status": 5}]}}"#, "status");
+    refused(r#"{"hc": {"terminals": [{"address": "t1"}], "timeline": [{"at_ms": 5, "terminal": "t2", "status": "done"}]}}"#, "isn't a terminal of this scenario");
+    refused(r#"{"hc": {"terminals": [{"address": "t1"}], "timeline": [{"terminal": "t1", "status": "done"}]}}"#, "at_ms: required");
+    refused(r#"{"hc": {"terminals": [{"address": "t1"}], "timeline": [{"at_ms": 9, "terminal": "t1", "status": "done"}, {"at_ms": 2, "terminal": "t1", "status": "idle"}]}}"#, "before the step above");
+    refused(r#"{"hc": {"terminals": [{"address": "t1"}], "timeline": [{"at_ms": 1, "terminal": "t1", "type": "explode"}]}}"#, "unknown event type");
+    refused(r#"{"hc": {"terminals": [{"address": "t1"}], "timeline": [{"at_ms": 1, "terminal": "t1", "type": "status", "wat": 1}]}}"#, "unknown key \"wat\"");
+    refused(r#"{"hc": {"templates": {"nope": []}}}"#, "templates.list result");
+    refused(r#"{"files": [{"path": "../escape.txt", "text": "x"}]}"#, "inside the sandbox");
+    refused(r#"{"files": [{"path": "/etc/passwd", "text": "x"}]}"#, "inside the sandbox");
+    refused(r#"{"files": [{"path": "a.txt"}]}"#, "exactly one of text, json, symlink");
+    refused(r#"{"files": [{"path": "a.txt", "text": "x", "symlink": "/dev/zero"}]}"#, "exactly one of");
+    refused(r#"{"repos": [{"path": "r", "commits": []}]}"#, "at least one commit");
+    refused(r#"{"repos": [{"path": "r", "branch": "--upload-pack=x", "commits": [{"message": "m", "files": {}}]}]}"#, "plain branch name");
+    refused(r#"{"repos": [{"path": "r", "commits": [{"message": "m", "files": {"../../x": "y"}}]}]}"#, "inside the sandbox");
+    refused(r#"{"git": {"relative/dir": "main"}}"#, "absolute dir");
+    refused(r#"{"files": [{"path": "a", "text": {"$gen": "nope"}}]}"#, "unknown generator");
+    refused(r#"{"files": [{"path": "a", "text": {"$gen": "repeat", "text": "x", "times": 999999999}}]}"#, "over the cap");
+    refused(r#"{"files": [{"path": "a", "text": {"$file": "/etc/passwd"}}]}"#, "not absolute");
+    refused(r#"{"files": [{"path": "a", "text": {"$file": "no-such-file.txt"}}]}"#, "no-such-file.txt");
+    refused(r#"{"files": [{"path": "a", "text": {"$file": "x", "extra": 1}}]}"#, "unknown key \"extra\"");
+    refused(r#"{"hosts": {"a": {}}}"#, "pick one host");
+    refused(r#"{"mosh": {"resize_flood": "big"}}"#, "resize_flood");
+}
+
+#[test]
+fn hosts_are_picked_by_name() {
+    let root = tmp("hosts");
+    let e = load("multi-host#delta", &root).unwrap_err();
+    assert!(e.0.contains("no host \"delta\""), "{e}");
+    let e = load("empty#alpha", &root).unwrap_err();
+    assert!(e.0.contains("has no hosts"), "{e}");
+    let gamma = load("multi-host#gamma", &root).unwrap();
+    assert!(gamma.hc.is_none(), "gamma has no hc");
+    assert_eq!(gamma.name, "multi-host#gamma");
+    let e = load("no-such-scenario", &root).unwrap_err();
+    assert!(e.0.contains("built-ins:") && e.0.contains("big-org"), "{e}");
+}
+
+#[test]
+fn sandbox_placeholder_and_generators_expand() {
+    let root = tmp("expand");
+    let sc = load_str(
+        "x",
+        r#"{"description": "d", "hc": {"terminals": [{"address": "t1", "cwd": "${SANDBOX}/a", "status": "working", "agent": true,
+            "status_ms": {"$gen": "now_ms", "offset_ms": -1000}}]},
+            "files": [{"path": "s.json", "json": {"$gen": "spend", "members": {"m1": 7}}}]}"#,
+        Path::new(BUILTIN_DIR),
+        None,
+        &root,
+    )
+    .unwrap();
+    let t = &sc.hc.as_ref().unwrap().terminals[0];
+    assert_eq!(t["cwd"], json!(format!("{}/a", root.display())));
+    assert_eq!(t["status"], json!({"state": "working", "app": "claude"}));
+    assert_eq!(t["foreground"]["argv"], json!(["claude"]));
+    assert!(t["status_ms"].as_i64().unwrap() > 1_700_000_000_000);
+    let spend = serde_json::to_string(sc.files[0].json.as_ref().unwrap()).unwrap();
+    assert!(SpendDoc::parse(&spend).is_some(), "a generated spend.json parses: {spend}");
+}
+
+#[test]
+fn a_fresh_start_only_wipes_its_own_sandboxes() {
+    let root = tmp("wipe");
+    std::fs::write(root.join("precious.txt"), "mine").unwrap();
+    let sc = load_str("x", r#"{"description": "d", "files": [{"path": "a.txt", "text": "a"}]}"#, Path::new(BUILTIN_DIR), None, &root).unwrap();
+    let e = sc.materialise(&root).unwrap_err();
+    assert!(e.0.contains("refusing to wipe"), "{e}");
+    assert!(root.join("precious.txt").exists());
+    std::fs::remove_file(root.join("precious.txt")).unwrap();
+    sc.materialise(&root).unwrap();
+    std::fs::write(root.join("stale.txt"), "old run").unwrap();
+    sc.materialise(&root).unwrap();
+    assert!(!root.join("stale.txt").exists(), "a fresh start wipes the last run");
+    assert_eq!(std::fs::read_to_string(root.join("a.txt")).unwrap(), "a");
+    let _ = std::fs::remove_dir_all(&root);
+}

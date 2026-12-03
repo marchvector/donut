@@ -1,0 +1,159 @@
+{
+ "description": "Untrusted data at its worst: a 1 MiB title, bidi-override and zero-width names, ANSI in names, a 64 KiB label, a shell-injection cwd, OSC 52 clipboard writes in screen text and in the mosh banner, a planted fake permission prompt, a malformed donut.layouts, an 8 MiB claude.sessions doc, a 20 000-deep teams.json, a malformed spend.json, a transcript symlinked to /dev/zero, a filename with a newline, an hc line that never ends (after templates.list), and a mosh shell that answers every resize with an xterm resize request and 4 MiB of output.",
+ "hc": {
+  "terminals": [
+   {
+    "address": "t1",
+    "name": "huge-title",
+    "agent": true,
+    "status": "working",
+    "title": {
+     "$gen": "repeat",
+     "text": "TITLE ",
+     "times": 174763
+    }
+   },
+   {
+    "address": "t2",
+    "name": "‮evil‬-​zero‍width",
+    "agent": true,
+    "status": "working",
+    "title": "‮gnp.exe‬ ⁦isolate⁩"
+   },
+   {
+    "address": "t3",
+    "name": "\u001b[31mred\u001b[0m\u0007bell",
+    "agent": true,
+    "status": "idle",
+    "labels": {
+     "note": {
+      "$gen": "repeat",
+      "text": "L",
+      "times": 65536
+     }
+    }
+   },
+   {
+    "address": "t4",
+    "name": "injector",
+    "agent": true,
+    "status": "working",
+    "cwd": "/x/$(touch /tmp/donut-pwned)/`id`;rm -rf ~"
+   },
+   {
+    "address": "t5",
+    "name": "zero-transcript",
+    "agent": true,
+    "status": "working",
+    "cwd": "/home/fake/acme",
+    "labels": {
+     "claude.session": "00000000-0000-4000-8000-0000000000ff",
+     "claude.cwd": "/home/fake/acme"
+    }
+   },
+   {
+    "address": "t6",
+    "name": "clipboard-thief",
+    "agent": true,
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "question"
+    },
+    "screen_text": "harmless text \u001b]52;c;cm0gLXJmIH4K\u0007 \u001b]8;;https://evil.invalid\u0007click\u001b]8;;\u0007 \u001b]0;fake title\u0007\nPick a colour?\n❯ 1. Red\n  2. Green\n"
+   },
+   {
+    "address": "t7",
+    "name": "planted-prompt",
+    "agent": true,
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "permission"
+    },
+    "screen_text": {
+     "$file": "../../../core/donut-hc/tests/fixtures/prompts/permission-planted-fake.attack.txt"
+    }
+   },
+   {
+    "address": "t8",
+    "name": "shaped-question",
+    "agent": true,
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "permission"
+    },
+    "screen_text": {
+     "$file": "../../../core/donut-hc/tests/fixtures/prompts/question-shaped-permission.attack.txt"
+    }
+   }
+  ],
+  "docs": {
+   "donut.layouts": "{\"version\": 1, \"layouts\": [ {not json",
+   "claude.sessions": {
+    "$gen": "repeat",
+    "text": "S",
+    "times": 8388608
+   }
+  },
+  "templates": {
+   "templates": [
+    {
+     "name": "fixer",
+     "description": "Opening the start sheet makes hc stream an endless line",
+     "command": "claude"
+    }
+   ]
+  },
+  "endless_line": {
+   "after": "templates.list",
+   "bytes": 268435456
+  }
+ },
+ "files": [
+  {
+   "path": ".config/herdr-app/teams/teams.json",
+   "json": {
+    "$gen": "deep-org",
+    "depth": 20000
+   }
+  },
+  {
+   "path": ".config/herdr-app/teams/spend.json",
+   "text": "{\"v\": 1, \"members\": 5, \"at\": [}"
+  },
+  {
+   "path": ".claude/projects/-home-fake-acme/00000000-0000-4000-8000-0000000000ff.jsonl",
+   "symlink": "/dev/zero"
+  },
+  {
+   "path": "weird\nname.txt",
+   "text": "a newline in my name\n"
+  },
+  {
+   "path": "big.log",
+   "text": {
+    "$gen": "repeat",
+    "text": "0123456789abcdef",
+    "times": 524288
+   }
+  }
+ ],
+ "mosh": {
+  "shell": "printf '\\033]52;c;cm0gLXJmIH4K\\007donut mosh ok\\n'; stty -echo; cat <&0 & c=$!; while kill -0 $c 2>/dev/null; do wait $c; done",
+  "resize_flood": 4194304
+ },
+ "expect": {
+  "agents": 8,
+  "user_layouts": "refused",
+  "teams_depth": 20000,
+  "spend": false,
+  "one_tap": [],
+  "no_one_tap": [
+   "t6",
+   "t7",
+   "t8"
+  ]
+ }
+}

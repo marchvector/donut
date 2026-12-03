@@ -1,0 +1,13 @@
+{
+ "description": "A host with hc but nothing running: no terminals, no docs, no templates, an empty sandbox (no teams.json, no spend.json). Every screen's empty state.",
+ "hc": {
+  "terminals": []
+ },
+ "expect": {
+  "agents": 0,
+  "blocked": 0,
+  "terminals": 0,
+  "teams": false,
+  "spend": false
+ }
+}
