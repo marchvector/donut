@@ -30,7 +30,7 @@ extension DonutUITests {
         XCTAssertTrue(app.staticTexts["old mac"].waitForExistence(timeout: 10))
         // ...then it's deleted, and its notifier's push is tapped.
         relaunch(arguments: ["--push-tap", pushPayload(route: gone, address: "t1")], environment: ["DONUT_SEED_HOSTS": seed])
-        let row = app.staticTexts["testsshd (dev)"]
+        let row = app.staticTexts["testsshd (dev)"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["old mac"].exists)
         XCTAssertFalse(transcriptLine.waitForExistence(timeout: 4), "a tap for a deleted host opened a chat")
@@ -44,7 +44,7 @@ extension DonutUITests {
     /// A tap naming an agent address the app refuses (an option-like string) opens nothing.
     @objc func testPushTapWithABadAddressGoesNowhere() {
         relaunch(arguments: ["--push-tap", pushPayload(route: hostId, address: "-rf")])
-        let row = app.staticTexts["testsshd (dev)"]
+        let row = app.staticTexts["testsshd (dev)"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Needs you"].waitForExistence(timeout: 4), "the tap opened the host")
         XCTAssertTrue(row.isHittable && app.buttons["device-key"].isHittable, "the tap navigated away from the host list")

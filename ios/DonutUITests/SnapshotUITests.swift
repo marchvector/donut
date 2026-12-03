@@ -142,7 +142,7 @@ extension DonutUITests {
 
     /// Opens the host and waits for its screen to be live (or for its no-hc / failed state).
     func openHostSettled() -> Bool {
-        let row = app.staticTexts["testsshd (dev)"]
+        let row = app.staticTexts["testsshd (dev)"].firstMatch
         guard row.waitForExistence(timeout: 10) else { return false }
         row.tap()
         let live = app.staticTexts["Shell"]

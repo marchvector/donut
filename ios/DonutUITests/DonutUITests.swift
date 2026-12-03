@@ -47,7 +47,8 @@ final class DonutUITests: XCTestCase {
             return
         }
         app = XCUIApplication()
-        app.launchEnvironment = ["DONUT_SEED_HOSTS": seed(port: Int(port) ?? 0, pin: pin), "DONUT_NO_LOCK": "1", "DONUT_NO_PUSH": "1"]
+        app.launchEnvironment = ["DONUT_SEED_HOSTS": seed(port: Int(port) ?? 0, pin: pin), "DONUT_NO_LOCK": "1", "DONUT_NO_PUSH": "1",
+                                 "DONUT_TEST_CLEAR_FOCUS": "1"]
         app.launch()
     }
 
@@ -70,7 +71,7 @@ final class DonutUITests: XCTestCase {
     // MARK: helpers
 
     func openHost() {
-        let row = app.staticTexts["testsshd (dev)"]
+        let row = app.staticTexts["testsshd (dev)"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
     }

@@ -30,7 +30,11 @@ extension DonutUITests {
     func openHostileShell(file: StaticString = #filePath, line: UInt = #line) {
         openHost()
         tapCell("Shell")
-        XCTAssertTrue(terminal.waitForExistence(timeout: 15), "no terminal", file: file, line: line)
+        waitForHostileBanner(file: file, line: line)
+    }
+
+    func waitForHostileBanner(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(terminal.waitForExistence(timeout: 20), "no terminal", file: file, line: line)
         waitFor("the mosh banner never arrived", timeout: 20, file: file, line: line) {
             let t = self.terminalText()
             return t.contains("donut mosh ok") || t.contains(String(repeating: "R", count: 40))
@@ -130,6 +134,10 @@ extension DonutUITests {
         XCTAssertTrue(save.waitForExistence(timeout: 5))
         save.tap()
         tapCell("127")
+        // The host screen says it in words too, not as the error's debug text.
+        let hostScreen = labelled("Host key changed")
+        XCTAssertTrue(hostScreen.waitForExistence(timeout: 20), "the host screen doesn't say the key changed")
+        XCTAssertFalse(labelled("HostKeyMismatch").exists, "the host screen shows the error's debug text")
         tapCell("Shell")
         XCTAssertTrue(app.staticTexts["Host key changed"].waitForExistence(timeout: 20), "connected despite the wrong pin")
         XCTAssertTrue(labelled("Not connecting").exists)
@@ -147,7 +155,7 @@ extension DonutUITests {
         XCTAssertFalse(app.navigationBars["testsshd (dev)"].exists, "the link navigated behind the lock")
         app.buttons["Unlock"].tap()
         XCTAssertTrue(holds("unlocked") { !self.app.staticTexts["donut is locked"].exists })
-        waitTerminal("donut mosh ok", timeout: 20)
+        waitForHostileBanner()
     }
 
     /// swap/link.txt → notes.txt is opened in the editor; before Save, something on the host

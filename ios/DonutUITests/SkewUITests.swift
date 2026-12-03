@@ -17,7 +17,7 @@ extension DonutUITests {
 
     /// Swipe a row right and tap Peek (the row's leading swipe action).
     func peek(_ name: String) {
-        let row = app.staticTexts[name]
+        let row = app.staticTexts[name].firstMatch
         XCTAssertTrue(reveal(row, timeout: 15), "no \(name) row")
         row.swipeRight()
         let button = app.buttons["Peek"].firstMatch

@@ -15,7 +15,7 @@ extension DonutUITests {
         app = XCUIApplication()
         app.launchEnvironment = ["DONUT_SEED_HOSTS": seed, "DONUT_NO_LOCK": "1", "DONUT_NO_PUSH": "1"]
         app.launch()
-        let row = app.staticTexts[name]
+        let row = app.staticTexts[name].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "no host row \(name)")
         row.tap()
     }

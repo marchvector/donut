@@ -232,6 +232,7 @@ extension DonutUITests {
         XCUIDevice.shared.press(.home)
         waitFor("app never left the foreground", timeout: 10) { self.app.state != .runningForeground }
         app.terminate()
+        app.launchEnvironment["DONUT_TEST_CLEAR_FOCUS"] = nil // this launch must find the pin
         app.launch()
 
         let pin = app.buttons["focus.pin"]
@@ -361,7 +362,7 @@ extension DonutUITests {
         try XCTSkipUnless(isPad, "iPad only (--sizes)")
         addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
         XCUIDevice.shared.orientation = .landscapeLeft
-        let row = app.staticTexts["testsshd (dev)"]
+        let row = app.staticTexts["testsshd (dev)"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         XCTAssertTrue(labelled("Pick a host").waitForExistence(timeout: 5), "no empty detail column")
         row.tap()

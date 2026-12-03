@@ -24,6 +24,10 @@ final class FocusPins {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        #if DEBUG
+        // UI tests start every test unpinned, whatever an earlier test left behind.
+        if ProcessInfo.processInfo.environment["DONUT_TEST_CLEAR_FOCUS"] == "1" { defaults.removeObject(forKey: Self.key) }
+        #endif
         // Stored data is re-checked: an address that isn't one is dropped, never sent to hc.
         if let data = defaults.data(forKey: Self.key), let p = try? JSONDecoder().decode(FocusPin.self, from: data),
            isValidAddress(address: p.address) {

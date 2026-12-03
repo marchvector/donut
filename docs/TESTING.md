@@ -101,6 +101,9 @@ What it serves:
   run for real. Any other exec is echoed (`exec: …`) and never run.
 - **mosh**. Real `mosh-server new -i 127.0.0.1` runs the scenario's shell in the sandbox. The
   client's requested command is ignored, except the app's own `hc attach <address>` (below).
+  The servers have no idle timeout (mosh counts "idle" from the client's last typed state, so a
+  tab nobody types into would die however well it heartbeats); testsshd stops the ones it
+  started when it gets SIGTERM or Ctrl-C (`mosh-server pid N` lines in its log).
 - **`hc attach <address>`**, exactly as `donut_hc::attach_command` builds it, over an SSH PTY or
   as the mosh command (#22). For a live terminal it attaches: the SSH one prints
   `[hc] attached to <address>` and echoes; under mosh the scenario's shell runs. When the timeline
@@ -351,6 +354,9 @@ Debug builds also take two app-side switches the UI tests set: `DONUT_TEST_LOCK=
 launch, opened only by tapping Unlock: no Face ID) and `DONUT_QR_PASTE=1` (the enrolment scan
 sheet takes QR text in a field instead of the camera, then parses and confirms it as usual).
 
+`DONUT_UI_LOGS=DIR` keeps the run's full xcodebuild and testsshd logs (they are deleted
+otherwise). A multi-host scenario runs one host at a time: `--scenario multi-host#alpha`.
+
 `DONUT_SCENARIOS` (space- or comma-separated), `DONUT_FLEET=1` and `DONUT_FLEET_SPECS` do the same
 from the environment. A test named `testIn<Scenario>…` (CamelCase, so `testInNeedsYou…` →
 `needs-you`) runs only against that scenario. Every other test is a `default` test and is skipped
@@ -424,9 +430,9 @@ check in `ios/StateTests/main.swift`. The UI half (`PushStateUITests.swift`) tap
 | `testMemoryWarningKeepsSessions` | a memory warning (posted by the debug-only `co.tyev.donut.debug.memory-warning` Darwin notification, `DebugHooks`) keeps both tabs, the screen and the feed |
 | `testRotationResizesTerminal`, `testRotationSendsWindowSizeToHost` | landscape resizes the grid, and an SSH PTY hears a wider window change |
 | `testOnSmallPhoneEverythingFits`, `testOnIPadSplitViewKeepsHostsBesideDetail` | run on an SE / iPad only (`--sizes`) |
-| `testAccessibilityAudit` | `performAccessibilityAudit` on hosts, dashboard, terminal + key bar, Files, Company, Spend. One exception: the terminal grid's text size, contrast and clipping (pinch zoom, remote colours) |
+| `testAccessibilityAudit` | `performAccessibilityAudit` on hosts, dashboard, terminal + key bar, Files, Company, Spend, on a settled screen scrolled to the top. Every check but the two Dynamic Type ones, which `testLargestDynamicType` runs at the real size. Exceptions: the terminal grid's text size, contrast and clipping (pinch zoom, remote colours); "text clipped" on a List row title (the audit flags every `Label` row, which wraps on screen); and Dynamic Type issues the audit can't name an element for, which are attached to the result with a screenshot instead of failing |
 | `testVoiceOverKeyBar`, `testVoiceOverDashboard` | keys say words, sticky modifiers say Off / Next key / Locked, a row says it's blocked |
-| `testLargestDynamicType` | `AccessibilityXXXL`: nothing clips, the whole flow still works |
+| `testLargestDynamicType` | `AccessibilityXXXL`: the clipping and Dynamic Type audit on every screen above, and the whole flow still works |
 | `testRightToLeftLocale` | Arabic, right to left: the chrome mirrors, names and terminal text don't |
 
 The short background tests stand in for "ten minutes" with the drop server: what a long

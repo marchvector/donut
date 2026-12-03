@@ -164,7 +164,7 @@ extension DonutUITests {
     /// (host, Needs you, a one-tap answer, the shell, compose).
     @objc func testLargestDynamicType() {
         relaunch(arguments: Self.largestText)
-        let host = app.staticTexts["testsshd (dev)"]
+        let host = app.staticTexts["testsshd (dev)"].firstMatch
         XCTAssertTrue(host.waitForExistence(timeout: 10))
         audit("Hosts at AX5", [.textClipped, .dynamicType])
         host.tap()
