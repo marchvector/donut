@@ -116,6 +116,7 @@ struct HostScreen: View {
             pinButton(a)
             if a.hasTranscript {
                 NavigationLink { ChatView(hub: hub, agent: a, host: current) } label: { Label("Chat", systemImage: "bubble.left.and.bubble.right") }
+                NavigationLink { ChangesView(hub: hub, agent: a) } label: { Label("Changes", systemImage: "plusminus") }
             }
         }
         .swipeActions(edge: .leading) { Button("Peek") { peeking = a }.tint(.indigo); pinButton(a).tint(.orange) }

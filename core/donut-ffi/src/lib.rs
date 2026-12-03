@@ -22,6 +22,10 @@ mod transcript;
 mod wall;
 pub use transcript::{Bubble, BubbleKind};
 pub use answers::{BlockedPrompt, PromptChoice};
+mod changes;
+mod diff;
+mod edits;
+mod syntax;
 pub use hub::{AgentRow, HcHub, HubObserver};
 pub use enrol::{parse_enrolment, Enrolment};
 

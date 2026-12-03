@@ -33,26 +33,27 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
     var peeking by remember { mutableStateOf<AgentRow?>(null) }
     var peekText by remember { mutableStateOf("") }
     LaunchedEffect(hub) { hub.start() }
+    // Registered before any sub-screen early return: an effect skipped by a return leaves the
+    // composition and its onDispose would stop the hub that Company/Changes/Layouts still use.
+    DisposableEffect(hub) { onDispose { scope.launch { hub.stop() } } }
+    var changesOf by remember { mutableStateOf<AgentRow?>(null) }
     if (showCompany) {
         CompanyScreen(hub, onAttach = { onOpen(hub.attachCommand(it)) }, onBack = { showCompany = false })
         return
     }
+    changesOf?.let { a -> ChangesScreen(hub, a.address, a.name, onBack = { changesOf = null }); return }
     if (showLayouts) {
         LayoutsScreen(hub, onAttach = { onOpen(hub.attachCommand(it)) }, onBack = { showLayouts = false }, hostId = host.id)
         return
     }
-    DisposableEffect(hub) { onDispose { scope.launch { hub.stop() } } }
-    // After the effect above, so opening focus doesn't dispose it (which would stop the hub).
     if (showFocus && hub.phase == HubPhase.Live) {
         FocusScreen(hub, host.id, onAttach = { onOpen(hub.attachCommand(it)) }, onBack = { showFocus = false })
         return
     }
-    // After the effect above, so the hub stays connected while this screen shows.
     if (showStart) {
         StartAgentScreen(hub, host, onStarted = { showStart = false; onOpen(hub.attachCommand(it.address)) }, onBack = { showStart = false })
         return
     }
-
     Scaffold(topBar = { TopAppBar(title = { Text(host.name) }, navigationIcon = { TextButton(onClick = onBack) { Text("Back") } }) }) { pad ->
         LazyColumn(Modifier.padding(pad)) {
             when (val p = hub.phase) {
@@ -117,6 +118,8 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
                     FilterChip(selected = chat, onClick = { chat = true }, label = { Text("Chat") })
                     Spacer(Modifier.width(6.dp))
                     FilterChip(selected = !chat, onClick = { chat = false }, label = { Text("Screen") })
+                    Spacer(Modifier.width(6.dp))
+                    AssistChip(onClick = { peeking = null; changesOf = a }, label = { Text("Changes") })
                 }
             }
             // One-tap answers while it is blocked (#8), from the live row.

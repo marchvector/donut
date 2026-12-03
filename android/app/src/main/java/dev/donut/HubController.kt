@@ -61,6 +61,10 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
 
     suspend fun transcript(address: String) = hub?.transcript(address, 80u) ?: emptyList()
 
+    suspend fun changes(address: String) = hub?.changes(address) ?: throw IllegalStateException("not connected")
+
+    suspend fun fileDiff(path: String) = hub?.fileDiff(path) ?: throw IllegalStateException("not connected")
+
     suspend fun org() = hub?.org() ?: throw IllegalStateException("not connected")
 
     suspend fun layouts() = hub?.layouts() ?: throw IllegalStateException("not connected")
