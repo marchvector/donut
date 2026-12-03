@@ -125,7 +125,7 @@ extension DonutUITests {
     @objc func testInHostileDeepLinkWhileLockedWaitsForUnlock() {
         relaunch(["DONUT_NO_LOCK": nil, "DONUT_TEST_LOCK": "1"])
         XCTAssertTrue(app.staticTexts["donut is locked"].waitForExistence(timeout: 10), "the test lock isn't up (DEBUG build?)")
-        app.open(URL(string: "donut://host/\(hostId)/shell")!)
+        openLinkInRunningApp("donut://host/\(hostId)/shell")
         Thread.sleep(forTimeInterval: 3)
         XCTAssertTrue(app.staticTexts["donut is locked"].exists, "the link unlocked the app")
         XCTAssertFalse(terminal.exists, "the link opened a shell behind the lock")

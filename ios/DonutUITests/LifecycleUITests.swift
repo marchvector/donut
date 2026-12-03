@@ -31,6 +31,15 @@ extension DonutUITests {
                        what, file: file, line: line)
     }
 
+    /// Opens a `donut://` link in the running app, as tapping it elsewhere would. (XCUIApplication.open
+    /// relaunches the app instead.) The system may first ask whether to open donut: say yes.
+    func openLinkInRunningApp(_ link: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCUIDevice.shared.system.open(URL(string: link)!)
+        let open = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
+        if open.waitForExistence(timeout: 3) { open.tap() }
+        waitFor("the link didn't bring donut back to the front", timeout: 10, file: file, line: line) { self.app.state == .runningForeground }
+    }
+
     /// Home button, `seconds` away (the app is suspended), then back.
     func background(for seconds: TimeInterval, file: StaticString = #filePath, line: UInt = #line) {
         XCUIDevice.shared.press(.home)
@@ -71,10 +80,12 @@ extension DonutUITests {
     /// The host screen is live on a working hc feed: Needs you and its agents, no connection
     /// trouble shown.
     func assertHubLive(timeout: TimeInterval = 20, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(app.staticTexts["Needs you"].waitForExistence(timeout: timeout), "hub isn't live", file: file, line: line)
+        // The host screen is a lazy list that may still be scrolled down to Shell from before:
+        // reveal() scrolls until the rows exist.
+        XCTAssertTrue(reveal(app.staticTexts["Needs you"], timeout: timeout), "hub isn't live", file: file, line: line)
         XCTAssertTrue(hubProblem.waitForNonExistence(timeout: timeout),
                       "the host screen still says \"\(hubProblem.label)\": the hc feed didn't reconnect", file: file, line: line)
-        XCTAssertTrue(app.staticTexts["acme-eng-lead"].waitForExistence(timeout: timeout), file: file, line: line)
+        XCTAssertTrue(reveal(app.staticTexts["acme-eng-lead"], timeout: timeout), "no acme-eng-lead row", file: file, line: line)
     }
 
     /// hc really answers on the current connection, not a stale table over a dead one: Peek
@@ -90,7 +101,11 @@ extension DonutUITests {
         let ok = screen.waitForExistence(timeout: 15)
         XCTAssertTrue(ok, "Peek got no screen from hc (\(labelled("Couldn't read the screen").exists ? "Couldn't read the screen" : "nothing")): the feed is dead",
                       file: file, line: line)
-        app.navigationBars["acme-eng-lead"].firstMatch.swipeDown(velocity: .fast)
+        // Drag the sheet by its title bar to the bottom edge: a quick swipe on the inline title
+        // doesn't move a sheet on iOS 26+ (it stays at its medium detent).
+        let bar = app.navigationBars["acme-eng-lead"].firstMatch
+        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99)))
         XCTAssertTrue(screen.waitForNonExistence(timeout: 5), "Peek sheet didn't close", file: file, line: line)
     }
 
@@ -224,13 +239,14 @@ extension DonutUITests {
         XCTAssertEqual(pin.label, "Unpin")
         XCTAssertTrue(labelled("acme-eng-lead").waitForExistence(timeout: 10))
         pin.tap()
-        waitFor("Unpin didn't take", timeout: 5) { self.app.buttons["focus.pin"].label == "Pin" }
+        // The focus view shows the pinned agent, so unpinning empties it.
+        XCTAssertTrue(app.staticTexts["Nothing pinned"].waitForExistence(timeout: 5), "Unpin didn't take")
     }
 
     // MARK: memory warning
 
-    /// A memory warning (the notification UIKit posts; a debug-only `donut://debug/memory-warning`
-    /// link posts it, since a test can't ask the simulator for one) leaves every session alive:
+    /// A memory warning (the notification UIKit posts; a debug-only Darwin notification, DebugHooks,
+    /// asks the app to post it, since a test can't ask the simulator for one) leaves every session alive:
     /// both tabs, the same mosh screen, a live hub.
     @objc func testMemoryWarningKeepsSessions() {
         openHost()
@@ -246,7 +262,9 @@ extension DonutUITests {
         let chips = app.buttons.matching(NSPredicate(format: "label CONTAINS ' on testsshd (dev)'"))
         waitFor("two sessions before the warning", timeout: 10) { chips.count == 2 }
 
-        app.open(URL(string: "donut://debug/memory-warning")!)
+        // DebugHooks in the app turns this Darwin notification into UIKit's memory warning.
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+                                             CFNotificationName("co.tyev.donut.debug.memory-warning" as CFString), nil, nil, true)
         idle(2)
         XCTAssertEqual(app.state, .runningForeground, "the app died on a memory warning")
 

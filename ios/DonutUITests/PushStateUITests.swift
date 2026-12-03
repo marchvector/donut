@@ -80,7 +80,7 @@ extension DonutUITests {
     }
 
     /// The same key loads quietly on the next launch: no notice without a reason.
-    @objc func testIntactKeyHasNoNotice() {
+    @objc func testKeychainIntactKeyHasNoNotice() {
         relaunch(environment: ["DONUT_TEST_KEYCHAIN": "corrupt"])
         openDeviceKey()
         let replaced = any("key-line").label

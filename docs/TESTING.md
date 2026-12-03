@@ -334,6 +334,11 @@ from the environment. A test named `testIn<Scenario>…` (CamelCase, so `testInN
 on other scenarios (`DonutUITests.runsInThisScenario`). `fleetServer("nohc")` reads one entry of
 the manifest.
 
+`--device NAME` (or `DONUT_DEVICES`, comma-separated) runs every scenario on that simulator too:
+an available one whose name starts with NAME, or a new one of that device type. `--sizes` is
+`--device "iPhone SE" --device "iPad Pro 13-inch"`. The script boots only the simulators that
+weren't booted, shuts those down again, and fixes their status bar at 9:41 for the run.
+
 A scenario named `chaos-PROFILE` serves `default` with `--mosh-chaos`, so the app's mosh traffic
 runs through udp-chaos: `chaos-lossy` is `lossy:rate=0.3`, `chaos-blackout` is
 `blackout:after=8000,for=10000`, and any other profile name runs with its defaults.
@@ -382,12 +387,7 @@ changed `Host`'s saved format, made by compiling that commit's own `Host`
 check in `ios/StateTests/main.swift`. The UI half (`PushStateUITests.swift`) taps pushes with
 `--push-tap` and damages the key with `DONUT_TEST_KEYCHAIN=corrupt|missing` (DEBUG builds only).
 
-`--device NAME` (or `DONUT_DEVICES`, comma-separated) runs every scenario on that simulator too:
-an available one whose name starts with NAME, or a new one of that device type. `--sizes` is
-`--device "iPhone SE" --device "iPad Pro 13-inch"`. The script boots only the simulators that
-weren't booted, shuts those down again, and fixes their status bar at 9:41 for the run.
-
-### Lifecycle and accessibility (#23)
+## Lifecycle and accessibility (#23)
 
 `LifecycleUITests.swift` and `AccessibilityUITests.swift`, all `default`-scenario tests.
 
@@ -398,7 +398,7 @@ weren't booted, shuts those down again, and fixes their status bar at 9:41 for t
 | `testNightlyBackgroundTenMinutes` | the honest ten minutes against the normal server. Skipped unless `--nightly` (`.github/workflows/nightly.yml`) |
 | `testKillAndRelaunchConnectsFresh` | killed with a shell and hub open, the relaunch connects afresh |
 | `testKillWhileBackgroundedRestoresFocusPin` | a pinned agent's focus view comes back after the system kills the app |
-| `testMemoryWarningKeepsSessions` | a memory warning (posted by the debug-only `donut://debug/memory-warning` link) keeps both tabs, the screen and the feed |
+| `testMemoryWarningKeepsSessions` | a memory warning (posted by the debug-only `co.tyev.donut.debug.memory-warning` Darwin notification, `DebugHooks`) keeps both tabs, the screen and the feed |
 | `testRotationResizesTerminal`, `testRotationSendsWindowSizeToHost` | landscape resizes the grid, and an SSH PTY hears a wider window change |
 | `testOnSmallPhoneEverythingFits`, `testOnIPadSplitViewKeepsHostsBesideDetail` | run on an SE / iPad only (`--sizes`) |
 | `testAccessibilityAudit` | `performAccessibilityAudit` on hosts, dashboard, terminal + key bar, Files, Company, Spend. One exception: the terminal grid's text size, contrast and clipping (pinch zoom, remote colours) |
@@ -411,7 +411,7 @@ background really does is kill the TCP connections, and `--drop-after` does that
 `DONUT_TEST_BACKGROUND_SECONDS` overrides the time away (default: the drop time + 10).
 `scripts/swift-smoke.sh` checks the same contract on the Mac against a `--drop-after 2` server.
 
-### Screenshot goldens (#27)
+## Screenshot goldens (#27)
 
 `SnapshotUITests.swift`: one `testSnapshot<Screen>` per main screen. Each runs in every scenario
 but `live` and relaunches the app four times (light/dark × `XS`/`AccessibilityXXXL` text). The

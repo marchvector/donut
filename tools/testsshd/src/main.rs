@@ -284,6 +284,9 @@ struct Srv {
     fake_git: std::collections::HashMap<ChannelId, (Vec<u8>, usize)>,
     /// Fake hc state shared by this connection's `hc connect` channels (fake_run.rs).
     hc: fake_run::Shared<ChannelId>,
+    /// The plain shell's unfinished input line, redrawn after a window change as a real line
+    /// editor does on SIGWINCH (so text typed across a resize still reads as one line).
+    shell_line: std::collections::HashMap<ChannelId, Vec<u8>>,
 }
 
 impl Srv {
@@ -295,7 +298,7 @@ impl Srv {
             g.screens = h.screens.clone().into_iter().collect();
             g.seq = h.seq;
         }
-        Srv { ctx, fake_hc: Default::default(), sftp: Default::default(), tunnels: Default::default(), fake_git: Default::default(), hc }
+        Srv { ctx, fake_hc: Default::default(), sftp: Default::default(), tunnels: Default::default(), fake_git: Default::default(), hc, shell_line: Default::default() }
     }
 }
 
@@ -743,6 +746,17 @@ impl server::Handler for Srv {
             return Ok(());
         }
         let echo: Vec<u8> = data.iter().flat_map(|&b| if b == b'\r' { b"\r\n$ ".to_vec() } else { vec![b] }).collect();
+        let line = self.shell_line.entry(ch).or_default();
+        for &b in data {
+            match b {
+                b'\r' | b'\n' => line.clear(),
+                0x7f | 0x08 => {
+                    line.pop();
+                }
+                _ if line.len() < 4096 => line.push(b),
+                _ => {}
+            }
+        }
         s.data(ch, echo)?;
         Ok(())
     }
@@ -817,7 +831,9 @@ impl server::Handler for Srv {
     }
 
     async fn window_change_request(&mut self, ch: ChannelId, c: u32, r: u32, _: u32, _: u32, s: &mut Session) -> Result<(), Self::Error> {
-        s.data(ch, format!("\r\n[resize {c}x{r}]\r\n$ ").into_bytes())?;
+        let mut out = format!("\r\n[resize {c}x{r}]\r\n$ ").into_bytes();
+        out.extend_from_slice(self.shell_line.get(&ch).map_or(&[][..], |l| &l[..]));
+        s.data(ch, out)?;
         Ok(())
     }
 }
