@@ -16,12 +16,6 @@ use crate::{on_runtime, DonutError};
 
 /// The hc doc users write their layouts to (`hc doc set donut.layouts …`).
 pub(crate) const DOC_NAME: &str = "donut.layouts";
-/// cwds resolved to a git root per render; the rest wait for the next render.
-const MAX_STATS_PER_RENDER: usize = 256;
-/// Most cwds remembered (the cache is dropped when it grows past this).
-const MAX_REPO_CACHE: usize = 1024;
-/// Directory levels walked up from a cwd looking for `.git`.
-const MAX_LEVELS: usize = 32;
 
 #[derive(uniffi::Enum, Clone, Copy, PartialEq, Eq, Debug)]
 pub enum LayoutStyle {
@@ -72,6 +66,8 @@ pub struct LayoutItem {
     pub blocked_kind: Option<String>,
     pub message: Option<String>,
     pub cwd: Option<String>,
+    /// Git branch of the cwd (or a short hash when detached); set by layouts grouped by repo.
+    pub branch: Option<String>,
     /// hc machine of a remote terminal; None on this host.
     pub machine: Option<String>,
     pub turn: u64,
@@ -107,8 +103,8 @@ pub struct LayoutView {
 #[derive(Default)]
 pub(crate) struct LayoutCache {
     user: Mutex<Option<Vec<LayoutSpec>>>,
-    /// cwd → git root (None: not in a repo).
-    repos: Mutex<BTreeMap<String, Option<String>>>,
+    /// cwd → git root and branch (repos.rs).
+    repos: crate::repos::RepoCache,
 }
 
 fn style(s: Style) -> LayoutStyle {
@@ -175,6 +171,7 @@ pub(crate) fn view_record(v: donut_layout::View, problem: Option<String>) -> Lay
                         blocked_kind: i.blocked_kind,
                         message: i.message,
                         cwd: i.cwd,
+                        branch: i.branch,
                         machine: i.machine,
                         turn: i.turn,
                         status_ms: i.status_ms,
@@ -202,33 +199,6 @@ pub(crate) fn team_map(doc: &donut_org::TeamsDoc, terms: &[donut_hc::HcTerminal]
             Some((t.address.clone(), doc.team_of(m)?.to_owned()))
         })
         .collect()
-}
-
-/// A cwd from hc, made safe to walk: absolute, bounded, no NUL, no `.`/`..` components, no
-/// trailing slash. None when it can't be trusted as a path.
-pub(crate) fn normal_dir(cwd: &str) -> Option<String> {
-    if !cwd.starts_with('/') || cwd.len() > 1024 || cwd.contains('\0') {
-        return None;
-    }
-    let parts: Vec<&str> = cwd.split('/').filter(|p| !p.is_empty()).collect();
-    if parts.iter().any(|p| *p == "." || *p == "..") {
-        return None;
-    }
-    Some(format!("/{}", parts.join("/")))
-}
-
-/// `/a/b/c` → [`/a/b/c`, `/a/b`, `/a`] (never `/` itself: a repo at the root is no grouping).
-fn ancestors(dir: &str) -> Vec<String> {
-    let mut v = Vec::new();
-    let mut d = dir.to_owned();
-    while d.len() > 1 && v.len() < MAX_LEVELS {
-        v.push(d.clone());
-        match d.rfind('/') {
-            Some(0) | None => break,
-            Some(i) => d.truncate(i),
-        }
-    }
-    v
 }
 
 impl HcHub {
@@ -265,57 +235,17 @@ impl HcHub {
         problem
     }
 
-    /// Git roots for `cwds` over SFTP (stat `<dir>/.git` up the tree), cached per hub.
-    async fn repo_roots(&self, cwds: Vec<String>) -> Result<BTreeMap<String, String>, DonutError> {
-        let cache = self.layouts.clone();
-        let todo: Vec<String> = {
-            let c = cache.repos.lock().unwrap();
-            cwds.iter().filter(|d| !c.contains_key(*d)).cloned().collect()
-        };
+    /// Git roots and branches for `cwds` (one exec for the ones not cached), cached per hub.
+    async fn repo_context(&self, cwds: Vec<String>) -> Result<(BTreeMap<String, String>, BTreeMap<String, String>), DonutError> {
+        let now = std::time::Instant::now();
+        let todo = self.layouts.repos.todo(&cwds, now);
         if !todo.is_empty() {
             let session = self.session.clone();
-            let found = on_runtime(async move {
-                let sftp = donut_sftp::Sftp::over_ssh(&session).await?;
-                let mut found: Vec<(String, Option<String>)> = Vec::new();
-                let mut known: BTreeMap<String, bool> = BTreeMap::new(); // dir → has .git
-                let mut stats = 0;
-                'cwds: for cwd in todo {
-                    let Some(dir) = normal_dir(&cwd) else {
-                        found.push((cwd, None));
-                        continue;
-                    };
-                    let mut root = None;
-                    for d in ancestors(&dir) {
-                        let has = match known.get(&d) {
-                            Some(h) => *h,
-                            None => {
-                                if stats >= MAX_STATS_PER_RENDER {
-                                    break 'cwds; // unresolved: retried next render
-                                }
-                                stats += 1;
-                                let h = sftp.stat(&format!("{d}/.git")).await.is_ok();
-                                known.insert(d.clone(), h);
-                                h
-                            }
-                        };
-                        if has {
-                            root = Some(d);
-                            break;
-                        }
-                    }
-                    found.push((cwd, root));
-                }
-                Ok::<_, DonutError>(found)
-            })
-            .await?;
-            let mut c = cache.repos.lock().unwrap();
-            if c.len() + found.len() > MAX_REPO_CACHE {
-                c.clear();
-            }
-            c.extend(found);
+            let dirs = todo.clone();
+            let found = on_runtime(async move { crate::repos::resolve(&session, &dirs).await }).await?;
+            self.layouts.repos.store(&todo, found, now);
         }
-        let c = cache.repos.lock().unwrap();
-        Ok(cwds.into_iter().filter_map(|d| Some((d.clone(), c.get(&d)?.clone()?))).collect())
+        Ok(self.layouts.repos.context(&cwds))
     }
 
     async fn team_context(&self, terms: Vec<donut_hc::HcTerminal>) -> Result<BTreeMap<String, String>, DonutError> {
@@ -359,8 +289,8 @@ impl HcHub {
         let mut ctx = Context::default();
         let mut problem = None;
         match spec.group_by {
-            GroupBy::Repo => match self.repo_roots(donut_layout::cwds(&spec, &terms)).await {
-                Ok(r) => ctx.repos = r,
+            GroupBy::Repo => match self.repo_context(donut_layout::cwds(&spec, &terms)).await {
+                Ok((repos, branches)) => (ctx.repos, ctx.branches) = (repos, branches),
                 Err(e) => problem = Some(format!("couldn't find repositories: {e}")),
             },
             GroupBy::Team => match self.team_context(terms.clone()).await {
@@ -403,17 +333,5 @@ mod tests {
         assert!(cat.layouts.first().unwrap().builtin);
         let bad = json!({"value": {"version": 1, "layouts": [{"id": "x", "name": "X", "rm": "-rf"}]}});
         assert!(user_from_doc_result(&bad).unwrap_err().starts_with("donut.layouts refused: layouts[0]"));
-    }
-
-    #[test]
-    fn cwds_are_walked_safely() {
-        assert_eq!(normal_dir("/a//b/c/").as_deref(), Some("/a/b/c"));
-        assert_eq!(normal_dir("relative"), None);
-        assert_eq!(normal_dir("/a/../etc"), None);
-        assert_eq!(normal_dir("/a/\0b"), None);
-        assert_eq!(ancestors("/a/b/c"), ["/a/b/c", "/a/b", "/a"]);
-        assert!(ancestors("/").is_empty());
-        let deep = format!("/{}", vec!["d"; 100].join("/"));
-        assert_eq!(ancestors(&deep).len(), MAX_LEVELS);
     }
 }

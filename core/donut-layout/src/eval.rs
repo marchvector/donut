@@ -13,12 +13,16 @@ pub const MAX_ITEMS: usize = 500;
 pub const MAX_GROUPS: usize = 100;
 const MAX_TEXT: usize = 200;
 
-/// Facts the table alone doesn't have. Both maps are optional: missing entries group as
-/// "No repo" / "No team".
+/// Facts the table alone doesn't have. All maps are optional: missing entries group as
+/// "Other" (repo) / "No team".
 #[derive(Debug, Clone, Default)]
 pub struct Context {
-    /// cwd → root of the git repository containing it.
+    /// cwd → root of the git repository containing it. Only consulted for terminals on this
+    /// host: a remote terminal's cwd is a path on another machine.
     pub repos: BTreeMap<String, String>,
+    /// cwd → the branch checked out there (or a short hash when detached). This host only, like
+    /// `repos`; shown on every card whose cwd has one, whatever the grouping.
+    pub branches: BTreeMap<String, String>,
     /// terminal address → team name.
     pub teams: BTreeMap<String, String>,
 }
@@ -36,6 +40,8 @@ pub struct Item {
     pub blocked_kind: Option<String>,
     pub message: Option<String>,
     pub cwd: Option<String>,
+    /// The git branch of the cwd, when the caller resolved one (`Context::branches`).
+    pub branch: Option<String>,
     /// The hc machine for a remote terminal (`lab-box` of `lab-box/t9`); None on this host.
     pub machine: Option<String>,
     pub turn: u64,
@@ -98,9 +104,14 @@ fn under(c: &str, p: &str) -> bool {
     p == "/" || c == p || c.strip_prefix(p).is_some_and(|rest| rest.starts_with('/'))
 }
 
-/// The distinct cwds of terminals a spec shows: what a caller resolves into `Context::repos`.
+/// The distinct cwds of terminals a spec shows on this host: what a caller resolves into
+/// `Context::repos` / `Context::branches` (remote terminals' cwds are on other machines).
 pub fn cwds<'a>(spec: &LayoutSpec, terminals: impl IntoIterator<Item = &'a HcTerminal>) -> Vec<String> {
-    let mut v: Vec<String> = terminals.into_iter().filter(|t| matches(&spec.filter, t)).filter_map(|t| t.cwd.clone()).collect();
+    let mut v: Vec<String> = terminals
+        .into_iter()
+        .filter(|t| machine_of(&t.address).is_none() && matches(&spec.filter, t))
+        .filter_map(|t| t.cwd.clone())
+        .collect();
     v.sort();
     v.dedup();
     v
@@ -140,7 +151,7 @@ pub fn evaluate<'a>(spec: &LayoutSpec, terminals: impl IntoIterator<Item = &'a H
                 }
             },
         };
-        groups[i].items.push(item(t));
+        groups[i].items.push(item(t, ctx));
     }
     let by = &spec.group_by;
     groups.sort_by(|a, b| group_rank(by, a).cmp(&group_rank(by, b)).then_with(|| a.title.to_lowercase().cmp(&b.title.to_lowercase())));
@@ -188,18 +199,27 @@ fn group_of(by: &GroupBy, t: &HcTerminal, ctx: &Context) -> (String, String) {
             Some(team) => (format!("team:{team}"), clean(team)),
             None => ("team:".into(), "No team".into()),
         },
-        GroupBy::Repo => match t.cwd.as_ref().and_then(|c| ctx.repos.get(c)) {
+        // Not in a repo (or remote, or unresolved) shares the overflow group: one "Other".
+        GroupBy::Repo => match local_fact(t, &ctx.repos) {
             Some(root) => {
                 let name = root.trim_end_matches('/').rsplit('/').next().filter(|s| !s.is_empty()).unwrap_or(root);
                 (format!("repo:{root}"), clean(name))
             }
-            None => ("repo:".into(), "No repo".into()),
+            None => (OTHER.into(), "Other".into()),
         },
     }
 }
 
+/// A per-cwd fact for a terminal on this host.
+fn local_fact<'a>(t: &HcTerminal, map: &'a BTreeMap<String, String>) -> Option<&'a String> {
+    if machine_of(&t.address).is_some() {
+        return None;
+    }
+    map.get(t.cwd.as_ref()?)
+}
+
 /// Groups sort by rank, then title: status groups in workflow order, and the catch-all
-/// ("No repo", "This host" excepted) groups last.
+/// ("This host" excepted) groups last.
 fn group_rank(by: &GroupBy, g: &Group) -> u8 {
     if g.key == OTHER {
         return 250;
@@ -214,12 +234,12 @@ fn group_rank(by: &GroupBy, g: &Group) -> u8 {
             }
         }
         GroupBy::Machine if g.key == "machine:" => 0, // this host first
-        _ if g.key.ends_with(':') => 200,            // No <label>, No team, No repo
+        _ if g.key.ends_with(':') => 200,            // No <label>, No team
         _ => 100,
     }
 }
 
-fn item(t: &HcTerminal) -> Item {
+fn item(t: &HcTerminal, ctx: &Context) -> Item {
     let st = t.status.clone().unwrap_or_default();
     Item {
         address: t.address.clone(),
@@ -230,6 +250,7 @@ fn item(t: &HcTerminal) -> Item {
         blocked_kind: st.kind.map(|k| clean(&k)),
         message: st.msg.map(|m| clean(&m)).filter(|m| !m.is_empty()),
         cwd: t.cwd.clone(),
+        branch: local_fact(t, &ctx.branches).map(|b| clean(b)).filter(|b| !b.is_empty()),
         machine: machine_of(&t.address).map(str::to_owned),
         turn: t.turn,
         status_ms: t.status_ms,

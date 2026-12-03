@@ -8,7 +8,7 @@ and a generic grouped renderer that draws any layout.
 ```
 hc table ──► filter ──► sort ──► group ──► View { groups: [ { title, items: [...] } ] }
                                    ▲
-              Context: cwd → git root (repo), terminal → team (team)
+              Context: cwd → git root + branch (repo), terminal → team (team)
 ```
 
 ## Where layouts come from
@@ -104,7 +104,7 @@ Every field that is set must match (AND).
 | `label:<key>` | the label's value | by title | `No <key>`, last |
 | `machine` | hc machine | this host first, then by name | |
 | `team` | herdr-teams team of the member in the terminal (read from `teams.json` over SFTP) | by title | `No team`, last |
-| `repo` | git root of the cwd (found by looking for `.git` up the tree over SFTP; cached per connection) | by title | `No repo`, last |
+| `repo` | git root of the cwd, on this host (see [Repo lookups](#repo-lookups)) | by title | `Other`, last: not in a repo, a remote terminal, or not resolved yet |
 
 If the team org or the repositories can't be read, the view still renders (everything in the
 catch-all) and carries a `problem` the app shows.
@@ -118,6 +118,22 @@ catch-all) and carries a `problem` the app shows.
 | `chat` | the latest transcript bubbles (`HcHub.transcript`) when hc knows the Claude session, else the status |
 | `metrics` | turn count, time since the status changed, state |
 
+### Repo lookups
+
+`repo` layouts resolve each local terminal's cwd on the host with **one exec per render** of a
+fixed command (`donut_layout::GIT_ROOTS_COMMAND`): the cwds go to its stdin one per line, and the
+script only uses each as `git -C "$d"`, so no path is ever interpolated into a shell string. Per
+cwd it prints the work tree's top level (`git rev-parse --show-toplevel`) and the branch
+(`git symbolic-ref --short HEAD`, or the short hash when detached), which every card in the view
+then shows. Git runs with optional locks and prompts off, so it never writes or waits.
+
+Results are cached per cwd for the hub (60 s, so a branch switch shows up within a minute);
+only unknown or stale cwds are asked. Output is untrusted: a root must be a clean absolute path
+other than `/`, a branch printable and at most 255 characters, and lines that don't fit
+`<index>\t<root>\t<branch>` are ignored. Remote terminals (`lab-box/t9`) are not looked up (their
+cwd is on another machine) and group under `Other`. Without git on the host the view carries the
+problem "git isn't installed on this host".
+
 ## Limits
 
 | Limit | Value |
@@ -129,7 +145,7 @@ catch-all) and carries a `problem` the app shows.
 | Items per view | 500, after sorting (`truncated` is set and `total` keeps the full count) |
 | Groups per view | 100; the rest share an `Other` group |
 | hc text in views | names, titles, messages: printable characters only, at most 200 |
-| Repo lookups | 256 `stat`s per render, 32 levels up, cwds with `..` or `.` refused |
+| Repo lookups | one exec per render, at most 256 cwds, 1 MiB of output, 10 s; cwds with `..`, `.` or control characters refused; 1024 cwds cached |
 
 ## API
 
@@ -138,8 +154,10 @@ Rust (`donut-layout`, sans IO):
 ```rust
 let user = donut_layout::user_layouts(&doc_value)?;          // strict parse
 let spec = donut_layout::find("acme", &user).unwrap();        // built-ins first
-let cwds = donut_layout::cwds(spec, table.terminals.values()); // resolve these for `repo`
-let view = donut_layout::evaluate_table(spec, &table, &Context { repos, teams });
+let cwds = donut_layout::cwds(spec, table.terminals.values()); // local cwds to resolve for `repo`
+// run GIT_ROOTS_COMMAND on the host with git_roots_input(&dirs) on stdin, then:
+let facts = donut_layout::parse_git_roots(&dirs, &stdout);     // (index, Option<RepoFact { root, branch }>)
+let view = donut_layout::evaluate_table(spec, &table, &Context { repos, branches, teams });
 ```
 
 FFI (`core/donut-ffi/src/layouts.rs`):
@@ -147,7 +165,7 @@ FFI (`core/donut-ffi/src/layouts.rs`):
 | Call | Returns |
 |---|---|
 | `HcHub.layouts()` | `LayoutCatalog { layouts: [LayoutInfo], problem }`, re-reading `donut.layouts` |
-| `HcHub.render(layout_id)` | `LayoutView { style, card, tail_lines, groups: [LayoutGroup { key, title, items: [LayoutItem] }], total, truncated, problem }` |
+| `HcHub.render(layout_id)` | `LayoutView { style, card, tail_lines, groups: [LayoutGroup { key, title, items: [LayoutItem] }], total, truncated, problem }`; `LayoutItem.branch` is set for repo layouts |
 
 Views follow hub events: the app calls `render` again on `HubObserver.on_agents_changed`.
 

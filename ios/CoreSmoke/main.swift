@@ -98,7 +98,12 @@ Task {
         let teams = try await hub.render(layoutId: "teams")
         precondition(teams.problem == nil && teams.groups.contains { $0.title == "acme-eng" }, "\(teams.groups.map(\.title)) \(teams.problem ?? "")")
         let repo = try await hub.render(layoutId: "repo")
-        precondition(repo.groups.map(\.title) == ["No repo"], "fake cwds are not repos: \(repo.groups.map(\.title))")
+        // testsshd's fake git: /home/fake/acme is a repo on main; lab-box/t9 is remote, so Other.
+        precondition(repo.problem == nil && repo.groups.map(\.title) == ["acme", "Other"], "repo: \(repo.groups.map(\.title)) \(repo.problem ?? "")")
+        precondition(repo.groups[0].items.map(\.address) == ["t1"] && repo.groups[0].items[0].branch == "main", "\(repo.groups[0].items)")
+        precondition(repo.groups[1].items.allSatisfy { $0.branch == nil })
+        let again = try await hub.render(layoutId: "repo") // served from the per-cwd cache
+        precondition(again.groups.map(\.title) == ["acme", "Other"])
         do { _ = try await hub.render(layoutId: "nope"); fatalError("unknown layout rendered") } catch DonutError.Network {}
         hub.close()
         print("hub: \(agents.count) agents, needs-you \(hub.needsYou()), peek ok, \(cat.layouts.count) layouts")

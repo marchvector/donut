@@ -18,6 +18,11 @@ struct LayoutCardView: View {
                 Circle().fill(Self.color(item.state)).frame(width: 9, height: 9)
                 Text(item.name).lineLimit(1)
                 if let m = item.machine { Text(m).font(.caption2).foregroundStyle(Theme.dim) }
+                if let b = item.branch {
+                    Label(b, systemImage: "arrow.triangle.branch").font(.caption2.monospaced())
+                        .foregroundStyle(Theme.dim).lineLimit(1).truncationMode(.middle)
+                        .accessibilityLabel("branch \(b)")
+                }
             }
             switch card {
             case .status:
