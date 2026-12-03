@@ -237,15 +237,23 @@ impl HcHub {
 
     /// Git roots and branches for `cwds` (one exec for the ones not cached), cached per hub.
     async fn repo_context(&self, cwds: Vec<String>) -> Result<(BTreeMap<String, String>, BTreeMap<String, String>), DonutError> {
-        let now = std::time::Instant::now();
-        let todo = self.layouts.repos.todo(&cwds, now);
-        if !todo.is_empty() {
+        let repos = &self.layouts.repos;
+        let todo = repos.todo(&cwds, std::time::Instant::now());
+        // While another render's lookup is running this one shows what's cached, not a second exec.
+        if let Some(_lookup) = (!todo.is_empty()).then(|| repos.begin()).flatten() {
             let session = self.session.clone();
             let dirs = todo.clone();
-            let found = on_runtime(async move { crate::repos::resolve(&session, &dirs).await }).await?;
-            self.layouts.repos.store(&todo, found, now);
+            let r = on_runtime(async move { crate::repos::resolve(&session, &dirs).await }).await;
+            let now = std::time::Instant::now();
+            match r {
+                Ok(r) => repos.store(&todo, r, now),
+                Err(e) => {
+                    repos.failed(&todo, now);
+                    return Err(e);
+                }
+            }
         }
-        Ok(self.layouts.repos.context(&cwds))
+        Ok(repos.context(&cwds))
     }
 
     async fn team_context(&self, terms: Vec<donut_hc::HcTerminal>) -> Result<BTreeMap<String, String>, DonutError> {
