@@ -13,6 +13,42 @@ extension DonutUITests {
     /// at the default size, yet at AccessibilityXXXL those rows grow and wrap (checked by eye and
     /// by `testLargestDynamicType`, which walks the same screens at that size). Clipping anywhere
     /// else (buttons, toolbars, fixed-size views) still fails.
+    ///
+    /// Contrast is checked against the pixels: a contrast finding stands unless the element's
+    /// own pixels on the screenshot taken just before the audit measure at least 4.5:1 (WCAG AA
+    /// for small text). On an iPad the audit (iOS 27) reports a white sidebar row on a near-black
+    /// sidebar, ~15:1 on screen, and one digit out of four identical ones; a colour that really is
+    /// too faint still measures under 4.5 and fails. Each override is attached to the run.
+    func auditIgnores(_ issue: XCUIAccessibilityAuditIssue, screenshot: XCUIScreenshot? = nil, overridden: inout [String]) -> Bool {
+        if issue.auditType == .contrast, issue.element?.identifier != "terminal", let e = issue.element, let shot = screenshot,
+           let ratio = Self.measuredContrast(shot, e.frame), ratio >= 4.5 {
+            overridden.append(String(format: "contrast \"%@\" %@: the audit failed it, its pixels measure %.1f:1", e.label, "\(e.frame)", ratio))
+            return true
+        }
+        return auditIgnores(issue)
+    }
+
+    /// The contrast of the text in `frame` (points) on `shot`: relative luminance of its 2nd and
+    /// 98th percentile pixels (background and glyph cores; anti-aliased edges fall between).
+    static func measuredContrast(_ shot: XCUIScreenshot, _ frame: CGRect) -> Double? {
+        guard let cg = shot.image.cgImage, !frame.isEmpty else { return nil }
+        let s = shot.image.scale
+        let px = CGRect(x: frame.minX * s, y: frame.minY * s, width: frame.width * s, height: frame.height * s).integral
+            .intersection(CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+        guard !px.isEmpty, let crop = cg.cropping(to: px) else { return nil }
+        let bytes = SnapshotDiff.rgba(crop)
+        func lin(_ c: UInt8) -> Double { let v = Double(c) / 255; return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        var lum: [Double] = []
+        lum.reserveCapacity(bytes.count / 4)
+        for i in stride(from: 0, to: bytes.count, by: 4) {
+            lum.append(0.2126 * lin(bytes[i]) + 0.7152 * lin(bytes[i + 1]) + 0.0722 * lin(bytes[i + 2]))
+        }
+        guard lum.count > 10 else { return nil }
+        lum.sort()
+        let lo = lum[lum.count * 2 / 100], hi = lum[lum.count * 98 / 100]
+        return (hi + 0.05) / (lo + 0.05)
+    }
+
     func auditIgnores(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         if issue.element?.identifier == "terminal" {
             return [.dynamicType, .contrast, .textClipped].contains(issue.auditType)
@@ -35,9 +71,11 @@ extension DonutUITests {
         // (an unnamed "hit area too small" was the 16 pt "Type an answer in the terminal" link).
         var found: [String] = []
         var unnamed: [String] = []
+        var overridden: [String] = []
+        let before = XCUIScreen.main.screenshot()
         do {
             try app.performAccessibilityAudit(for: types) { issue in
-                if self.auditIgnores(issue) { return true }
+                if self.auditIgnores(issue, screenshot: before, overridden: &overridden) { return true }
                 let text = "\(issue.auditType.rawValue) \(issue.element?.identifier ?? "") \"\(issue.element?.label ?? "")\" \(issue.element.map { "\($0.elementType.rawValue) \($0.frame)" } ?? ""): \(issue.compactDescription) \(issue.detailedDescription)"
                 if issue.element == nil && [.textClipped, .dynamicType].contains(issue.auditType) { unnamed.append(text) } else { found.append(text) }
                 return true // collected: reported below, all at once
@@ -55,13 +93,26 @@ extension DonutUITests {
                 activity.add(note)
             }
         }
+        if !overridden.isEmpty {
+            let note = XCTAttachment(string: overridden.joined(separator: "\n"))
+            note.name = "\(screen): contrast findings the pixels overrule"
+            note.lifetime = .keepAlways
+            add(note)
+        }
+        if !found.isEmpty {
+            // What the audit saw, for a person to judge a contrast or hit-area finding.
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = "\(screen) audit"
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
         XCTAssertTrue(found.isEmpty, "\(screen): \(found.count) accessibility issue(s):\n" + found.joined(separator: "\n"), file: file, line: line)
     }
 
     /// Back to the top of the screen's list: rows scrolled under the translucent navigation bar
     /// fail the contrast check against the blur behind them.
     func scrollToTop() {
-        let list = app.collectionViews.firstMatch
+        let list = mainList
         guard list.exists else { return }
         for _ in 0..<3 { list.swipeDown(velocity: .fast) }
         waitUntilStill()

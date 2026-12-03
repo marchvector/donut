@@ -370,10 +370,17 @@ extension DonutUITests {
         let row = app.staticTexts["testsshd (dev)"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         XCTAssertTrue(labelled("Pick a host").waitForExistence(timeout: 5), "no empty detail column")
+        let rowFrame = row.frame
         row.tap()
         assertHubLive()
-        XCTAssertTrue(row.isHittable, "the sidebar went away when a host opened")
-        XCTAssertGreaterThan(app.staticTexts["Needs you"].frame.minX, row.frame.maxX, "detail isn't beside the sidebar")
+        // The host's name is also the detail column's title now, so find the sidebar's own row
+        // (where it was) and the sidebar by its bar.
+        let sidebarRow = app.staticTexts.matching(NSPredicate(format: "label == %@", "testsshd (dev)")).allElementsBoundByIndex
+            .first { abs($0.frame.minX - rowFrame.minX) < 1 && abs($0.frame.minY - rowFrame.minY) < 1 }
+        XCTAssertTrue(sidebarRow?.isHittable == true, "the sidebar went away when a host opened")
+        let sidebar = app.navigationBars["donut"]
+        XCTAssertTrue(sidebar.exists, "no sidebar bar")
+        XCTAssertGreaterThanOrEqual(app.staticTexts["Needs you"].frame.minX, sidebar.frame.maxX, "detail isn't beside the sidebar")
         tapCell("Shell")
         waitTerminal("donut mosh ok")
         XCTAssertGreaterThan(terminal.frame.width, app.windows.firstMatch.frame.width / 2, "terminal squeezed")

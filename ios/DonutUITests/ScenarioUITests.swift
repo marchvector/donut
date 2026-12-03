@@ -8,7 +8,7 @@ extension DonutUITests {
         openHost()
         tapCell("Shell") // the host screen is up and live
         waitTerminal("donut mosh ok")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        goBack()
         XCTAssertFalse(app.staticTexts["Needs you"].waitForExistence(timeout: 3), "an empty host has no one blocked")
     }
 

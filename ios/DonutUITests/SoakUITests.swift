@@ -36,7 +36,7 @@ extension DonutUITests {
         for n in 1...7 {
             tapCell("soak-\(n)")
             waitSoak()
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+            goBack()
         }
         tapCell("Shell")
         waitSoak()

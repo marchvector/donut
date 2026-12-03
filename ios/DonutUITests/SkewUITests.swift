@@ -57,7 +57,7 @@ extension DonutUITests {
         waitTerminal("donut mosh ok", timeout: 20)
         waitTerminal("t1 was removed", timeout: 30)
         XCTAssertEqual(app.state, .runningForeground, "the app went away")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        goBack()
         XCTAssertTrue(app.staticTexts["survivor"].waitForExistence(timeout: 10))
         XCTAssertTrue(waitGone(app.staticTexts["doomed"], timeout: 10), "doomed is still listed after its removal")
     }
@@ -71,7 +71,7 @@ extension DonutUITests {
         tapCell("Chat", timeout: 5)
         XCTAssertTrue(text(containing: "no such terminal").waitForExistence(timeout: 30),
                       "the chat of a removed agent never said it is gone")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        goBack()
         XCTAssertTrue(waitGone(app.staticTexts["doomed"], timeout: 10))
         // wrapped-up finishes at 14 s and leaves the list too; survivor is untouched.
         XCTAssertTrue(waitGone(app.staticTexts["wrapped-up"], timeout: 15), "a finished agent stayed in the list")
@@ -92,7 +92,7 @@ extension DonutUITests {
         let filled = Date().timeIntervalSince(start)
         XCTAssertLessThan(filled, 15, "1,000 terminals took \(filled)s to show")
 
-        let list = app.collectionViews.firstMatch
+        let list = mainList
         XCTAssertTrue(list.waitForExistence(timeout: 5))
         let budget = BudgetMetric()
         let options = XCTMeasureOptions()

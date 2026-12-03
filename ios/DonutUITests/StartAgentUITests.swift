@@ -29,7 +29,7 @@ extension DonutUITests {
         // The new agent opens in a tab (testsshd's mosh ignores the attach command) …
         waitTerminal("donut mosh ok")
         // … and is on the dashboard, announced by hc's created event.
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        goBack()
         XCTAssertTrue(reveal(app.staticTexts["ui-start"], timeout: 20))
     }
 }

@@ -61,7 +61,7 @@ extension DonutUITests {
         openHostileShell()
         XCTAssertTrue(app.navigationBars["testsshd (dev)"].exists, "the terminal screen is titled with the saved host's name")
         XCTAssertFalse(app.navigationBars.matching(NSPredicate(format: "identifier CONTAINS 'prod-db'")).firstMatch.exists)
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        goBack()
         tapCell("fake-approver")
         XCTAssertTrue(terminal.waitForExistence(timeout: 15), "no terminal for fake-approver")
         let chips = app.buttons.matching(NSPredicate(format: "label CONTAINS ' on testsshd (dev)'"))

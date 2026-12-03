@@ -104,6 +104,13 @@ final class DonutUITests: XCTestCase {
     /// creates the rows on screen, and the host screen's agent sections push Shell and friends
     /// below the fold. Scrolls down up to ten times (far enough for big-org's 60 agents), then
     /// back up, until `timeout`.
+    /// The screen's list: on an iPad the detail column's, not the sidebar's (UIKit names that one
+    /// "Sidebar"; it comes first and, floating over the detail, can span the whole window).
+    var mainList: XCUIElement {
+        let lists = app.collectionViews.allElementsBoundByIndex.filter { $0.exists && !$0.frame.isEmpty }
+        return lists.last { $0.identifier != "Sidebar" } ?? app.collectionViews.firstMatch
+    }
+
     @discardableResult
     func reveal(finding find: () -> XCUIElement, timeout: TimeInterval = 15) -> Bool {
         if find().waitForExistence(timeout: min(3, timeout)), find().isHittable { return true }
@@ -112,7 +119,7 @@ final class DonutUITests: XCTestCase {
         while Date() < end {
             let el = find()
             if el.exists && el.isHittable { return true }
-            let list = app.collectionViews.firstMatch
+            let list = mainList
             let target: XCUIElement = list.exists ? list : app!
             if (swipes / 10) % 2 == 0 { target.swipeUp() } else { target.swipeDown() }
             swipes += 1
@@ -169,7 +176,7 @@ final class DonutUITests: XCTestCase {
         // Saved when Save goes disabled again (text == original).
         let saved = NSPredicate(format: "isEnabled == false")
         XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: saved, evaluatedWith: app.buttons["editor.save"])], timeout: 10), .completed)
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        goBack()
         tapCell("notes.txt")
         XCTAssertTrue(app.textViews["editor"].waitForExistence(timeout: 10))
         let reread = NSPredicate { _, _ in ((self.app.textViews["editor"].value as? String) ?? "").contains(stamp) }
@@ -198,7 +205,7 @@ final class DonutUITests: XCTestCase {
         openHost()
         tapCell("acme-eng-lead")
         waitTerminal("donut mosh ok")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        goBack()
         tapCell("Shell")
         waitTerminal("donut mosh ok")
         let chips = app.buttons.matching(NSPredicate(format: "label CONTAINS ' on testsshd (dev)'"))
