@@ -12,6 +12,7 @@ mod hub;
 mod layouts;
 pub use files::{FileEntry, RemoteFiles};
 mod predict;
+mod spend;
 mod transcript;
 pub use transcript::{Bubble, BubbleKind};
 pub use hub::{AgentRow, HcHub, HubObserver};
