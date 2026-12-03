@@ -57,6 +57,8 @@ enum DebugHooks {
 
 enum Theme {
     static let accent = Color(red: 0.95, green: 0.55, blue: 0.75)
+    /// A selected sidebar row's fill (white text on it): the accent, darkened for contrast.
+    static let selection = Color(red: 0.62, green: 0.16, blue: 0.40)
     static let dim = Color.secondary
     static let danger = Color.red
     static let mono = Font.system(.body, design: .monospaced)

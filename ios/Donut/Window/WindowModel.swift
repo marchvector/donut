@@ -35,11 +35,38 @@ final class WindowModel {
 
     /// Navigate now, or after unlock: nothing a link or push asks for opens behind the lock.
     func go(_ r: [Route]) {
-        if isLocked { pending = r } else { path = r }
+        if isLocked { pending = r } else { navigate(r) }
     }
 
     func applyPending() {
-        if !isLocked, let r = pending { pending = nil; path = r }
+        if !isLocked, let r = pending { pending = nil; navigate(r) }
+    }
+
+    /// Regular width (iPad): the sidebar selection and the detail column's stack are separate.
+    /// Set by HostsScreen from its size class.
+    @ObservationIgnored var splitView = false
+    /// What goes on the detail stack once the newly selected host's detail column is up.
+    @ObservationIgnored private var detailAfterSelection: (host: UUID, routes: [Route])?
+
+    /// `path = r`, except that on iPad a new host and a screen under it can't be set at once:
+    /// the split view empties the detail stack when its sidebar selection changes, so a push tap,
+    /// a link or the pinned focus view at launch opened only the host's dashboard. The host is
+    /// selected first and the rest follows when its detail column appears (`detailAppeared`).
+    private func navigate(_ r: [Route]) {
+        if splitView, r.count > 1, case .host(let id) = r[0], r.first != path.first {
+            detailAfterSelection = (id, Array(r.dropFirst()))
+            path = [r[0]]
+        } else {
+            detailAfterSelection = nil
+            path = r
+        }
+    }
+
+    /// The detail column's root for `host` is on screen: push what `navigate` held back for it.
+    func detailAppeared(host: UUID) {
+        guard let d = detailAfterSelection, d.host == host else { return }
+        detailAfterSelection = nil
+        if path == [.host(host)] { path = [.host(host)] + d.routes }
     }
 
     /// Sidebar selection (regular width): the host at the root of the path.
@@ -48,6 +75,20 @@ final class WindowModel {
         set {
             guard newValue != hostSelection else { return }
             path = newValue.map { [.host($0)] } ?? []
+        }
+    }
+
+    /// The sidebar's selection (regular width): the host or the fleet at the root of the path.
+    var sidebarSelection: Route? {
+        get {
+            switch path.first {
+            case .host?, .fleet?: path.first
+            default: nil
+            }
+        }
+        set {
+            guard newValue != sidebarSelection else { return }
+            path = newValue.map { [$0] } ?? []
         }
     }
 
@@ -132,7 +173,7 @@ final class WindowModel {
     /// Bring a session up: in place when a terminal is on screen, else navigate to it.
     func show(_ s: SessionStore.Session) {
         guard !isLocked else { return }
-        if let t = terminal { t.select(s.id) } else { path = [.host(s.hostId), .session(s.hostId, id: s.id)] }
+        if let t = terminal { t.select(s.id) } else { navigate([.host(s.hostId), .session(s.hostId, id: s.id)]) }
     }
 }
 

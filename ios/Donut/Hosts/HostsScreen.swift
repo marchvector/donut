@@ -59,7 +59,7 @@ struct HostsScreen: View {
             if sizeClass == .regular {
                 // iPad: hosts in the sidebar, the host's screens in the detail column.
                 NavigationSplitView {
-                    hostList(selection: $window.hostSelection)
+                    hostList(selection: $window.sidebarSelection)
                 } detail: {
                     NavigationStack(path: window.path.first == .fleet ? fleetDetail : $window.detailPath) {
                         Group {
@@ -67,6 +67,7 @@ struct HostsScreen: View {
                                 FleetScreen()
                             } else if let id = window.hostSelection, let h = store.hosts.first(where: { $0.id == id }) {
                                 HostScreen(host: h).id(h.id)
+                                    .task(id: h.id) { window.detailAppeared(host: h.id) }
                             } else {
                                 ContentUnavailableView("Pick a host", systemImage: "sidebar.left",
                                                        description: Text("⌘K jumps to any host, session or agent."))
@@ -81,6 +82,7 @@ struct HostsScreen: View {
                 }
             }
         }
+        .onChange(of: sizeClass, initial: true) { _, c in window.splitView = c == .regular }
         .onOpenURL { url in
             if let r = parseRoute(url, hosts: store.hosts) { go(r) }
         }
@@ -129,23 +131,17 @@ struct HostsScreen: View {
     }
 
     /// The saved hosts. Compact: rows push the host. Regular: rows select it in the sidebar.
-    private func hostList(selection: Binding<UUID?>?) -> some View {
+    private func hostList(selection: Binding<Route?>?) -> some View {
         List(selection: selection) {
             if !store.hosts.isEmpty {
-                if selection == nil {
-                    NavigationLink(value: Route.fleet) { fleetRow }.accessibilityIdentifier("open-fleet")
-                } else {
-                    Button { window.path = [.fleet] } label: { fleetRow }.accessibilityIdentifier("open-fleet")
-                }
+                // iPhone: the links push. iPad: a link whose value is the selection's type selects
+                // its row (the split view's own pattern) and is one element, as on iPhone. A bare
+                // tagged row left the host's address line as its own element, which the
+                // accessibility audit failed (hit area, unreadable label; #16).
+                NavigationLink(value: Route.fleet) { fleetRow }.accessibilityIdentifier("open-fleet")
             }
             ForEach(store.hosts) { h in
-                Group {
-                    if selection == nil {
-                        NavigationLink(value: Route.host(h.id)) { hostRow(h) }
-                    } else {
-                        hostRow(h).tag(h.id)
-                    }
-                }
+                NavigationLink(value: Route.host(h.id)) { hostRow(h, selected: selection != nil && window.hostSelection == h.id) }
                 .swipeActions {
                     Button("Edit") { editing = h }.tint(.gray)
                 }
@@ -160,6 +156,10 @@ struct HostsScreen: View {
             }
             .onDelete { store.remove(at: $0) }
         }
+        // The sidebar's selected row is drawn in the tint with white text: the light pink accent
+        // left both lines below the contrast minimum (iPad accessibility audit, #16). On the list
+        // only, so the toolbar keeps the accent.
+        .tint(selection == nil ? Theme.accent : Theme.selection)
         .overlay {
             if store.hosts.isEmpty {
                 ContentUnavailableView {
@@ -214,10 +214,11 @@ struct HostsScreen: View {
         Binding(get: { Array(window.path.dropFirst()) }, set: { window.path = [.fleet] + $0 })
     }
 
-    private func hostRow(_ h: Host) -> some View {
+    private func hostRow(_ h: Host, selected: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(h.name).font(.headline)
-            Text(h.subtitle).font(Theme.monoSmall).foregroundStyle(Theme.dim)
+            // On the selected sidebar row the dim grey was unreadable on the highlight.
+            Text(h.subtitle).font(Theme.monoSmall).foregroundStyle(selected ? AnyShapeStyle(.white.opacity(0.85)) : AnyShapeStyle(Theme.dim))
         }
     }
 
@@ -250,7 +251,10 @@ struct HostsScreen: View {
 
 extension HostsScreen {
     /// Navigate now, or after unlock: nothing a link or push asks for opens behind the lock.
-    func go(_ r: [Route]) { window.go(r) }
+    func go(_ r: [Route]) {
+        window.splitView = sizeClass == .regular // a launch-time task can run before onChange
+        window.go(r)
+    }
 }
 
 struct HostEditor: View {
