@@ -8,13 +8,13 @@ path. Everything binds to loopback only. None of it is shipped.
 | Piece | What it is | Issue |
 |---|---|---|
 | `tools/testsshd` | SSH server: fake `hc`, an SFTP sandbox (`/usr/libexec/sftp-server`), a real `mosh-server`, loopback `direct-tcpip` | – |
-| `tools/testsshd/scenarios/*.json` | what a host holds: terminals, a timeline, docs, files, git repos | #17 |
+| `tools/testsshd/scenarios/*.json` | what a host holds: terminals, a timeline, docs, files, git repos; hc version skew, restarts and scale | #17 #22 |
 | testsshd flags + `tools/testsshd/fleet.sh` | many hosts, each with one fault | #18 |
 | `tools/udp-chaos` | UDP relay that loses, reorders, delays, blacks out, replays, corrupts and rebinds | #19 |
 | `scripts/ios-ui-tests.sh` | XCUITests (`ios/DonutUITests`) per scenario, optionally with a fleet | #17 #18 |
 
 ```sh
-cargo test --workspace                       # includes the scenario, server-flag and chaos tests
+cargo test --workspace                       # includes the scenario, server-flag, hub (#22) and chaos tests
 scripts/ios-ui-tests.sh                      # UI tests on the default scenario
 DONUT_SCENARIOS="default empty needs-you big-org" scripts/ios-ui-tests.sh   # a matrix
 scripts/ios-ui-tests.sh --scenario live --fleet --only testSomething
@@ -27,6 +27,7 @@ cargo run -p donut-testsshd -- --scenario big-org --port 2222             # by h
 donut-testsshd [PORT] [--port N] [--scenario NAME|PATH[#host]] [--sandbox DIR]
                [--host-key PATH|generate] [--reject-keys] [--no-hc] [--no-mosh]
                [--drop-after SECONDS] [--mosh-chaos PROFILE[:k=v,...]] [--chaos-seed N]
+               [--timeline-speed X]
 ```
 
 On start it prints `scenario <name> sandbox <dir>`, then `flags …` if any are set, then
@@ -45,12 +46,15 @@ On start it prints `scenario <name> sandbox <dir>`, then `flags …` if any are 
 | `--drop-after S` | every TCP connection is cut S seconds after it was accepted, with no SSH goodbye. Mosh sessions keep running |
 | `--mosh-chaos P` | the mosh bootstrap returns a udp-chaos relay's port instead of `mosh-server`'s. See [Chaos](#mosh-chaos-udp-chaos) |
 | `--chaos-seed N` | the relay's seed (default 1) |
+| `--timeline-speed X` | timelines run X times faster (`at_ms / X`). Rust tests use it to keep long UI-test timelines short |
 
 What it serves:
 
-- **hc** (`hc connect`). It answers `hello` and `events.subscribe`. That returns a snapshot of the
+- **hc** (`hc connect`). It answers `hello` (by the scenario's `generations`) and
+  `events.subscribe`. That returns a snapshot of the
   scenario table, then plays its timeline on this connection. It also answers `terminal.read` with
-  the scenario screen behind a `fake screen of <address>` line, and `terminal.send` and
+  the scenario screen behind a `fake screen of <address>` line (`not_found` for a terminal that
+  isn't in the table, as hc does once it is removed), and `terminal.send` and
   `terminal.keys`, which are logged and never typed. A blocked terminal refuses an unforced
   `terminal.send`, as hc does. It answers `doc.get`, `templates.list` and `terminal.run`, which
   starts nothing and announces a `created` event. Any other method is refused.
@@ -59,7 +63,16 @@ What it serves:
 - **diffs**. The exact command `donut_ffi::diff_command` builds for a file of a scenario repo is
   run for real. Any other exec is echoed (`exec: …`) and never run.
 - **mosh**. Real `mosh-server new -i 127.0.0.1` runs the scenario's shell in the sandbox. The
-  client's requested command is ignored.
+  client's requested command is ignored, except the app's own `hc attach <address>` (below).
+- **`hc attach <address>`**, exactly as `donut_hc::attach_command` builds it, over an SSH PTY or
+  as the mosh command (#22). For a live terminal it attaches: the SSH one prints
+  `[hc] attached to <address>` and echoes; under mosh the scenario's shell runs. When the timeline
+  then removes or finishes the terminal, the attach prints `[hc] <address> was removed` (or
+  `has finished`) and ends with exit status 1. A finished terminal gets
+  `[hc] <address> has finished; nothing to attach`, a removed or unknown one
+  `[hc] no terminal <address> (not_found)`. What is live is shared by every connection (the
+  dashboard's connection plays the timeline; the terminal has its own) and reset whenever a
+  connection subscribes.
 - **SFTP** of the sandbox, and `ssh -L` to `localhost` / `127.0.0.1` only.
 
 ## Scenarios
@@ -83,7 +96,10 @@ and evaluators over it.
     "docs": { "donut.layouts": { "version": 1, "layouts": [] }, "claude.sessions": "…" },
     "templates": { "templates": [ { "name": "fixer", "description": "", "command": "claude" } ] },
     "refuse_send_when_blocked": true,
-    "endless_line": { "after": "templates.list", "bytes": 268435456 }  // hostile: no newline, ever
+    "endless_line": { "after": "templates.list", "bytes": 268435456 },  // hostile: no newline, ever
+    "generations": [1],          // what hello speaks; another is refused with unsupported_generation…
+    "refuse_generation": true,   // …or, when false, answered with the newest one (an hc that predates the parameter)
+    "hello": { "version": "0.3.0", "features": [] }   // extra hello result fields
   },
   "files": [                     // into the sandbox, relative paths only; exactly one of text/json/symlink
     { "path": ".config/herdr-app/teams/teams.json", "json": { } },
@@ -124,6 +140,9 @@ per-connection, so a reconnect starts the timeline again.
 | `"drop": true` on any event | **a missed-event gap**: the server applies the event and uses a seq for it, but never sends it. The client's next event shows a seq jump, so it must re-subscribe |
 | `{"at_ms": 11000, "heartbeat": true}` | a heartbeat with the current seq. It reveals a gap left at the end |
 | `"note": "…"` | a comment |
+| `"future": true` on an event | allows a `type` today's hc doesn't have (a newer hc's event) |
+| `{"at_ms": 600, "raw": {"jsonrpc": "2.0", "method": "omens", "params": {}}}` | a line sent exactly as given (no seq used) |
+| `{"at_ms": 6100, "hc_restart": {"seq": 1, "renumber": {"t1": "t2", "t2": "t1"}}}` | hc restarts: every `hc connect` channel of the connection ends (exit 1), the new core numbers events from `seq`, and `renumber` moves terminals to new addresses (later steps use the new ones). The terminals keep running |
 
 **Directives** can appear anywhere a value goes. They are expanded at load time:
 
@@ -135,6 +154,8 @@ per-connection, so a reconnect starts the timeline again.
 | `{"$gen": "now_ms", "offset_ms": -60000}` | epoch ms at load time |
 | `{"$gen": "spend", "members": {"m-ceo": 1500}}` | a herdr-teams `spend.json` with that many tokens a day yesterday, today and tomorrow (UTC), so any phone's "today" has some |
 | `{"$gen": "deep-org", "depth": 20000}` | a `teams.json` that is a single chain this deep |
+| `{"$gen": "fleet", "terminals": 1000, "agents": 200, "blocked": 20}` | terminals `t1`… named `agent-0001`…: the first `agents` are Claude agents (the first `blocked` of them blocked on a question), the rest plain shells |
+| `{"$gen": "churn", "agents": 200, "events": 600, "start_ms": 3000, "every_ms": 50}` | timeline steps: status events across `t1`…`t<agents>` (working, idle, blocked in turn) |
 | `"${SANDBOX}"` in any string | the sandbox's absolute, canonical path (`/private/var/…` on macOS) |
 
 **`expect`** is free-form. `tests/scenarios.rs` checks these keys when they are present:
@@ -158,6 +179,12 @@ client notices missed events). UI tests may read the same facts.
 | `multi-host` | `#alpha` (3 agents), `#beta` (2 agents, its own org), `#gamma` (no hc) |
 | `hostile` | a 1 MiB title, bidi and zero-width names, ANSI in names, a 64 KiB label, a shell-injection cwd, OSC 52 in screen text and in the mosh banner, planted and mis-shaped prompts, a malformed `donut.layouts`, an 8 MiB `claude.sessions`, a 20 000-deep org, a malformed spend.json, a transcript symlinked to `/dev/zero`, a newline in a filename, an endless hc line after `templates.list`, and a resize hook that answers with an xterm resize request plus 4 MiB |
 | `repos` | real repos: alpha (main, edits, a deletion, an untracked file), beta (`feature/login`), gamma (clean), plus agents in them and one outside |
+| `older-hc` | #22: hc speaks generation 0 and answers donut's hello with it. donut refuses it with a clear message |
+| `newer-hc` | #22: hc speaks only generation 2 and refuses donut's hello with `unsupported_generation` |
+| `future-hc` | #22: a newer hc that still speaks 1: unknown fields in hello, terminals, statuses and events, unknown status words, blocked kind and terminal state, a string `turn`, `future` event types and an unknown notification. Nothing may resubscribe (`gaps_at_ms: []`) |
+| `restart` | #22: two gaps, then hc restarts at 6.1 s (seq back to 1, builder and reviewer swap addresses), a lost shell comes back with `restarted`, builder blocks at 6.7 s |
+| `removed` | #22: doomed (t1) removed at 12 s, wrapped-up (t6) finished at 14 s, finished-job (t5) finished already; for fake `hc attach` and Peek of gone terminals |
+| `scale` | #22: 1,000 terminals, 200 agents (20 blocked), and 600 status events at 20 a second from 3 s |
 
 The mosh `resize_flood` hook is a `WINCH` trap. A shell only runs traps between commands, so a
 scenario that uses it must keep `cat` in the background and `wait` on it, as `hostile` does.

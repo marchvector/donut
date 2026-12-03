@@ -21,11 +21,13 @@ pub struct FakeHc<C> {
     pub screens: std::collections::HashMap<String, String>,
     /// The scenario timeline has been started on this connection.
     pub timeline_started: bool,
+    /// Every `hc connect` channel open on this connection (a restart ends them all).
+    pub channels: Vec<C>,
 }
 
 impl<C> Default for FakeHc<C> {
     fn default() -> Self {
-        FakeHc { events: None, seq: 0, started: Vec::new(), table: Vec::new(), screens: Default::default(), timeline_started: false }
+        FakeHc { events: None, seq: 0, started: Vec::new(), table: Vec::new(), screens: Default::default(), timeline_started: false, channels: Vec::new() }
     }
 }
 
@@ -63,6 +65,23 @@ impl<C> FakeHc<C> {
             "restarted" => t["state"] = json!("live"),
             _ => {}
         }
+    }
+
+    /// hc restarts: its channels end (returned, for the caller to close), the new core numbers
+    /// events from `seq`, and terminals in `renumber` get new addresses. Programs keep running,
+    /// so the table is otherwise kept.
+    pub fn restart(&mut self, seq: u64, renumber: &std::collections::BTreeMap<String, String>) -> Vec<C> {
+        self.seq = seq.saturating_sub(1);
+        self.events = None;
+        for t in &mut self.table {
+            if let Some(new) = t["address"].as_str().and_then(|a| renumber.get(a)) {
+                t["address"] = json!(new);
+            }
+        }
+        // All at once: a renumbering may swap two addresses.
+        let moved: Vec<(String, String)> = renumber.iter().filter_map(|(old, new)| Some((new.clone(), self.screens.remove(old)?))).collect();
+        self.screens.extend(moved);
+        std::mem::take(&mut self.channels)
     }
 
     /// The terminal's current status state (`blocked`, `working`, …).

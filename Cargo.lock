@@ -828,6 +828,7 @@ dependencies = [
 name = "donut-hc"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "serde_json",
  "thiserror",
 ]
@@ -918,6 +919,7 @@ dependencies = [
  "donut-org",
  "donut-ssh",
  "donut-term",
+ "libc",
  "p256 0.13.2",
  "russh",
  "serde",
