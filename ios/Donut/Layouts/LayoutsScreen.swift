@@ -14,6 +14,7 @@ struct LayoutsScreen: View {
     private var selectedInfo: LayoutInfo? { catalog?.layouts.first { $0.id == selected } }
 
     var body: some View {
+        Group { if let view, error == nil, view.style == .focus { FocusLayoutView(hub: hub, host: host, view: view) } else {
         List {
             if let p = catalog?.problem {
                 Label(p, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
@@ -34,6 +35,7 @@ struct LayoutsScreen: View {
                             NavigationLink { TerminalScreen(host: host, command: hub.attachCommand(item.address)) } label: {
                                 LayoutCardView(hub: hub, item: item, card: view.card, tailLines: view.tailLines)
                             }
+                            .contextMenu { pinButton(item) }
                         }
                     } header: {
                         HStack { Text(g.title); Spacer(); Text("\(g.items.count)").monospacedDigit() }
@@ -46,6 +48,7 @@ struct LayoutsScreen: View {
                 HStack { ProgressView(); Text("Rendering…").foregroundStyle(Theme.dim) }
             }
         }
+        } }
         .navigationTitle(selectedInfo?.name ?? "Layouts")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -56,6 +59,11 @@ struct LayoutsScreen: View {
         .task(id: selected) { view = nil; await render() }
         .onChange(of: hub.agents) { _, _ in scheduleRender() }
         .onDisappear { rerender?.cancel() }
+    }
+
+    private func pinButton(_ i: LayoutItem) -> some View {
+        let on = FocusPins.shared.isPinned(host: host.id, address: i.address)
+        return Button(on ? "Unpin" : "Pin", systemImage: on ? "pin.slash" : "pin") { FocusPins.shared.toggle(host: host.id, address: i.address, name: i.name) }
     }
 
     private var picker: some View {

@@ -59,7 +59,7 @@ impl server::Server for Srv {
 }
 
 /// A fake hc: answers hello / events.subscribe (snapshot from the fixture, then one status
-/// event making t1 blocked) / terminal.read / doc.get. Never runs or reaches the real hc.
+/// event making t1 blocked) / terminal.read / terminal.send / terminal.keys / doc.get. Never runs or reaches the real hc.
 fn fake_hc_reply(line: &str, ch: ChannelId, s: &mut Session) -> Result<(), russh::Error> {
     let Ok(req) = serde_json::from_str::<serde_json::Value>(line) else { return Ok(()) };
     let id = req["id"].clone();
@@ -85,8 +85,22 @@ fn fake_hc_reply(line: &str, ch: ChannelId, s: &mut Session) -> Result<(), russh
             });
         }
         "terminal.read" => {
-            let text = format!("fake screen of {}\n> ", req["params"]["terminal"].as_str().unwrap_or("?"));
+            let t = req["params"]["terminal"].as_str().unwrap_or("?");
+            // t1 turns blocked on a question (focus mode answers it with one tap).
+            let menu = if t == "t1" { "Pick one\n❯ 1. Red\n  2. Blue\n" } else { "" };
+            let text = format!("fake screen of {t}\n{menu}> ");
             s.data(ch, reply(serde_json::json!({"complete": true, "how": "screen", "text": text})).into_bytes())?
+        }
+        // Quick replies: like hc, a blocked terminal refuses a send unless forced. Nothing is typed.
+        "terminal.send" | "terminal.keys" => {
+            let p = &req["params"];
+            let refuse = req["method"] == "terminal.send" && p["terminal"] == "t1" && p["force"] != true;
+            let out = if refuse {
+                serde_json::json!({"id": id, "jsonrpc": "2.0", "error": {"code": -32000, "message": "blocked", "data": {"kind": "blocked"}}})
+            } else {
+                serde_json::json!({"id": id, "jsonrpc": "2.0", "result": {"turn": 5, "status": "idle", "started": true}})
+            };
+            s.data(ch, format!("{out}\n").into_bytes())?
         }
         "doc.get" => {
             // A sample donut.layouts doc (docs/LAYOUTS.md); any other doc doesn't exist yet.

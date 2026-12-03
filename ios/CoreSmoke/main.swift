@@ -82,6 +82,18 @@ Task {
         precondition(agents.first?.blocked == true && agents.allSatisfy { $0.address != "t3" })
         let peek = try await hub.readScreen(address: "t1", lines: 20)
         precondition(peek.contains("fake screen of t1"), peek)
+        // focus leg: pin resolves, blocked t1 offers its menu, answers and quick replies go to hc.
+        precondition(hub.pinned(address: "t1", name: "whatever")?.address == "t1")
+        let picks = try await hub.choices(address: "t1")
+        precondition(picks.map(\.label) == ["Red", "Blue"] && picks[0].selected, "\(picks)")
+        try await hub.answer(address: "t1", key: "2", label: "Blue")
+        do { try await hub.answer(address: "t1", key: "2", label: "Green"); fatalError("stale answer sent") } catch DonutError.Network {}
+        do { _ = try await hub.sendReply(address: "t1", text: "go", force: false); fatalError("blocked send went through") }
+        catch DonutError.Network(let why) { precondition(why.contains("send anyway"), why) }
+        let sent = try await hub.sendReply(address: "t1", text: "go\u{1b}[2J", force: true)
+        precondition(sent.turn == 5 && sent.started == true)
+        do { try await hub.pressKey(address: "t1", key: "ctrl+d"); fatalError("unsafe key pressed") } catch DonutError.Network {}
+        try await hub.pressKey(address: "t1", key: "esc")
         precondition(hub.attachCommand(address: "t1").hasSuffix("exec hc attach t1'"))
         try await hub.registerDevice(platform: "ios", token: "abcd1234", label: "smoke", env: "sandbox", route: "r1")
         try await hub.registerDevice(platform: "ios", token: "beef5678", label: "smoke", env: "sandbox", route: "r1")
@@ -101,7 +113,7 @@ Task {
         precondition(repo.groups.map(\.title) == ["No repo"], "fake cwds are not repos: \(repo.groups.map(\.title))")
         do { _ = try await hub.render(layoutId: "nope"); fatalError("unknown layout rendered") } catch DonutError.Network {}
         hub.close()
-        print("hub: \(agents.count) agents, needs-you \(hub.needsYou()), peek ok, \(cat.layouts.count) layouts")
+        print("hub: \(agents.count) agents, needs-you \(hub.needsYou()), peek + focus ok, \(cat.layouts.count) layouts")
 
         // mosh leg: testsshd launches a loopback mosh-server; we switch to UDP and type through it.
         let mobs = Observer()

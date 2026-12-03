@@ -1,6 +1,7 @@
 //! Built-in layouts, written in the same JSON users write (so they go through the same parser).
 //! Several are first cuts of later issues: their `style` asks for a dedicated renderer
-//! (board #3, grid #4, focus #7) and falls back to the grouped list until one exists.
+//! (board #3, grid #4) and falls back to the grouped list until one exists. `focus` has one
+//! (#7: one agent at a time, with quick replies; docs/LAYOUTS.md).
 
 use std::sync::LazyLock;
 

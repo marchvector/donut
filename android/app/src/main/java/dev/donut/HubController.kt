@@ -68,4 +68,12 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
     suspend fun readScreen(address: String, lines: UInt): String? = runCatching { hub?.readScreen(address, lines) }.getOrNull()
 
     fun attachCommand(address: String?): String = hub?.attachCommand(address) ?: "hc"
+
+    // Focus mode (FocusScreen.kt): the pinned agent, quick replies and one-tap answers.
+    fun pinned(address: String, name: String): AgentRow? = hub?.pinned(address, name)
+    suspend fun sendReply(address: String, text: String, force: Boolean) =
+        hub?.sendReply(address, text, force) ?: throw IllegalStateException("not connected")
+    suspend fun pressKey(address: String, key: String) { hub?.pressKey(address, key) ?: throw IllegalStateException("not connected") }
+    suspend fun choices(address: String) = hub?.choices(address) ?: emptyList()
+    suspend fun answer(address: String, key: String, label: String) { hub?.answer(address, key, label) ?: throw IllegalStateException("not connected") }
 }

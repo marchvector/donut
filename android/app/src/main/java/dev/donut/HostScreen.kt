@@ -25,6 +25,7 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
     var showCompany by remember { mutableStateOf(false) }
     var showForwards by remember { mutableStateOf(false) }
     var showLayouts by remember { mutableStateOf(false) }
+    var showFocus by remember { mutableStateOf(FocusPins.takeOpenFocus(host.id)) }
     if (showForwards) { ForwardsScreen(host) { showForwards = false }; return }
     val hub = remember(host.id) { HubController(host, onPin) }
     val scope = rememberCoroutineScope()
@@ -36,10 +37,15 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
         return
     }
     if (showLayouts) {
-        LayoutsScreen(hub, onAttach = { onOpen(hub.attachCommand(it)) }, onBack = { showLayouts = false })
+        LayoutsScreen(hub, onAttach = { onOpen(hub.attachCommand(it)) }, onBack = { showLayouts = false }, hostId = host.id)
         return
     }
     DisposableEffect(hub) { onDispose { scope.launch { hub.stop() } } }
+    // After the effect above, so opening focus doesn't dispose it (which would stop the hub).
+    if (showFocus && hub.phase == HubPhase.Live) {
+        FocusScreen(hub, host.id, onAttach = { onOpen(hub.attachCommand(it)) }, onBack = { showFocus = false })
+        return
+    }
 
     Scaffold(topBar = { TopAppBar(title = { Text(host.name) }, navigationIcon = { TextButton(onClick = onBack) { Text("Back") } }) }) { pad ->
         LazyColumn(Modifier.padding(pad)) {
@@ -59,16 +65,21 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
                     hub.problem?.let { pr -> item { ListItem(headlineContent = { Text(pr, color = Color(0xFFFFA500)) }) } }
                     item { ListItem(headlineContent = { Text("Company") }, modifier = Modifier.combinedClickable(onClick = { showCompany = true })) }
                     item { ListItem(headlineContent = { Text("Layouts") }, modifier = Modifier.combinedClickable(onClick = { showLayouts = true })) }
+                    FocusPins.pin?.takeIf { it.hostId == host.id }?.let { p -> item {
+                        ListItem(headlineContent = { Text("Focus · ${p.name}") }, modifier = Modifier.combinedClickable(onClick = { showFocus = true }))
+                    } }
                     val (blocked, others) = hub.agents.partition { it.blocked }
                     if (blocked.isNotEmpty()) {
                         item { Text("Needs you", Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp), style = MaterialTheme.typography.labelLarge) }
                         items(blocked, key = { it.address }) { a ->
-                            AgentItem(a, onOpen = { onOpen(hub.attachCommand(a.address)) }, onPeek = { peeking = a })
+                            AgentItem(a, onOpen = { onOpen(hub.attachCommand(a.address)) }, onPeek = { peeking = a },
+                                pinned = FocusPins.isPinned(host.id, a.address), onPin = { FocusPins.toggle(host.id, a.address, a.name) })
                         }
                     }
                     item { Text("Agents", Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp), style = MaterialTheme.typography.labelLarge) }
                     items(others, key = { it.address }) { a ->
-                        AgentItem(a, onOpen = { onOpen(hub.attachCommand(a.address)) }, onPeek = { peeking = a })
+                        AgentItem(a, onOpen = { onOpen(hub.attachCommand(a.address)) }, onPeek = { peeking = a },
+                            pinned = FocusPins.isPinned(host.id, a.address), onPin = { FocusPins.toggle(host.id, a.address, a.name) })
                     }
                 }
             }
@@ -108,7 +119,7 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AgentItem(a: AgentRow, onOpen: () -> Unit, onPeek: () -> Unit) {
+private fun AgentItem(a: AgentRow, onOpen: () -> Unit, onPeek: () -> Unit, pinned: Boolean = false, onPin: () -> Unit = {}) {
     val color = when (a.state) { "blocked" -> Color(0xFFFFA500); "working" -> Color(0xFF4CAF50); "error" -> Color.Red; else -> Color.Gray }
     val sub = buildString {
         append(if (a.blocked) "blocked · ${a.blockedKind ?: "needs input"}" else a.state)
@@ -118,6 +129,7 @@ private fun AgentItem(a: AgentRow, onOpen: () -> Unit, onPeek: () -> Unit) {
         leadingContent = { Box(Modifier.size(10.dp).background(color, CircleShape)) },
         headlineContent = { Text(a.name, maxLines = 1) },
         supportingContent = { Text(sub, maxLines = 1) },
+        trailingContent = { TextButton(onClick = onPin) { Text(if (pinned) "Unpin" else "Pin") } },
         modifier = Modifier.combinedClickable(onClick = onOpen, onLongClick = onPeek),
     )
 }

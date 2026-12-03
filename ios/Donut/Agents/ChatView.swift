@@ -46,7 +46,7 @@ struct ChatView: View {
     }
 }
 
-private struct BubbleView: View {
+struct BubbleView: View {
     let bubble: Bubble
 
     /// Markdown for readability, but transcript text is untrusted: links are rendered as plain

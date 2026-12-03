@@ -9,6 +9,8 @@ use std::collections::BTreeMap;
 
 use serde_json::{json, Map, Value};
 
+pub mod focus;
+
 pub const GENERATION: u64 = 1;
 
 /// Shell prefix so `hc` resolves over a non-interactive SSH exec (no profile → no ~/.local/bin).

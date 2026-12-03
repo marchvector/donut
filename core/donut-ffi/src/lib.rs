@@ -8,6 +8,7 @@ uniffi::setup_scaffolding!();
 
 mod enrol;
 mod files;
+mod focus;
 mod hub;
 mod layouts;
 pub use files::{FileEntry, RemoteFiles};

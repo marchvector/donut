@@ -19,6 +19,7 @@ import uniffi.donut_ffi.BubbleKind
 import uniffi.donut_ffi.LayoutCard
 import uniffi.donut_ffi.LayoutCatalog
 import uniffi.donut_ffi.LayoutItem
+import uniffi.donut_ffi.LayoutStyle
 import uniffi.donut_ffi.LayoutView
 
 /**
@@ -27,7 +28,7 @@ import uniffi.donut_ffi.LayoutView
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LayoutsScreen(hub: HubController, onAttach: (String) -> Unit, onBack: () -> Unit) {
+fun LayoutsScreen(hub: HubController, onAttach: (String) -> Unit, onBack: () -> Unit, hostId: String = "") {
     var catalog by remember { mutableStateOf<LayoutCatalog?>(null) }
     var selected by remember { mutableStateOf("agents") }
     var view by remember { mutableStateOf<LayoutView?>(null) }
@@ -66,6 +67,10 @@ fun LayoutsScreen(hub: HubController, onAttach: (String) -> Unit, onBack: () -> 
             },
         )
     }) { pad ->
+        view?.takeIf { it.style == LayoutStyle.FOCUS && error == null }?.let { v ->
+            FocusLayoutPager(hub, hostId, v, onAttach, Modifier.padding(pad).fillMaxSize())
+            return@Scaffold
+        }
         LazyColumn(Modifier.padding(pad)) {
             catalog?.problem?.let { p -> item { ListItem(headlineContent = { Text(p, color = Color(0xFFFFA500)) }) } }
             view?.problem?.let { p -> item { ListItem(headlineContent = { Text(p, style = MaterialTheme.typography.bodySmall) }) } }
@@ -86,7 +91,8 @@ fun LayoutsScreen(hub: HubController, onAttach: (String) -> Unit, onBack: () -> 
                             Text("Empty", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
                         }
                         items(g.items, key = { g.key + "/" + it.address }) { i ->
-                            LayoutCardItem(hub, i, v.card, v.tailLines) { onAttach(i.address) }
+                            LayoutCardItem(hub, i, v.card, v.tailLines, pinned = FocusPins.isPinned(hostId, i.address),
+                                onPin = { FocusPins.toggle(hostId, i.address, i.name) }.takeIf { hostId.isNotEmpty() }) { onAttach(i.address) }
                         }
                     }
                     if (v.truncated) item {
@@ -101,7 +107,8 @@ fun LayoutsScreen(hub: HubController, onAttach: (String) -> Unit, onBack: () -> 
 
 /** One item, drawn as the layout's card asks; tail/chat read lazily and again when it changes. */
 @Composable
-private fun LayoutCardItem(hub: HubController, i: LayoutItem, card: LayoutCard, tailLines: UInt, onOpen: () -> Unit) {
+private fun LayoutCardItem(hub: HubController, i: LayoutItem, card: LayoutCard, tailLines: UInt, pinned: Boolean = false,
+                           onPin: (() -> Unit)? = null, onOpen: () -> Unit) {
     val revision = "${i.address}|${i.state}|${i.turn}|${i.statusMs}"
     var detail by remember(i.address) { mutableStateOf<String?>(null) }
     if (card == LayoutCard.TAIL || (card == LayoutCard.CHAT && i.hasTranscript)) {
@@ -135,6 +142,7 @@ private fun LayoutCardItem(hub: HubController, i: LayoutItem, card: LayoutCard, 
                 maxLines = tailLines.toInt())
             else Text(sub, maxLines = if (card == LayoutCard.CHAT) 4 else 1)
         },
+        trailingContent = if (onPin == null) null else { { TextButton(onClick = onPin) { Text(if (pinned) "Unpin" else "Pin") } } },
         modifier = Modifier.clickable(onClick = onOpen),
     )
 }
