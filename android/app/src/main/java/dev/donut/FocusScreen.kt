@@ -1,5 +1,6 @@
 package dev.donut
 
+import androidx.compose.ui.platform.testTag
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -132,7 +133,7 @@ fun FocusPanel(hub: HubController, hostId: String, address: String, name: String
                 note = e.detail
                 if (!force && row.blocked) forceText = text
             } catch (e: Exception) {
-                note = e.message ?: e.toString()
+                note = describe(e)
             } finally { busy = false }
         }
     }
@@ -175,7 +176,7 @@ fun FocusPanel(hub: HubController, hostId: String, address: String, name: String
                         listOf("Esc (stop)" to "esc", "Enter" to "enter", "Ctrl+C" to "ctrl+c").forEach { (label, key) ->
                             DropdownMenuItem(text = { Text(label) }, onClick = {
                                 keysMenu = false
-                                scope.launch { note = runCatching { hub.pressKey(a.address, key) }.exceptionOrNull()?.message }
+                                scope.launch { note = runCatching { hub.pressKey(a.address, key) }.exceptionOrNull()?.let(::describe) }
                             })
                         }
                     }
@@ -189,7 +190,7 @@ fun FocusPanel(hub: HubController, hostId: String, address: String, name: String
                         .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                         .putExtra(RecognizerIntent.EXTRA_PROMPT, "Reply to ${a.name}"))
                 }) { Icon(Icons.Default.Mic, "Dictate") }
-                OutlinedTextField(draft, { draft = it }, Modifier.weight(1f).padding(horizontal = 6.dp), maxLines = 5,
+                OutlinedTextField(draft, { draft = it }, Modifier.weight(1f).padding(horizontal = 6.dp).testTag("focus.reply"), maxLines = 5,
                     placeholder = { Text("Reply to ${a.name}…") })
                 Button(enabled = !busy && draft.isNotBlank(), onClick = { send(draft, false) }) { Text(if (busy) "…" else "Send") }
             }

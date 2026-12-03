@@ -36,6 +36,8 @@ class SessionStore {
         scope.launch { s.controller.disconnect() }
     }
 
+    fun closeAll() = sessions.toList().forEach { close(it.id) }
+
     fun networkChanged() = sessions.forEach { it.controller.networkChanged() }
 
     companion object { const val LIMIT = 8 }

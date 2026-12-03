@@ -34,18 +34,25 @@ data class Host(
         fun fromJson(o: JSONObject) = Host(
             id = o.getString("id"), name = o.getString("name"), host = o.getString("host"),
             port = o.optInt("port", 22), user = o.getString("user"),
-            home = o.optString("home").ifEmpty { null }, pin = o.optString("pin").ifEmpty { null },
-            startCommand = o.optString("startCommand").ifEmpty { null },
+            home = o.str("home"), pin = o.str("pin"), startCommand = o.str("startCommand"),
             useMosh = o.optBoolean("useMosh", true),
         )
     }
 }
 
-class HostStore(context: Context) {
+/** An optional string: absent, JSON null and "" are all null (optString turns null into "null"). */
+private fun JSONObject.str(key: String): String? = if (isNull(key)) null else optString(key).ifEmpty { null }
+
+/** [seed]: UI tests start from exactly these hosts (TestHooks.SEED_HOSTS), replacing what's saved. */
+class HostStore(context: Context, seed: List<Host>? = null) {
     private val prefs = context.getSharedPreferences("donut", Context.MODE_PRIVATE)
     val hosts = mutableStateListOf<Host>()
 
     init {
+        if (seed != null) { hosts += seed; save() } else load()
+    }
+
+    private fun load() {
         val arr = JSONArray(prefs.getString("hosts.v1", "[]"))
         for (i in 0 until arr.length()) hosts += Host.fromJson(arr.getJSONObject(i))
     }

@@ -13,6 +13,7 @@ path. Everything binds to loopback only. None of it is shipped.
 | network flags + `NetworkUITests` | IPv6-only, captive portal, slow handshake; DNS failure and an unreachable address need no server | #24 |
 | `tools/udp-chaos` | UDP relay that loses, reorders, delays, blacks out, replays, corrupts and rebinds | #19 |
 | `scripts/ios-ui-tests.sh` | XCUITests (`ios/DonutUITests`) per scenario, optionally with a fleet | #17 #18 |
+| `scripts/android-ui-tests.sh` | the same flows on an Android emulator (`android/app/src/androidTest`, Compose UI testing), per scenario, optionally with a fleet. See [Android UI tests](#android-ui-tests) | #29 |
 | `notifier/tests/dry_run.rs` | `donut-notifier --dry-run` against a scenario timeline: the exact pushes | #26 |
 | `scripts/swift-state-tests.sh` | the app's stored state on macOS: hosts saved by every earlier version (`ios/StateTests/fixtures`), push taps for deleted hosts, a missing or corrupted Keychain key | #26 |
 | lifecycle + accessibility UI tests | background → resume, kill → relaunch, memory warning, rotation, iPhone SE / iPad, accessibility audit, VoiceOver, largest text, right to left | #23 |
@@ -48,6 +49,7 @@ iPhone simulator, `mosh-server` and `xcodegen`.
 | UI, every other scenario (each runs only its `testIn<Scenario>…` tests and screenshots) | `DONUT_SCENARIOS="empty big-org needs-you live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout" scripts/ios-ui-tests.sh UDID` | ~25 min |
 | UI on the small and large ends (iPhone SE, iPad; the script creates them when missing and shuts down only what it booted) | `scripts/ios-ui-tests.sh UDID --sizes` | ~60 min |
 | Screenshot goldens (6 scenarios × 10 screens × 4 variants) | `DONUT_SCENARIOS="default empty big-org needs-you hostile multi-host#gamma" scripts/ios-ui-tests.sh UDID --snapshots` (compare), `scripts/update-goldens.sh UDID` (record) | ~60 min |
+| Android UI, every scenario with the fleet (needs a booted emulator; `ANDROID_NDK_HOME` for the core) | `DONUT_SCENARIOS="default empty needs-you big-org hostile" scripts/android-ui-tests.sh --serial emulator-5554 --fleet` | ~10 min |
 | Nightly, short mode | `scripts/soak.sh --core --smoke`, `scripts/ios-ui-tests.sh UDID --nightly --only testNightlyBackgroundTenMinutes` (`TEST_RUNNER_DONUT_NIGHTLY_BACKGROUND_SECONDS=60` shortens it), `scripts/ios-monkey.sh UDID --minutes 2`, `scripts/fuzz.sh --seconds 30` | ~15 min |
 | Nightly, full | `.github/workflows/nightly.yml`: 8 h soak (`scripts/soak.sh --ios --hours 8`), 10 min monkey, 10 min fuzz per target | hours |
 
@@ -386,6 +388,45 @@ runs through udp-chaos: `chaos-lossy` is `lossy:rate=0.3`, `chaos-blackout` is
 `ChaosUITests.swift` has `testInChaosLossy…` (every line typed arrives once) and
 `testInChaosBlackout…` (the "No contact" banner appears, clears, and typing resumes):
 `scripts/ios-ui-tests.sh --scenario chaos-lossy --scenario chaos-blackout`.
+
+## Android UI tests
+
+`scripts/android-ui-tests.sh [--serial SERIAL] [--scenario NAME]... [--fleet [SPEC...]] [--only TEST]... [--no-build]`
+(#29) is the Android twin of `ios-ui-tests.sh`. It builds the core and bindings
+(`scripts/build-android.sh`, skipped with `--no-build`), testsshd and both APKs, starts a web
+server on a free port and, for each scenario, its own testsshd with its own sandbox under a temp
+dir (never the iOS runs' `$TMPDIR/donut-testsshd-*`, so the two can run side by side), then runs
+`gradlew connectedDebugAndroidTest` on that device. It stops only what it started and prints one
+line per test that ran (another scenario's tests are skipped and left out).
+
+The emulator reaches this Mac's loopback as `10.0.2.2`, so the servers bind `127.0.0.1` as for
+iOS. The tests get instrumentation arguments: `donutScenario`, `donutHost` (`10.0.2.2`),
+`donutPort`, `donutPin`, `donutHttpPort` and, with `--fleet`, `donutManifest` (the fleet manifest,
+base64). `--only` takes a class (`MultiServerUITests`), `Class#method` or a bare method name.
+`DONUT_UI_LOGS=DIR` keeps the Gradle and testsshd logs; `donutStacks=1` (a Gradle
+`-Pandroid.testInstrumentationRunnerArguments.donutStacks=1`) logs every thread's stack to logcat
+(`DONUTSTACK`) when a wait times out.
+
+| Class | What |
+|---|---|
+| `DonutUITests` | dashboard / Needs you, mosh shell typing, compose Send and Insert (`stty -echo; cat` shows a line only once Enter reaches it), files edit-save-reopen, company, chat bubbles, two tabs, a port forward fetched through the phone's port |
+| `FeatureUITests` | Kanban and Wall layouts, Focus layout answers, one-tap answers (a lasting permission asks again; Cancel sends nothing, Yes sends), spend, Fleet, start an agent |
+| `ScenarioUITests` | `testInEmpty…`, `testInNeedsYou…`, `testInBigOrg…` |
+| `HostileUITests` | `testInHostile…`: OSC 52 doesn't reach the clipboard, a remote title never replaces the host's name, agent names without bidi or control characters, fake Approve links in a transcript are inert |
+| `MultiServerUITests` | `--fleet`: add / trust / rename / delete a host (saved across launches), a changed host key blocked on the host screen and in the shell, a refused key says what to do, no hc, no mosh (SSH fallback), unreachable, the Fleet view over four hosts |
+
+The tests launch `MainActivity` with DEBUG-only intent extras (`TestHooks.kt`; a release build
+ignores them): `DONUT_SEED_HOSTS` (start from exactly these hosts), `DONUT_NO_LOCK=1`,
+`DONUT_TEST_CLEAR_FOCUS=1` and `DONUT_ALLOW_SCREENSHOTS=1` (no `FLAG_SECURE`, for a debug run that
+wants screenshots; release always sets it). Key UI has `testTag`s named like the iOS identifiers
+(`keybar.compose`, `compose.send`, `editor.save`, `answer-<address>-<n>`, `wall-card-<address>`,
+`fleet-needs-you-count`, `host.edit:<name>` …). The terminal's text is `TerminalGridView`'s
+content description. A wait clicks Wait on the system's own "isn't responding" dialog, which a
+loaded emulator sometimes shows over the app.
+
+Known gaps (2026-12-03, API 37 emulator): the IPv6 fleet server (the emulator's NAT maps only
+IPv4 loopback), the symlink swap during save (the emulator can't change the Mac's sandbox), and
+the lifecycle, accessibility, network-timing, chaos and screenshot suites have no Android port yet.
 
 ## Golden terminal replays
 

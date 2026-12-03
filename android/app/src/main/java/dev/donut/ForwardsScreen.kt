@@ -1,5 +1,6 @@
 package dev.donut
 
+import androidx.compose.ui.platform.testTag
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -36,14 +37,14 @@ fun ForwardsScreen(host: Host, onBack: () -> Unit) {
             val s = ssh?.takeIf { !it.isClosed() } ?: SshSession.connect(host.target, KeystoreSigner.loadOrCreate()).also { ssh = it }
             val f = runCatching { s.forwardLocal(p, "localhost", p) }.getOrNull() ?: s.forwardLocal(0u, "localhost", p)
             forwards += f; error = null
-        } catch (e: Exception) { error = e.message }
+        } catch (e: Exception) { error = describe(e) }
     }
 
     Scaffold(topBar = { TopAppBar(title = { Text("Port forwards") }, navigationIcon = { TextButton(onClick = onBack) { Text("Back") } }) }) { pad ->
         LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp)) {
             item {
                 Row {
-                    OutlinedTextField(port, { port = it.filter(Char::isDigit) }, Modifier.weight(1f),
+                    OutlinedTextField(port, { port = it.filter(Char::isDigit) }, Modifier.weight(1f).testTag("forward.port"),
                         label = { Text("Port on ${host.name}") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     Spacer(Modifier.width(8.dp))
                     Button(enabled = port.toIntOrNull() in 1..65535, onClick = {

@@ -1,5 +1,6 @@
 package dev.donut
 
+import androidx.compose.ui.platform.testTag
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -70,7 +71,7 @@ fun FleetScreen(store: HostStore, onAttach: (Host, String) -> Unit, onBack: () -
             item(key = "summary") {
                 ListItem(
                     headlineContent = {
-                        Text("${view.needsYouTotal} need you",
+                        Text("${view.needsYouTotal} need you", Modifier.testTag("fleet-needs-you-count"),
                             color = if (view.needsYouTotal > 0u) Orange else Color.Unspecified)
                     },
                     supportingContent = { Text(summary(view)) },

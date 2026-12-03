@@ -1,5 +1,6 @@
 package dev.donut
 
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -21,7 +22,7 @@ import uniffi.donut_ffi.AgentRow
 /** A host's home: herdr agents (Needs you first) when hc is there, plus a plain shell. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -> Unit, onFiles: () -> Unit, onBack: () -> Unit) {
+fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: (command: String?) -> Unit, onFiles: () -> Unit, onBack: () -> Unit) {
     var showCompany by remember { mutableStateOf(false) }
     var showForwards by remember { mutableStateOf(false) }
     var showLayouts by remember { mutableStateOf(false) }
@@ -29,15 +30,10 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
     var showStart by remember { mutableStateOf(false) }
     var showSpend by remember { mutableStateOf(false) }
     if (showForwards) { ForwardsScreen(host) { showForwards = false }; return }
-    val hub = remember(host.id) { HubController(host, onPin) }
     val scope = rememberCoroutineScope()
     var peeking by remember { mutableStateOf<AgentRow?>(null) }
     var peekText by remember { mutableStateOf("") }
     var voicing by remember { mutableStateOf<AgentRow?>(null) }
-    LaunchedEffect(hub) { hub.start() }
-    // Registered before any sub-screen early return: an effect skipped by a return leaves the
-    // composition and its onDispose would stop the hub that Company/Changes/Layouts still use.
-    DisposableEffect(hub) { onDispose { scope.launch { hub.stop() } } }
     var changesOf by remember { mutableStateOf<AgentRow?>(null) }
     if (showCompany) {
         CompanyScreen(hub, onAttach = { onOpen(hub.attachCommand(it)) }, onBack = { showCompany = false })
@@ -81,7 +77,7 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
                     FocusPins.pin?.takeIf { it.hostId == host.id }?.let { p -> item {
                         ListItem(headlineContent = { Text("Focus · ${p.name}") }, modifier = Modifier.combinedClickable(onClick = { showFocus = true }))
                     } }
-                    item { ListItem(headlineContent = { Text("Start agent") }, modifier = Modifier.combinedClickable(onClick = { showStart = true })) }
+                    item { ListItem(headlineContent = { Text("Start agent") }, modifier = Modifier.testTag("host.startAgent").combinedClickable(onClick = { showStart = true })) }
                     val (blocked, others) = hub.agents.partition { it.blocked }
                     if (blocked.isNotEmpty()) {
                         item { Text("Needs you", Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp), style = MaterialTheme.typography.labelLarge) }

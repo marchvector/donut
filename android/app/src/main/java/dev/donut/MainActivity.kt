@@ -1,5 +1,6 @@
 package dev.donut
 
+import androidx.compose.ui.platform.testTag
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -30,6 +31,9 @@ import androidx.compose.ui.unit.dp
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import uniffi.donut_ffi.EnrolException
 import uniffi.donut_ffi.parseEnrolment
 
@@ -37,19 +41,29 @@ val Accent = Color(0xFFF28CBF)
 
 class MainActivity : FragmentActivity() {
     private lateinit var lock: AppLock
+    private var sessions: SessionStore? = null
 
     override fun onStart() { super.onStart(); lock.onStart() }
     override fun onStop() { super.onStop(); lock.onStop() }
 
+    // The sessions belong to this activity: once it is finished nothing can reach them again, so
+    // end them instead of leaving mosh/SSH connections running in the background.
+    override fun onDestroy() { if (isFinishing) sessions?.closeAll(); super.onDestroy() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val store = HostStore(applicationContext)
-        val sessions = SessionStore()
+        val store = HostStore(applicationContext, TestHooks.seedHosts(intent))
+        val sessions = SessionStore().also { this.sessions = it }
         lock = AppLock(this)
+        lock.bypass = TestHooks.noLock(intent)
         FocusPins.load(applicationContext)
-        // Keep terminals and files out of Recents thumbnails and screenshots.
-        window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        if (TestHooks.clearFocus(intent)) FocusPins.clearForTest()
+        // Keep terminals and files out of Recents thumbnails and screenshots (a DEBUG test run may
+        // ask for screenshots; a release build always sets it).
+        if (!TestHooks.allowScreenshots(intent)) {
+            window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Accent)) {
                 if (lock.locked) {
@@ -66,6 +80,17 @@ class MainActivity : FragmentActivity() {
                 // Every saved host at once (#6); an agent opened from it returns to it.
                 var fleet by remember { mutableStateOf(false) }
                 val current = store.hosts.firstOrNull { it.id == openId }
+                // The open host's hc dashboard lives as long as the host is open, not just while its
+                // screen shows: a terminal opened from it and closed again comes back to the same
+                // live list instead of a new SSH connection and "Connecting…" (and agents announced
+                // meanwhile, such as one just started, are still there).
+                val hubHost = current?.takeIf { !fleet }
+                val hub = hubHost?.let { h -> remember(h.id) { HubController(h) { pin -> store.setPin(h.id, pin) } } }
+                LaunchedEffect(hub) { hub?.start() }
+                DisposableEffect(hub) {
+                    // On a scope of its own: the composition's scopes are cancelled as this runs.
+                    onDispose { hub?.let { CoroutineScope(Dispatchers.Main).launch { it.stop() } } }
+                }
                 when {
                     fleet && current == null -> FleetScreen(store, onAttach = { h, cmd -> openId = h.id; terminal = cmd },
                         onBack = { fleet = false })
@@ -79,7 +104,7 @@ class MainActivity : FragmentActivity() {
                     }
                     else -> {
                         BackHandler { openId = null }
-                        HostScreen(current, onPin = { store.setPin(current.id, it) },
+                        if (hub != null) HostScreen(current, hub, onPin = { store.setPin(current.id, it) },
                             onOpen = { cmd -> terminal = cmd ?: "" }, onFiles = { browsing = true }, onBack = { openId = null })
                     }
                 }
@@ -105,7 +130,7 @@ fun HostsScreen(store: HostStore, onFleet: () -> Unit = {}, onOpen: (Host) -> Un
                 editing = Host(name = e.host.substringBefore('.'), host = e.host, port = e.port.toInt(),
                     user = e.user, home = e.home, pin = e.pin)
             } catch (e: EnrolException) {
-                scanError = e.message
+                scanError = describe(e)
             }
         }
     }
@@ -113,13 +138,13 @@ fun HostsScreen(store: HostStore, onFleet: () -> Unit = {}, onOpen: (Host) -> Un
     Scaffold(
         topBar = {
             TopAppBar(title = { Text("donut") }, actions = {
-                if (store.hosts.isNotEmpty()) TextButton(onClick = onFleet) { Text("Fleet") }
+                if (store.hosts.isNotEmpty()) TextButton(onClick = onFleet, Modifier.testTag("open-fleet")) { Text("Fleet") }
                 IconButton(onClick = { showKey = true }) { Icon(Icons.Default.Key, "This phone's key") }
                 IconButton(onClick = ::scan) { Icon(Icons.Default.QrCodeScanner, "Scan QR") }
             })
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { editing = Host(name = "", host = "", user = "") }) {
+            FloatingActionButton(onClick = { editing = Host(name = "", host = "", user = "") }, Modifier.testTag("hosts.add")) {
                 Icon(Icons.Default.Add, "Add host")
             }
         },
@@ -140,8 +165,8 @@ fun HostsScreen(store: HostStore, onFleet: () -> Unit = {}, onOpen: (Host) -> Un
                     supportingContent = { Text(h.subtitle, fontFamily = FontFamily.Monospace) },
                     trailingContent = {
                         Row {
-                            TextButton(onClick = { editing = h }) { Text("Edit") }
-                            IconButton(onClick = { store.remove(h) }) { Icon(Icons.Default.Delete, "Delete") }
+                            TextButton(onClick = { editing = h }, Modifier.testTag("host.edit:${h.name}")) { Text("Edit") }
+                            IconButton(onClick = { store.remove(h) }, Modifier.testTag("host.delete:${h.name}")) { Icon(Icons.Default.Delete, "Delete ${h.name}") }
                         }
                     },
                     modifier = Modifier.clickable { onOpen(h) },
@@ -164,23 +189,23 @@ fun HostEditor(initial: Host, onDismiss: () -> Unit, onSave: (Host) -> Unit) {
         title = { Text(if (initial.name.isEmpty()) "New host" else initial.name) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(h.name, { h = h.copy(name = it) }, label = { Text("Name") })
-                OutlinedTextField(h.host, { h = h.copy(host = it.trim()) }, label = { Text("Host") })
+                OutlinedTextField(h.name, { h = h.copy(name = it) }, Modifier.testTag("host.name"), label = { Text("Name") })
+                OutlinedTextField(h.host, { h = h.copy(host = it.trim()) }, Modifier.testTag("host.host"), label = { Text("Host") })
                 OutlinedTextField(h.port.toString(), { v -> v.toIntOrNull()?.let { h = h.copy(port = it) } },
-                    label = { Text("Port") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                OutlinedTextField(h.user, { h = h.copy(user = it.trim()) }, label = { Text("User") })
+                    Modifier.testTag("host.port"), label = { Text("Port") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                OutlinedTextField(h.user, { h = h.copy(user = it.trim()) }, Modifier.testTag("host.user"), label = { Text("User") })
                 OutlinedTextField(h.startCommand ?: "", { h = h.copy(startCommand = it.ifEmpty { null }) },
                     label = { Text("Start command (e.g. hc)") })
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Use mosh", Modifier.weight(1f))
-                    Switch(checked = h.useMosh, onCheckedChange = { h = h.copy(useMosh = it) })
+                    Switch(checked = h.useMosh, onCheckedChange = { h = h.copy(useMosh = it) }, Modifier.testTag("host.mosh"))
                 }
                 Text(h.pin ?: "Host key not pinned; you'll confirm it on first connect.",
                     fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
-            TextButton(enabled = h.host.isNotEmpty() && h.user.isNotEmpty(),
+            TextButton(enabled = h.host.isNotEmpty() && h.user.isNotEmpty(), modifier = Modifier.testTag("host.save"),
                 onClick = { onSave(if (h.name.isEmpty()) h.copy(name = h.host) else h) }) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },

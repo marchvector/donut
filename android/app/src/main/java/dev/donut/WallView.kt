@@ -1,5 +1,6 @@
 package dev.donut
 
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -36,7 +37,7 @@ private val Orange = Color(0xFFFFA500)
 @Composable
 fun WallGrid(hub: HubController, view: LayoutView, catalogProblem: String?, modifier: Modifier, onAttach: (String) -> Unit) {
     val count = view.groups.sumOf { it.items.size }
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize().testTag("wall")) {
         val columns = wallColumns(maxWidth.value.toDouble()).toInt()
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
@@ -87,7 +88,7 @@ private fun WallCard(hub: HubController, i: LayoutItem, lines: UInt, onOpen: () 
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                failed = e.message ?: "Couldn't read the screen."
+                failed = describe(e)
                 2000L
             }
             wait?.let { delay(it.coerceAtMost(60_000L)) }
@@ -97,7 +98,7 @@ private fun WallCard(hub: HubController, i: LayoutItem, lines: UInt, onOpen: () 
     val problem = tail?.problem ?: failed
     Card(
         onClick = onOpen,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().testTag("wall-card-${i.address}"),
         border = if (i.blocked) BorderStroke(2.dp, Orange) else null,
     ) {
         Column(Modifier.padding(8.dp)) {

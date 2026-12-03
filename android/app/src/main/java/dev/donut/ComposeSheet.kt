@@ -1,5 +1,6 @@
 package dev.donut
 
+import androidx.compose.ui.platform.testTag
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -61,7 +62,7 @@ fun ComposeSheet(controller: TerminalController, onDismiss: () -> Unit) {
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp).imePadding()) {
-            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().heightIn(min = 140.dp),
+            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().heightIn(min = 140.dp).testTag("compose.text"),
                 placeholder = { Text("Message for the terminal…") })
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 AssistChip(onClick = { snippets.add(text) }, label = { Text("Save") }, enabled = text.isNotBlank())
@@ -77,8 +78,8 @@ fun ComposeSheet(controller: TerminalController, onDismiss: () -> Unit) {
                         .putExtra(RecognizerIntent.EXTRA_PROMPT, "Dictate for the terminal"))
                 }) { Icon(Icons.Default.Mic, "Dictate") }
                 Spacer(Modifier.weight(1f))
-                TextButton(enabled = text.isNotEmpty(), onClick = { deliver(false) }) { Text("Insert") }
-                Button(enabled = text.isNotEmpty(), onClick = { deliver(true) }) { Text("Send") }
+                TextButton(enabled = text.isNotEmpty(), onClick = { deliver(false) }, modifier = Modifier.testTag("compose.insert")) { Text("Insert") }
+                Button(enabled = text.isNotEmpty(), onClick = { deliver(true) }, modifier = Modifier.testTag("compose.send")) { Text("Send") }
             }
         }
     }

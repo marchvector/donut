@@ -52,6 +52,9 @@ object FocusPins {
 
     fun unpin() = save(null)
 
+    /** DEBUG UI tests (TestHooks.CLEAR_FOCUS): no pin, and the next launch restores nothing. */
+    fun clearForTest() { save(null); restored = false; openFocusFor = null }
+
     /**
      * The pinned agent came back under another address (hc restarted) or was renamed: follow it,
      * storing its address and name now so the next lookup matches the right agent.

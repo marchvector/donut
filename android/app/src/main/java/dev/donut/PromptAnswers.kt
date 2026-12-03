@@ -1,5 +1,6 @@
 package dev.donut
 
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -53,7 +54,7 @@ fun PromptAnswers(hub: HubController, agent: AgentRow, onOpenTerminal: () -> Uni
                 prompt = null
                 sent = true
             } catch (e: Exception) {
-                note = e.message ?: e.toString()
+                note = describe(e)
                 load()
             } finally {
                 sending = false
@@ -82,6 +83,7 @@ fun PromptAnswers(hub: HubController, agent: AgentRow, onOpenTerminal: () -> Uni
                 val tint = if (o.lasting) Color(0xFFFFA500) else Accent
                 Row(
                     Modifier.fillMaxWidth()
+                        .testTag("answer-${agent.address}-${o.n}")
                         .background(tint.copy(alpha = 0.15f), RoundedCornerShape(8.dp))
                         .clickable(enabled = !sending) { if (o.lasting) confirming = o else send(o, p, false) }
                         .padding(horizontal = 10.dp, vertical = 6.dp),

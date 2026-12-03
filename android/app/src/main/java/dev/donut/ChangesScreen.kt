@@ -43,7 +43,7 @@ fun ChangesScreen(hub: HubController, address: String, agentName: String, onBack
     open?.let { f -> DiffScreen(hub, f, onBack = { open = null }); return }
     BackHandler(onBack = onBack)
     LaunchedEffect(address, reload) {
-        runCatching { hub.changes(address) }.onSuccess { changes = it; error = null }.onFailure { error = it.message }
+        runCatching { hub.changes(address) }.onSuccess { changes = it; error = null }.onFailure { error = describe(it) }
     }
 
     Scaffold(topBar = {
@@ -88,7 +88,7 @@ private fun DiffScreen(hub: HubController, file: EditedFile, onBack: () -> Unit)
     var reload by remember { mutableStateOf(0) }
     BackHandler(onBack = onBack)
     LaunchedEffect(file.path, reload) {
-        runCatching { hub.fileDiff(file.path) }.onSuccess { diff = it; error = null }.onFailure { error = it.message }
+        runCatching { hub.fileDiff(file.path) }.onSuccess { diff = it; error = null }.onFailure { error = describe(it) }
     }
     val hscroll = rememberScrollState()
 

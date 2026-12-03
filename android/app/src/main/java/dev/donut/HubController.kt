@@ -48,7 +48,7 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
         } catch (e: DonutException.HostKeyUnpinned) {
             phase = HubPhase.ConfirmPin(e.fingerprint)
         } catch (e: Exception) {
-            phase = HubPhase.Failed(e.message ?: e.toString())
+            phase = HubPhase.Failed(describe(e))
         }
     }
 

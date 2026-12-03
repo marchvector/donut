@@ -1,5 +1,6 @@
 package dev.donut
 
+import androidx.compose.ui.platform.testTag
 import android.content.ClipboardManager
 import android.net.ConnectivityManager
 import android.net.Network
@@ -43,7 +44,7 @@ fun TerminalScreen(sessions: SessionStore, host: Host, onPin: (String) -> Unit, 
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             sessions.sessions.forEach { s ->
                 // The remote sets titles: keep them short and say which host they're on.
-                FilterChip(selected = s.id == currentId, onClick = { currentId = s.id },
+                FilterChip(selected = s.id == currentId, onClick = { currentId = s.id }, modifier = Modifier.testTag("session-chip"),
                     label = { Text("${s.host.name} · ${s.label.take(40)}", maxLines = 1) })
             }
             TextButton(onClick = {
@@ -124,7 +125,7 @@ fun KeyBar(c: TerminalController) {
     val symbols = listOf("|", "~", "/", "-", "_", "`", "{", "}", "[", "]", "<", ">", "$", "&")
     Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).horizontalScroll(rememberScrollState())
         .padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Key("mic") { c.composing = true }
+        Key("mic", "keybar.compose") { c.composing = true }
         Key("esc") { c.key(TermKey.Escape) }
         Sticky("ctrl", c.ctrl) { c.ctrl = c.ctrl.next() }
         Sticky("alt", c.alt) { c.alt = c.alt.next() }
@@ -143,9 +144,9 @@ fun KeyBar(c: TerminalController) {
 }
 
 @Composable
-private fun Key(label: String, onClick: () -> Unit) {
+private fun Key(label: String, tag: String = "key.$label", onClick: () -> Unit) {
     FilledTonalButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 10.dp), shape = RoundedCornerShape(6.dp),
-        modifier = Modifier.heightIn(min = 36.dp)) { Text(label, fontFamily = FontFamily.Monospace) }
+        modifier = Modifier.heightIn(min = 36.dp).testTag(tag)) { Text(label, fontFamily = FontFamily.Monospace) }
 }
 
 @Composable
