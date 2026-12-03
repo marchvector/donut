@@ -14,11 +14,16 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 #[tokio::main]
 async fn main() {
     if std::env::args().any(|a| a == "--dry-run") {
+        // One watcher across reconnects, like the daemon: a gap's re-subscribe still reports an
+        // agent that became blocked during the gap, and the quiet period outlives a reconnect.
+        let mut watcher = Watcher::new(Duration::from_secs(60));
+        let mut primed = false;
         loop {
-            if let Err(e) = dry_run().await {
+            if let Err(e) = dry_run(&mut watcher, &mut primed).await {
                 eprintln!("donut-notifier: {e}");
             }
             tokio::time::sleep(Duration::from_secs(2)).await;
+            watcher.resubscribing();
         }
     }
     let dir = config_dir();
@@ -118,8 +123,8 @@ async fn push(apns: &mut Apns, devices_path: &std::path::Path, alert: &Alert, _c
     sent
 }
 
-/// Read-only: subscribe like the daemon and print alerts instead of pushing.
-async fn dry_run() -> Result<(), String> {
+/// Read-only: subscribe like the daemon and print, instead of pushing, each push's payload.
+async fn dry_run(w: &mut Watcher, primed: &mut bool) -> Result<(), String> {
     let mut child = tokio::process::Command::new("sh")
         .args(["-c", &format!("{}exec hc connect", donut_hc::PATH_PREFIX)])
         .stdin(std::process::Stdio::piped())
@@ -131,18 +136,16 @@ async fn dry_run() -> Result<(), String> {
     let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
     stdin.write_all(donut_hc::hello(1).as_bytes()).await.map_err(|e| e.to_string())?;
     stdin.write_all(donut_hc::request(2, "events.subscribe", serde_json::json!({})).as_bytes()).await.map_err(|e| e.to_string())?;
-    let mut w = Watcher::new(Duration::from_secs(60));
-    let mut primed = false;
     while let Some(line) = lines.next_line().await.map_err(|e| e.to_string())? {
         let Ok(msg) = donut_hc::parse_line(&line) else { continue };
         let alerts = w.apply(&msg, Instant::now()).map_err(|_| "event gap".to_string())?;
-        if !primed && !w.table.terminals.is_empty() {
-            primed = true;
+        if !*primed && !w.table.terminals.is_empty() {
+            *primed = true;
             let agents = w.table.agents();
             println!("watching {} agents ({} blocked now; those don't alert)", agents.len(), agents.iter().filter(|a| a.is_blocked()).count());
         }
         for a in alerts {
-            println!("WOULD PUSH: {}", payload(&a, "dry-run", false)["aps"]["alert"]["body"]);
+            println!("WOULD PUSH: {}", payload(&a, "dry-run", false));
         }
     }
     Ok(())

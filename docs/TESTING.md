@@ -113,7 +113,9 @@ and adds three shorthands, which it strips before serving:
 | `"screen_text": "…"` | what `terminal.read` returns for it |
 
 **Timeline steps** run `at_ms` after the connection's first `events.subscribe`. They are
-per-connection, so a reconnect starts the timeline again.
+per SSH connection, so a new connection starts the timeline again. A new `hc connect` on the
+same connection (a re-subscribe after a gap) gets a snapshot of where the timeline has got to,
+and the timeline keeps playing to it, as with a real hc.
 
 | Step | Meaning |
 |---|---|

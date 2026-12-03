@@ -35,4 +35,6 @@ host. Terminal titles never reach the lock screen.
    ```
 4. Open the host in the app once (it registers the phone), then: `donut-notifier --test`.
 
-`donut-notifier --dry-run` watches hc and prints what it would push, with no config.
+`donut-notifier --dry-run` watches hc and prints each push it would send (its payload, with the
+route `dry-run`), with no config. `notifier/tests/dry_run.rs` runs it against testsshd's `live`
+scenario and `notifier/tests/fixtures/push-timeline.json` and checks the exact pushes.

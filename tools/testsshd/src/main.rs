@@ -223,10 +223,11 @@ fn start_timeline(ctx: Arc<Ctx>, hc: fake_run::Shared<ChannelId>, handle: server
                 }
                 .and_then(|ev| g.events.map(|ch| (ch, format!("{ev}\n"))))
             };
+            // A subscriber that went away (hc's events channel closed, as when a client kills its
+            // `hc connect` after a gap) misses events, as with hc; the timeline keeps playing
+            // so a re-subscribe on this connection sees a snapshot of where it got to.
             if let Some((ch, line)) = line {
-                if handle.data(ch, line.into_bytes()).await.is_err() {
-                    return;
-                }
+                let _ = handle.data(ch, line.into_bytes()).await;
             }
         }
     });
@@ -486,6 +487,17 @@ impl server::Handler for Srv {
         }
         let echo: Vec<u8> = data.iter().flat_map(|&b| if b == b'\r' { b"\r\n$ ".to_vec() } else { vec![b] }).collect();
         s.data(ch, echo)?;
+        Ok(())
+    }
+
+    /// A closed `hc connect` stops being the events subscriber (its client went away).
+    async fn channel_close(&mut self, ch: ChannelId, _: &mut Session) -> Result<(), Self::Error> {
+        if self.fake_hc.remove(&ch).is_some() {
+            let mut g = self.hc.lock().unwrap();
+            if g.events == Some(ch) {
+                g.events = None;
+            }
+        }
         Ok(())
     }
 
