@@ -6,7 +6,7 @@ The plan is in [docs/PLAN.md](docs/PLAN.md).
 
 | Path | What |
 |---|---|
-| `core/` | Rust workspace. `donut-ffi` is the UniFFI surface; `donut-hc` is the hc JSON-RPC; `donut-term` is the VT state |
+| `core/` | Rust workspace. `donut-ffi` is the UniFFI surface; `donut-hc` is the hc JSON-RPC; `donut-term` is the VT state; `donut-layout` evaluates layouts ([docs/LAYOUTS.md](docs/LAYOUTS.md)) |
 | `ios/` | SwiftUI app (XcodeGen). Run `scripts/build-ios.sh` first |
 | `android/` | Compose app. Run `scripts/build-android.sh` first |
 

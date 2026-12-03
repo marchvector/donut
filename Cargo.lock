@@ -812,6 +812,7 @@ name = "donut-ffi"
 version = "0.1.0"
 dependencies = [
  "donut-hc",
+ "donut-layout",
  "donut-mosh",
  "donut-org",
  "donut-sftp",
@@ -827,6 +828,16 @@ dependencies = [
 name = "donut-hc"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "donut-layout"
+version = "0.1.0"
+dependencies = [
+ "donut-hc",
  "serde",
  "serde_json",
  "thiserror",

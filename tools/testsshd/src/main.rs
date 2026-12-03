@@ -59,7 +59,7 @@ impl server::Server for Srv {
 }
 
 /// A fake hc: answers hello / events.subscribe (snapshot from the fixture, then one status
-/// event making t1 blocked) / terminal.read. Never runs or reaches the real hc.
+/// event making t1 blocked) / terminal.read / doc.get. Never runs or reaches the real hc.
 fn fake_hc_reply(line: &str, ch: ChannelId, s: &mut Session) -> Result<(), russh::Error> {
     let Ok(req) = serde_json::from_str::<serde_json::Value>(line) else { return Ok(()) };
     let id = req["id"].clone();
@@ -87,6 +87,19 @@ fn fake_hc_reply(line: &str, ch: ChannelId, s: &mut Session) -> Result<(), russh
         "terminal.read" => {
             let text = format!("fake screen of {}\n> ", req["params"]["terminal"].as_str().unwrap_or("?"));
             s.data(ch, reply(serde_json::json!({"complete": true, "how": "screen", "text": text})).into_bytes())?
+        }
+        "doc.get" => {
+            // A sample donut.layouts doc (docs/LAYOUTS.md); any other doc doesn't exist yet.
+            let value = match req["params"]["name"].as_str() {
+                Some("donut.layouts") => serde_json::json!({"version": 1, "layouts": [
+                    {"id": "acme", "name": "Acme work", "description": "Everything under ~/acme",
+                     "filter": {"cwd_prefix": "/home/fake/acme"}, "group_by": "label:team.member", "card": "tail", "tail_lines": 3},
+                    {"id": "remote", "name": "Remote agents", "filter": {"agents": true, "machine": "lab-box"}, "card": "metrics"}
+                ]}),
+                _ => serde_json::Value::Null,
+            };
+            let version = if value.is_null() { 0 } else { 1 };
+            s.data(ch, reply(serde_json::json!({"value": value, "version": version})).into_bytes())?
         }
         m => s.data(ch, format!("{}\n", serde_json::json!({"id": id, "jsonrpc": "2.0",
             "error": {"code": -32000, "message": "refused", "data": {"kind": "refused"}}, "method": m})).into_bytes())?,

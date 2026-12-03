@@ -87,8 +87,21 @@ Task {
         try await hub.registerDevice(platform: "ios", token: "beef5678", label: "smoke", env: "sandbox", route: "r1")
         let devs = String(decoding: try await files.read(path: pathJoin(dir: home, name: ".config/donut/devices.json")), as: UTF8.self)
         precondition(devs.contains("beef5678") && !devs.contains("abcd1234"), "re-registering replaces the phone's old token: \(devs)")
+        // layouts leg: built-ins plus the user doc the fake hc serves for donut.layouts.
+        let cat = await hub.layouts()
+        precondition(cat.problem == nil, "layouts doc: \(cat.problem ?? "")")
+        precondition(cat.layouts.map(\.id).starts(with: ["agents", "kanban"]) && cat.layouts.contains { $0.id == "acme" && !$0.builtin })
+        let byStatus = try await hub.render(layoutId: "agents")
+        precondition(byStatus.groups.first?.title == "Blocked" && byStatus.groups.first?.items.count == 2, "\(byStatus.groups.map(\.title))")
+        let acme = try await hub.render(layoutId: "acme")
+        precondition(acme.card == .tail && acme.tailLines == 3 && acme.groups.flatMap(\.items).map(\.address) == ["t1"], "\(acme)")
+        let teams = try await hub.render(layoutId: "teams")
+        precondition(teams.problem == nil && teams.groups.contains { $0.title == "acme-eng" }, "\(teams.groups.map(\.title)) \(teams.problem ?? "")")
+        let repo = try await hub.render(layoutId: "repo")
+        precondition(repo.groups.map(\.title) == ["No repo"], "fake cwds are not repos: \(repo.groups.map(\.title))")
+        do { _ = try await hub.render(layoutId: "nope"); fatalError("unknown layout rendered") } catch DonutError.Network {}
         hub.close()
-        print("hub: \(agents.count) agents, needs-you \(hub.needsYou()), peek ok")
+        print("hub: \(agents.count) agents, needs-you \(hub.needsYou()), peek ok, \(cat.layouts.count) layouts")
 
         // mosh leg: testsshd launches a loopback mosh-server; we switch to UDP and type through it.
         let mobs = Observer()

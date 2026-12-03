@@ -36,6 +36,9 @@ struct HostScreen: View {
                         NavigationLink { CompanyScreen(hub: hub, host: current) } label: {
                             Label("Company", systemImage: "building.2")
                         }
+                        NavigationLink { LayoutsScreen(hub: hub, host: current) } label: {
+                            Label("Layouts", systemImage: "square.grid.2x2")
+                        }
                     }
                     if !hub.needsYou.isEmpty {
                         Section("Needs you") { ForEach(hub.needsYou, id: \.address) { row($0, hub) } }

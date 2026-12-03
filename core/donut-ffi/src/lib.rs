@@ -9,6 +9,7 @@ uniffi::setup_scaffolding!();
 mod enrol;
 mod files;
 mod hub;
+mod layouts;
 pub use files::{FileEntry, RemoteFiles};
 mod predict;
 mod transcript;

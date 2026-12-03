@@ -61,5 +61,11 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
 
     suspend fun org() = hub?.org() ?: throw IllegalStateException("not connected")
 
+    suspend fun layouts() = hub?.layouts() ?: throw IllegalStateException("not connected")
+
+    suspend fun render(layoutId: String) = hub?.render(layoutId) ?: throw IllegalStateException("not connected")
+
+    suspend fun readScreen(address: String, lines: UInt): String? = runCatching { hub?.readScreen(address, lines) }.getOrNull()
+
     fun attachCommand(address: String?): String = hub?.attachCommand(address) ?: "hc"
 }

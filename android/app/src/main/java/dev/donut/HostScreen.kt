@@ -24,6 +24,7 @@ import uniffi.donut_ffi.AgentRow
 fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -> Unit, onFiles: () -> Unit, onBack: () -> Unit) {
     var showCompany by remember { mutableStateOf(false) }
     var showForwards by remember { mutableStateOf(false) }
+    var showLayouts by remember { mutableStateOf(false) }
     if (showForwards) { ForwardsScreen(host) { showForwards = false }; return }
     val hub = remember(host.id) { HubController(host, onPin) }
     val scope = rememberCoroutineScope()
@@ -32,6 +33,10 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
     LaunchedEffect(hub) { hub.start() }
     if (showCompany) {
         CompanyScreen(hub, onAttach = { onOpen(hub.attachCommand(it)) }, onBack = { showCompany = false })
+        return
+    }
+    if (showLayouts) {
+        LayoutsScreen(hub, onAttach = { onOpen(hub.attachCommand(it)) }, onBack = { showLayouts = false })
         return
     }
     DisposableEffect(hub) { onDispose { scope.launch { hub.stop() } } }
@@ -53,6 +58,7 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
                 HubPhase.Live -> {
                     hub.problem?.let { pr -> item { ListItem(headlineContent = { Text(pr, color = Color(0xFFFFA500)) }) } }
                     item { ListItem(headlineContent = { Text("Company") }, modifier = Modifier.combinedClickable(onClick = { showCompany = true })) }
+                    item { ListItem(headlineContent = { Text("Layouts") }, modifier = Modifier.combinedClickable(onClick = { showLayouts = true })) }
                     val (blocked, others) = hub.agents.partition { it.blocked }
                     if (blocked.isNotEmpty()) {
                         item { Text("Needs you", Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp), style = MaterialTheme.typography.labelLarge) }

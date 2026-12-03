@@ -88,7 +88,7 @@ pub struct OrgSnapshot {
 }
 
 /// herdr-teams keeps its org here (relative to the login directory).
-const TEAMS_JSON: &str = ".config/herdr-app/teams/teams.json";
+pub(crate) const TEAMS_JSON: &str = ".config/herdr-app/teams/teams.json";
 
 fn org_snapshot(doc: &donut_org::TeamsDoc, terms: &[donut_hc::HcTerminal]) -> OrgSnapshot {
     use donut_org::Bucket;
@@ -145,17 +145,19 @@ fn org_snapshot(doc: &donut_org::TeamsDoc, terms: &[donut_hc::HcTerminal]) -> Or
 
 #[derive(uniffi::Object)]
 pub struct HcHub {
-    session: Arc<Session>,
+    pub(crate) session: Arc<Session>,
     /// hc's core id (from hello): push payloads carry it so the app finds the right host.
     core_id: String,
-    table: Arc<Mutex<Table>>,
-    requests: Arc<tokio::sync::Mutex<Option<LineChannel>>>,
-    next_id: AtomicU64,
+    pub(crate) table: Arc<Mutex<Table>>,
+    pub(crate) requests: Arc<tokio::sync::Mutex<Option<LineChannel>>>,
+    pub(crate) next_id: AtomicU64,
     stop: tokio::sync::watch::Sender<bool>,
+    /// User layouts from the `donut.layouts` doc and resolved repo roots (layouts.rs).
+    pub(crate) layouts: Arc<crate::layouts::LayoutCache>,
 }
 
 /// A line-oriented hc channel over an SSH exec stream.
-struct LineChannel {
+pub(crate) struct LineChannel {
     pty: donut_ssh::Pty,
     buf: Vec<u8>,
     /// Bytes of `buf` already searched for a newline (each byte is scanned once).
@@ -163,7 +165,7 @@ struct LineChannel {
 }
 
 impl LineChannel {
-    async fn open(session: &Session) -> Result<LineChannel, DonutError> {
+    pub(crate) async fn open(session: &Session) -> Result<LineChannel, DonutError> {
         let pty = session.open_stream(&donut_hc::connect_command()).await?;
         Ok(LineChannel { pty, buf: Vec::new(), scanned: 0 })
     }
@@ -196,7 +198,7 @@ impl LineChannel {
     }
 
     /// Send one request and wait for its reply (requests channel only: no notifications here).
-    async fn call(&mut self, id: u64, method: &str, params: serde_json::Value) -> Result<serde_json::Value, DonutError> {
+    pub(crate) async fn call(&mut self, id: u64, method: &str, params: serde_json::Value) -> Result<serde_json::Value, DonutError> {
         self.send(donut_hc::request(id, method, params))?;
         let deadline = tokio::time::Instant::now() + Duration::from_secs(15);
         loop {
@@ -234,6 +236,7 @@ impl HcHub {
             requests: Arc::new(tokio::sync::Mutex::new(Some(req))),
             next_id: AtomicU64::new(10),
             stop,
+            layouts: Default::default(),
         });
         RUNTIME.spawn(Self::events_loop(hub.session.clone(), hub.table.clone(), observer, stop_rx));
         Ok(hub)
