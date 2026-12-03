@@ -14,6 +14,7 @@ struct KeyBar: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Compose or dictate")
+                .accessibilityIdentifier("keybar.compose")
                 key("esc") { controller.key(.escape) }
                 modifier("ctrl", controller.mods.ctrl) { controller.mods.tapCtrl() }
                 modifier("alt", controller.mods.alt) { controller.mods.tapAlt() }
@@ -43,6 +44,7 @@ struct KeyBar: View {
                 .background(RoundedRectangle(cornerRadius: 6).fill(Color(.tertiarySystemFill)))
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("key.\(label)")
     }
 
     private func modifier(_ label: String, _ state: StickyMods.State, action: @escaping () -> Void) -> some View {

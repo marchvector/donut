@@ -170,6 +170,7 @@ private struct MemberRow: View {
 /// Standalone entry (deep link): owns its own hub connection.
 struct CompanyRoot: View {
     @Environment(HostStore.self) private var store
+    @Environment(HostConnections.self) private var connections
     let host: Host
     @State private var hub: HubController?
 
@@ -178,12 +179,8 @@ struct CompanyRoot: View {
             if let hub, hub.phase == .live { CompanyScreen(hub: hub, host: host) } else { ProgressView("Connecting…") }
         }
         .task {
-            if hub == nil {
-                let id = host.id
-                hub = HubController(host: host) { [store] in store.setPin($0, for: id) }
-                await hub?.start()
-            }
+            if hub == nil { hub = connections.hub(for: host, store: store) }
+            await hub?.startIfNeeded()
         }
-        .onDisappear { Task { await hub?.stop() } }
     }
 }

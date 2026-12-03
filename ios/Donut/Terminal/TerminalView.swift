@@ -38,6 +38,7 @@ final class TerminalGridView: UIView, UIKeyInput, UITextInputTraits {
         addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:))))
         isAccessibilityElement = true
         accessibilityTraits = .allowsDirectInteraction
+        accessibilityIdentifier = "terminal"
     }
 
     required init?(coder: NSCoder) { fatalError() }

@@ -64,6 +64,7 @@ struct ForwardsScreen: View {
             Section {
                 HStack {
                     TextField("Port on \(host.name), e.g. 3000", text: $port).keyboardType(.numberPad)
+                        .accessibilityIdentifier("forward.port")
                     Button("Forward") {
                         guard let p = UInt16(port) else { return }
                         Task { await c?.add(remotePort: p, remoteHost: remoteHost); port = "" }

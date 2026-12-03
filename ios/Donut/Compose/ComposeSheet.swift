@@ -34,6 +34,7 @@ struct ComposeSheet: View {
                 ZStack(alignment: .topLeading) {
                     TextEditor(text: $text)
                         .focused($focused)
+                        .accessibilityIdentifier("compose.text")
                         .font(.body)
                         .scrollContentBackground(.hidden)
                         .padding(8)
@@ -56,21 +57,24 @@ struct ComposeSheet: View {
                 if case .denied(let why) = dictation.state { note(why) }
                 if case .failed(let why) = dictation.state { note(why) }
                 snippetBar
-            }
-            .navigationTitle("Compose")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dictation.stop(); dismiss() } }
-                ToolbarItemGroup(placement: .bottomBar) {
+                // In the content (not a bottom toolbar), so the keyboard never covers Send.
+                HStack {
                     Button { Task { await dictation.toggle() } } label: {
                         Label(dictation.isListening ? "Stop" : "Dictate", systemImage: dictation.isListening ? "stop.circle.fill" : "mic.fill")
                     }
                     .tint(dictation.isListening ? .red : Theme.accent)
                     Spacer()
-                    Button("Insert") { deliver(enter: false) }.disabled(text.isEmpty)
+                    Button("Insert") { deliver(enter: false) }.disabled(text.isEmpty).accessibilityIdentifier("compose.insert")
                     Button { deliver(enter: true) } label: { Label("Send", systemImage: "arrow.up.circle.fill") }
                         .buttonStyle(.borderedProminent).disabled(text.isEmpty)
+                        .accessibilityIdentifier("compose.send")
                 }
+                .padding(.horizontal, 16).padding(.bottom, 8)
+            }
+            .navigationTitle("Compose")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dictation.stop(); dismiss() } }
             }
             .onAppear {
                 focused = true

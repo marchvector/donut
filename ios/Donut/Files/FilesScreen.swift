@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 /// Entry point from a host: connects, then shows the home folder.
 struct FilesRoot: View {
+    @Environment(HostConnections.self) private var connections
     let host: Host
     @State private var files: FilesController?
 
@@ -21,10 +22,9 @@ struct FilesRoot: View {
             }
         }
         .task {
-            if files == nil { files = FilesController(host: host) }
+            if files == nil { files = connections.files(for: host) }
             await files?.start()
         }
-        .onDisappear { Task { await files?.stop() } }
     }
 }
 
@@ -182,6 +182,7 @@ struct EditorScreen: View {
                                        description: Text("Long-press it in the folder and use Quick Look."))
             case .text:
                 TextEditor(text: $text)
+                    .accessibilityIdentifier("editor")
                     .font(.system(.footnote, design: .monospaced))
                     .autocorrectionDisabled().textInputAutocapitalization(.never)
                     .scrollContentBackground(.hidden)
@@ -195,6 +196,7 @@ struct EditorScreen: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(saving ? "Saving…" : "Save") { Task { await save(force: false) } }
                         .disabled(text == original || saving)
+                        .accessibilityIdentifier("editor.save")
                 }
             }
         }
@@ -224,7 +226,10 @@ struct EditorScreen: View {
     }
 
     private func save(force: Bool) async {
-        guard let files = controller.files else { return }
+        guard let files = controller.files else {
+            error = "Not connected to \(controller.host.name). Go back and open the file again."
+            return
+        }
         saving = true
         defer { saving = false }
         do {

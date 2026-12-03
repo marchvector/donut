@@ -44,3 +44,24 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: co.tyev.donut
         OTHER_LDFLAGS: ["-lc++"]
+  DonutUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - DonutUITests
+    dependencies:
+      - target: Donut
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: co.tyev.donut.uitests
+        TEST_TARGET_NAME: Donut
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Donut:
+    build:
+      targets:
+        Donut: all
+        DonutUITests: [test]
+    test:
+      targets:
+        - DonutUITests

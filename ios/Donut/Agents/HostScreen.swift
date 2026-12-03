@@ -3,6 +3,7 @@ import SwiftUI
 /// A host's home: herdr agents (Needs you first) when hc is there, plus a plain shell.
 struct HostScreen: View {
     @Environment(HostStore.self) private var store
+    @Environment(HostConnections.self) private var connections
     let host: Host
     @State private var hub: HubController?
     /// The stored copy (picks up a pin trusted on this screen).
@@ -65,14 +66,9 @@ struct HostScreen: View {
         .navigationTitle(host.name)
         .refreshable { await hub?.stop(); await hub?.start() }
         .task {
-            if hub == nil {
-                let id = host.id
-                hub = HubController(host: current, onPin: { [store] in store.setPin($0, for: id) },
-                                    onCore: { [store] in store.setCoreId($0, for: id) })
-                await hub?.start()
-            }
+            if hub == nil { hub = connections.hub(for: current, store: store) }
+            await hub?.startIfNeeded()
         }
-        .onDisappear { Task { await hub?.stop(); hub = nil } }
         .navigationDestination(item: $chatting) { a in if let hub { ChatView(hub: hub, agent: a, host: current) } }
         .sheet(item: $peeking) { a in
             NavigationStack {

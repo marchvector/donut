@@ -36,6 +36,7 @@ func parseRoute(_ url: URL, hosts: [Host]) -> [Route]? {
 
 struct HostsScreen: View {
     @Environment(HostStore.self) private var store
+    @Environment(HostConnections.self) private var connections
     @Environment(SessionStore.self) private var sessions
     @Environment(AppLock.self) private var lock
     /// A link or notification tap that arrived while locked; applied after unlock.
@@ -99,6 +100,10 @@ struct HostsScreen: View {
                       let address = n.userInfo?["address"] as? String, isValidAddress(address: address),
                       let h = store.hosts.first(where: { $0.id == id && $0.pin != nil }) else { return }
                 go([.host(h.id), .chat(h.id, address: address)])
+            }
+            .onChange(of: path) { _, p in
+                // Connections stay up while their host is anywhere in the stack.
+                connections.retain(Set(p.compactMap { if case .host(let id) = $0 { id } else { nil } }))
             }
             .onChange(of: lock.locked) { _, locked in
                 if !locked, let r = pending { pending = nil; path = r }

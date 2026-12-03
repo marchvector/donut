@@ -10,6 +10,9 @@ final class PushDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCen
 
     func application(_ app: UIApplication, didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["DONUT_NO_PUSH"] == "1" { return true } // UI tests: no permission prompt
+        #endif
         Task {
             let ok = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])) ?? false
             if ok { await MainActor.run { app.registerForRemoteNotifications() } }

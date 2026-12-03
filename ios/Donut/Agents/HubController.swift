@@ -28,7 +28,16 @@ final class HubController {
     var needsYou: [AgentRow] { agents.filter(\.blocked) }
     var others: [AgentRow] { agents.filter { !$0.blocked } }
 
+    private var started = false
+
+    /// Connect once; screens that share this controller call it freely.
+    func startIfNeeded() async {
+        guard !started else { return }
+        await start()
+    }
+
     func start() async {
+        started = true
         phase = .connecting
         do {
             let ssh = try await SshSession.connect(target: host.target, signer: try DeviceKey.loadOrCreate())
@@ -62,6 +71,7 @@ final class HubController {
     }
 
     func stop() async {
+        started = false
         hub?.close()
         await ssh?.close()
         hub = nil; ssh = nil

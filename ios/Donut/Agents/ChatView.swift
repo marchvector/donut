@@ -84,6 +84,7 @@ private struct BubbleView: View {
 /// Deep-link entry: connects its own hub, then shows the agent's chat.
 struct ChatRoot: View {
     @Environment(HostStore.self) private var store
+    @Environment(HostConnections.self) private var connections
     let host: Host
     let address: String
     @State private var hub: HubController?
@@ -94,12 +95,8 @@ struct ChatRoot: View {
             else { ProgressView("Connecting…") }
         }
         .task {
-            if hub == nil {
-                let id = host.id
-                hub = HubController(host: host) { [store] in store.setPin($0, for: id) }
-                await hub?.start()
-            }
+            if hub == nil { hub = connections.hub(for: host, store: store) }
+            await hub?.startIfNeeded()
         }
-        .onDisappear { Task { await hub?.stop() } }
     }
 }

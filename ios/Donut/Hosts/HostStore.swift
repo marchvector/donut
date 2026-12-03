@@ -50,6 +50,14 @@ final class HostStore {
     var hosts: [Host] = [] { didSet { save() } }
 
     init() {
+        #if DEBUG
+        // UI tests: start from exactly these hosts (JSON array), ignoring what's saved.
+        if let seed = ProcessInfo.processInfo.environment["DONUT_SEED_HOSTS"],
+           let hosts = try? JSONDecoder().decode([Host].self, from: Data(seed.utf8)) {
+            self.hosts = hosts
+            return
+        }
+        #endif
         if let data = UserDefaults.standard.data(forKey: Self.key),
            let saved = try? JSONDecoder().decode([Host].self, from: data) {
             hosts = saved
