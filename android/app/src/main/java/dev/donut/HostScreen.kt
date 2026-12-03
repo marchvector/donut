@@ -63,7 +63,10 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
                     if (blocked.isNotEmpty()) {
                         item { Text("Needs you", Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp), style = MaterialTheme.typography.labelLarge) }
                         items(blocked, key = { it.address }) { a ->
-                            AgentItem(a, onOpen = { onOpen(hub.attachCommand(a.address)) }, onPeek = { peeking = a })
+                            Column {
+                                AgentItem(a, onOpen = { onOpen(hub.attachCommand(a.address)) }, onPeek = { peeking = a })
+                                PromptAnswers(hub, a, onOpenTerminal = { onOpen(hub.attachCommand(a.address)) }, compact = true)
+                            }
                         }
                     }
                     item { Text("Agents", Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp), style = MaterialTheme.typography.labelLarge) }
@@ -97,6 +100,10 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
                     Spacer(Modifier.width(6.dp))
                     FilterChip(selected = !chat, onClick = { chat = false }, label = { Text("Screen") })
                 }
+            }
+            // One-tap answers while it is blocked (#8), from the live row.
+            hub.agents.firstOrNull { it.address == a.address }?.takeIf { it.blocked }?.let { live ->
+                PromptAnswers(hub, live, onOpenTerminal = { peeking = null; onOpen(hub.attachCommand(live.address)) })
             }
             if (chat) Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState())) {
                 bubbles.forEach { b -> ChatBubble(b) }

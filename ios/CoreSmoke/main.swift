@@ -83,6 +83,19 @@ Task {
         let peek = try await hub.readScreen(address: "t1", lines: 20)
         precondition(peek.contains("fake screen of t1"), peek)
         precondition(hub.attachCommand(address: "t1").hasSuffix("exec hc attach t1'"))
+        // one-tap answers (#8): t1 shows an AskUserQuestion list, lab-box/t9 a Bash permission.
+        guard let q = try await hub.readPrompt(address: "t1") else { fatalError("t1 prompt didn't parse") }
+        precondition(q.kind == "question" && q.options.map(\.label).first == "Redis" && q.options.last?.answerable == false, "\(q)")
+        try await hub.answerPrompt(address: "t1", fingerprint: q.fingerprint, n: 1, confirmedLasting: false)
+        guard let perm = try await hub.readPrompt(address: "lab-box/t9") else { fatalError("t9 prompt didn't parse") }
+        precondition(perm.kind == "permission" && perm.options.map(\.lasting) == [false, true, true, false], "\(perm)")
+        do { try await hub.answerPrompt(address: "lab-box/t9", fingerprint: perm.fingerprint, n: 2, confirmedLasting: false); fatalError("lasting sent unconfirmed") }
+        catch DonutError.Network {}
+        do { try await hub.answerPrompt(address: "lab-box/t9", fingerprint: "fnv1a64:0", n: 1, confirmedLasting: false); fatalError("stale prompt answered") }
+        catch DonutError.Network {}
+        try await hub.answerPrompt(address: "lab-box/t9", fingerprint: perm.fingerprint, n: 4, confirmedLasting: false)
+        let none = try await hub.readPrompt(address: "t3")
+        precondition(none == nil, "t3 isn't blocked")
         try await hub.registerDevice(platform: "ios", token: "abcd1234", label: "smoke", env: "sandbox", route: "r1")
         try await hub.registerDevice(platform: "ios", token: "beef5678", label: "smoke", env: "sandbox", route: "r1")
         let devs = String(decoding: try await files.read(path: pathJoin(dir: home, name: ".config/donut/devices.json")), as: UTF8.self)

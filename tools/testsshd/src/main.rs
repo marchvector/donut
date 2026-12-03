@@ -11,6 +11,8 @@ use russh::{Channel, ChannelId};
 const HOST_KEY: &str = include_str!("../../../core/donut-ssh/tests/fixtures/host_ed25519");
 
 const LIST: &str = include_str!("../../../core/donut-hc/tests/fixtures/list.json");
+const QUESTION_SCREEN: &str = include_str!("../../../core/donut-hc/tests/fixtures/prompts/question-described.handbuilt.txt");
+const PERMISSION_SCREEN: &str = include_str!("../../../core/donut-hc/tests/fixtures/prompts/permission-bash-mkdir.v2.1.321.recorded.txt");
 
 /// Per-connection state: which channels are a fake `hc connect`, with their partial input line.
 #[derive(Clone, Default)]
@@ -59,7 +61,8 @@ impl server::Server for Srv {
 }
 
 /// A fake hc: answers hello / events.subscribe (snapshot from the fixture, then one status
-/// event making t1 blocked) / terminal.read / doc.get. Never runs or reaches the real hc.
+/// event making t1 blocked) / terminal.read (prompt screens for t1 and lab-box/t9) / terminal.keys
+/// (logged only) / doc.get. Never runs or reaches the real hc.
 fn fake_hc_reply(line: &str, ch: ChannelId, s: &mut Session) -> Result<(), russh::Error> {
     let Ok(req) = serde_json::from_str::<serde_json::Value>(line) else { return Ok(()) };
     let id = req["id"].clone();
@@ -85,8 +88,20 @@ fn fake_hc_reply(line: &str, ch: ChannelId, s: &mut Session) -> Result<(), russh
             });
         }
         "terminal.read" => {
-            let text = format!("fake screen of {}\n> ", req["params"]["terminal"].as_str().unwrap_or("?"));
+            // Blocked agents show a Claude Code prompt (one-tap answers, issue #8).
+            let who = req["params"]["terminal"].as_str().unwrap_or("?");
+            let prompt = match who {
+                "t1" => QUESTION_SCREEN,
+                "lab-box/t9" => PERMISSION_SCREEN,
+                _ => "> ",
+            };
+            let text = format!("fake screen of {who}\n{prompt}");
             s.data(ch, reply(serde_json::json!({"complete": true, "how": "screen", "text": text})).into_bytes())?
+        }
+        "terminal.keys" => {
+            // Logged, never typed anywhere.
+            eprintln!("keys {} {}", req["params"]["terminal"], req["params"]["keys"]);
+            s.data(ch, reply(serde_json::json!({"sent": true})).into_bytes())?
         }
         "doc.get" => {
             // A sample donut.layouts doc (docs/LAYOUTS.md); any other doc doesn't exist yet.

@@ -67,5 +67,12 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
 
     suspend fun readScreen(address: String, lines: UInt): String? = runCatching { hub?.readScreen(address, lines) }.getOrNull()
 
+    /** The prompt a blocked agent shows (#8); null = unsure, open the terminal. */
+    suspend fun readPrompt(address: String) = runCatching { hub?.readPrompt(address) }.getOrNull()
+
+    /** Throws DonutException with why nothing was sent (prompt changed, needs confirm…). */
+    suspend fun answerPrompt(address: String, fingerprint: String, n: UByte, confirmed: Boolean) =
+        hub?.answerPrompt(address, fingerprint, n, confirmed) ?: throw IllegalStateException("not connected")
+
     fun attachCommand(address: String?): String = hub?.attachCommand(address) ?: "hc"
 }

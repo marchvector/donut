@@ -41,7 +41,12 @@ struct HostScreen: View {
                         }
                     }
                     if !hub.needsYou.isEmpty {
-                        Section("Needs you") { ForEach(hub.needsYou, id: \.address) { row($0, hub) } }
+                        Section("Needs you") {
+                            ForEach(hub.needsYou, id: \.address) { a in
+                                row(a, hub)
+                                PromptAnswers(hub: hub, agent: a, host: current, compact: true)
+                            }
+                        }
                     }
                     Section("Agents") {
                         if hub.others.isEmpty { Text("No other agents running").foregroundStyle(Theme.dim) }

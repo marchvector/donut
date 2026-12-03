@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// An agent's Claude conversation as bubbles, refreshed while open. Read-only: replying happens
-/// in the terminal (compose there), so nothing here can type into an agent by accident.
+/// An agent's Claude conversation as bubbles, refreshed while open. Replying happens in the
+/// terminal (compose there); the only keys sent from here are explicit taps on a blocked prompt's
+/// answer buttons (PromptAnswers), so nothing can type into an agent by accident.
 struct ChatView: View {
     let hub: HubController
     let agent: AgentRow
@@ -21,6 +22,12 @@ struct ChatView: View {
                 .padding(.horizontal, 12).padding(.vertical, 8)
             }
             .onChange(of: bubbles.count) { _, n in if n > 0 { withAnimation { proxy.scrollTo(n - 1, anchor: .bottom) } } }
+        }
+        .safeAreaInset(edge: .bottom) {
+            // One-tap answers while the agent is blocked (#8); the live row, not the one we opened with.
+            if let live = hub.agents.first(where: { $0.address == agent.address }), live.blocked {
+                PromptAnswers(hub: hub, agent: live, host: host).padding(12).background(.bar)
+            }
         }
         .navigationTitle(agent.name)
         .navigationBarTitleDisplayMode(.inline)

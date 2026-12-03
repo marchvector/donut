@@ -7,6 +7,7 @@
 uniffi::setup_scaffolding!();
 
 mod enrol;
+mod answers;
 mod files;
 mod hub;
 mod layouts;
@@ -14,6 +15,7 @@ pub use files::{FileEntry, RemoteFiles};
 mod predict;
 mod transcript;
 pub use transcript::{Bubble, BubbleKind};
+pub use answers::{BlockedPrompt, PromptChoice};
 pub use hub::{AgentRow, HcHub, HubObserver};
 pub use enrol::{parse_enrolment, Enrolment};
 
