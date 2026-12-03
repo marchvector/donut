@@ -10,6 +10,7 @@ mod board;
 mod enrol;
 mod files;
 mod fleet;
+mod focus;
 mod hub;
 mod layouts;
 pub use files::{FileEntry, RemoteFiles};

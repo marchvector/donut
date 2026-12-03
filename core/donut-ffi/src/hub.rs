@@ -201,8 +201,13 @@ impl LineChannel {
 
     /// Send one request and wait for its reply (requests channel only: no notifications here).
     pub(crate) async fn call(&mut self, id: u64, method: &str, params: serde_json::Value) -> Result<serde_json::Value, DonutError> {
+        self.call_within(id, method, params, Duration::from_secs(15)).await
+    }
+
+    /// `call` with its own deadline (hc's `terminal.send` may wait out a person's draft).
+    pub(crate) async fn call_within(&mut self, id: u64, method: &str, params: serde_json::Value, wait: Duration) -> Result<serde_json::Value, DonutError> {
         self.send(donut_hc::request(id, method, params))?;
-        let deadline = tokio::time::Instant::now() + Duration::from_secs(15);
+        let deadline = tokio::time::Instant::now() + wait;
         loop {
             let line = tokio::time::timeout_at(deadline, self.next_line())
                 .await

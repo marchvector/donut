@@ -1,6 +1,7 @@
 //! Built-in layouts, written in the same JSON users write (so they go through the same parser).
-//! A `style` asks for a dedicated renderer (board: Kanban #3; grid #4 and focus #7 are first
-//! cuts) and falls back to the grouped list where a renderer has none.
+//! A `style` asks for a dedicated renderer (board: Kanban #3, grid: the Wall #4, focus: one agent
+//! at a time with quick replies #7; docs/LAYOUTS.md) and falls back to the grouped list where a
+//! renderer has none.
 
 use std::sync::LazyLock;
 

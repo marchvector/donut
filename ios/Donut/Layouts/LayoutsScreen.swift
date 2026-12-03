@@ -40,10 +40,12 @@ struct LayoutsScreen: View {
         }
     }
 
-    /// A `board` layout (Kanban) is drawn as columns, a `grid` layout as the Wall; every other
-    /// style as the grouped list.
+    /// A `board` layout (Kanban) is drawn as columns, a `grid` layout as the Wall, a `focus`
+    /// layout one agent at a time; every other style as the grouped list.
     @ViewBuilder private var content: some View {
-        if error == nil, let view, view.style == .board {
+        if error == nil, let view, view.style == .focus {
+            FocusLayoutView(hub: hub, host: host, view: view)
+        } else if error == nil, let view, view.style == .board {
             board(view)
         } else if error == nil, let view, view.style == .grid {
             WallView(hub: hub, host: host, view: view, catalogProblem: catalog?.problem)
@@ -73,6 +75,7 @@ struct LayoutsScreen: View {
                             NavigationLink { TerminalScreen(host: host, command: hub.attachCommand(item.address)) } label: {
                                 LayoutCardView(hub: hub, item: item, card: view.card, tailLines: view.tailLines)
                             }
+                            .contextMenu { pinButton(item) }
                         }
                     } header: {
                         HStack { Text(g.title); Spacer(); Text("\(g.items.count)").monospacedDigit() }
@@ -85,6 +88,11 @@ struct LayoutsScreen: View {
                 HStack { ProgressView(); Text("Rendering…").foregroundStyle(Theme.dim) }
             }
         }
+    }
+
+    private func pinButton(_ i: LayoutItem) -> some View {
+        let on = FocusPins.shared.isPinned(host: host.id, address: i.address)
+        return Button(on ? "Unpin" : "Pin", systemImage: on ? "pin.slash" : "pin") { FocusPins.shared.toggle(host: host.id, address: i.address, name: i.name) }
     }
 
     private var picker: some View {

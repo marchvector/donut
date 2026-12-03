@@ -39,6 +39,9 @@ struct HostScreen: View {
                         NavigationLink { LayoutsScreen(hub: hub, host: current) } label: {
                             Label("Layouts", systemImage: "square.grid.2x2")
                         }
+                        if let p = FocusPins.shared.pin, p.hostId == host.id {
+                            NavigationLink { FocusScreen(hub: hub, host: current) } label: { Label("Focus · \(p.name)", systemImage: "pin.fill") }
+                        }
                     }
                     if !hub.needsYou.isEmpty {
                         Section("Needs you") { ForEach(hub.needsYou, id: \.address) { row($0, hub) } }
@@ -95,14 +98,20 @@ struct HostScreen: View {
         }
         .contextMenu {
             Button("Peek", systemImage: "eye") { peeking = a }
+            pinButton(a)
             if a.hasTranscript {
                 NavigationLink { ChatView(hub: hub, agent: a, host: current) } label: { Label("Chat", systemImage: "bubble.left.and.bubble.right") }
             }
         }
-        .swipeActions(edge: .leading) { Button("Peek") { peeking = a }.tint(.indigo) }
+        .swipeActions(edge: .leading) { Button("Peek") { peeking = a }.tint(.indigo); pinButton(a).tint(.orange) }
         .swipeActions(edge: .trailing) {
             if a.hasTranscript { Button("Chat") { chatting = a }.tint(Theme.accent) }
         }
+    }
+
+    private func pinButton(_ a: AgentRow) -> some View {
+        let on = FocusPins.shared.isPinned(host: host.id, address: a.address)
+        return Button(on ? "Unpin" : "Pin", systemImage: on ? "pin.slash" : "pin") { FocusPins.shared.toggle(host: host.id, address: a.address, name: a.name) }
     }
 
     private func subtitle(_ a: AgentRow) -> String {

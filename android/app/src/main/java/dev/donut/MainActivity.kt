@@ -47,6 +47,7 @@ class MainActivity : FragmentActivity() {
         val store = HostStore(applicationContext)
         val sessions = SessionStore()
         lock = AppLock(this)
+        FocusPins.load(applicationContext)
         // Keep terminals and files out of Recents thumbnails and screenshots.
         window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)
         setContent {
@@ -57,7 +58,8 @@ class MainActivity : FragmentActivity() {
                     }
                     return@MaterialTheme
                 }
-                var openId by remember { mutableStateOf<String?>(null) }
+                // A pinned agent survives relaunch: open its host (pinned host keys only), which opens focus.
+                var openId by remember { mutableStateOf(FocusPins.takeLaunchHost()?.takeIf { id -> store.hosts.any { it.id == id && it.pin != null } }) }
                 // null = no terminal; "" = shell; else the command (e.g. hc attach t3)
                 var terminal by remember { mutableStateOf<String?>(null) }
                 var browsing by remember { mutableStateOf(false) }

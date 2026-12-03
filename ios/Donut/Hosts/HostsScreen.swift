@@ -10,6 +10,7 @@ enum Route: Hashable {
     case forwards(UUID)
     /// Every saved host at once (FleetScreen).
     case fleet
+    case focus(UUID)
 }
 
 /// `donut://host/<uuid>` opens a host; `donut://host/<uuid>/agent/<address>` opens that agent;
@@ -28,6 +29,7 @@ func parseRoute(_ url: URL, hosts: [Host]) -> [Route]? {
     case "files": return [.host(id), .files(id)]
     case "company": return [.host(id), .company(id)]
     case "forwards": return [.host(id), .forwards(id)]
+    case "focus": return [.host(id), .focus(id)]
     case "chat" where parts.count >= 3:
         let address = parts[2...].joined(separator: "/")
         guard isValidAddress(address: address) else { return nil }
@@ -98,9 +100,13 @@ struct HostsScreen: View {
                     if let h = store.hosts.first(where: { $0.id == id }) { ChatRoot(host: h, address: address) }
                 case .fleet:
                     FleetScreen()
+                case .focus(let id):
+                    if let h = store.hosts.first(where: { $0.id == id }) { FocusRoot(host: h) }
                 }
             }
             .onOpenURL { url in if let r = parseRoute(url, hosts: store.hosts) { go(r) } }
+            // A pinned agent survives relaunch: reopen its focus view (pinned host keys only).
+            .task { if let p = FocusPins.shared.takeLaunchRestore(), path.isEmpty, store.hosts.contains(where: { $0.id == p.hostId && $0.pin != nil }) { go([.host(p.hostId), .focus(p.hostId)]) } }
             .onReceive(NotificationCenter.default.publisher(for: PushDelegate.tapped)) { n in
                 // The route id is the one this app gave the host when it registered for pushes, so
                 // only that host's notifier can produce it.

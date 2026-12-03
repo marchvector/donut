@@ -74,7 +74,7 @@ error refuses the whole doc**; the picker then shows the built-ins and says why,
 | `id` | required | 1-48 of `a-z 0-9 . _ -`, starting with a letter or digit |
 | `name` | required | 1-64 printable characters |
 | `description` | none | 1-200 printable characters |
-| `style` | `list` | `list`, `board` (groups as columns), `grid` (cards in a grid), `focus` (one at a time). A hint: renderers without that style draw a grouped list |
+| `style` | `list` | `list`, `board` (groups as columns), `grid` (cards in a grid), `focus` (one at a time, see [Focus](#focus-one-pinned-agent)). A hint: renderers without that style draw a grouped list |
 | `filter` | everything live | see below |
 | `group_by` | `none` | `none`, `status`, `lane`, `label:<key>`, `machine`, `team`, `repo` |
 | `sort` | `status` | `status` (blocked first, then most recent), `recent`, `name`, `address` |
@@ -214,6 +214,32 @@ shared logic is `core/donut-layout/src/wall.rs`.
 | Screen text | untrusted: control, escape, bidi and zero-width characters dropped, tabs become spaces, lines cut at 300 characters, trailing blank rows dropped; 32 extra lines are read so blank rows under a prompt don't empty a card |
 | Cache | per hub, at most 512 terminals (oldest read forgotten first); terminals that leave the table are forgotten |
 | Input | none: the wall is read-only. A tap opens the full terminal (`hc attach`) |
+
+## Focus (one pinned agent)
+
+`style: focus` draws a layout's agents one at a time, swiped like pages, each full screen: status,
+its chat bubbles (or its screen when hc doesn't know the Claude session), one-tap answers while
+it's blocked, and a quick-reply bar (snippets, dictation, Esc / Enter / Ctrl+C). The built-in
+`focus` layout shows only blocked agents.
+
+**Pin** any agent (its row's menu or swipe on iOS, the Pin button on Android, or the focus header)
+to keep it on the host screen as **Focus · name**. One agent is pinned at a time; the pin is saved
+on the phone, so the app reopens its focus view after a relaunch (`donut://host/<uuid>/focus` opens
+it too). If hc restarted and renumbered terminals, the pin follows the one live agent with the
+same name.
+
+| Call | Does |
+|---|---|
+| `HcHub.pinned(address, name)` | the pinned agent now (address while live, else the one live agent with that name, else the ended terminal) |
+| `HcHub.send_reply(address, text, force)` | hc `terminal.send`: paste and press Enter. A blocked agent refuses unless `force` (the app asks first) |
+| `HcHub.choices(address)` | the numbered menu a blocked agent shows (Claude Code's permission prompt or question), read from its screen |
+| `HcHub.answer(address, key, label)` | press the option's digit, only if that option still reads `label` (a newer question is never answered by a stale tap) |
+| `HcHub.press_key(address, key)` | one of `esc`, `enter`, `tab`, `up`, `down`, `ctrl+c`, `y`, `n`, `1`-`9` |
+
+Replies are cleaned before they go (controls and escape sequences dropped, CR/LF normalised, at
+most 8 KiB); menus are parsed from the last 40 screen lines only while hc says the agent is
+blocked, at most nine options with printable labels of at most 120 characters. The logic is
+`donut_hc::focus` (sans IO, tested); `core/donut-ffi/src/focus.rs` does the requests.
 
 ## Examples
 
