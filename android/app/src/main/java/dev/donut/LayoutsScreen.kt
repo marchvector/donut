@@ -19,6 +19,7 @@ import uniffi.donut_ffi.BubbleKind
 import uniffi.donut_ffi.LayoutCard
 import uniffi.donut_ffi.LayoutCatalog
 import uniffi.donut_ffi.LayoutItem
+import uniffi.donut_ffi.LayoutStyle
 import uniffi.donut_ffi.LayoutView
 
 /**
@@ -66,7 +67,10 @@ fun LayoutsScreen(hub: HubController, onAttach: (String) -> Unit, onBack: () -> 
             },
         )
     }) { pad ->
-        LazyColumn(Modifier.padding(pad)) {
+        // A `grid` layout is drawn as the Wall; every other style as the grouped list.
+        val wall = view?.takeIf { error == null && it.style == LayoutStyle.GRID }
+        if (wall != null) WallGrid(hub, wall, catalog?.problem, Modifier.padding(pad), onAttach)
+        else LazyColumn(Modifier.padding(pad)) {
             catalog?.problem?.let { p -> item { ListItem(headlineContent = { Text(p, color = Color(0xFFFFA500)) }) } }
             view?.problem?.let { p -> item { ListItem(headlineContent = { Text(p, style = MaterialTheme.typography.bodySmall) }) } }
             val v = view
@@ -139,7 +143,7 @@ private fun LayoutCardItem(hub: HubController, i: LayoutItem, card: LayoutCard, 
     )
 }
 
-private fun statusLine(i: LayoutItem) = buildString {
+internal fun statusLine(i: LayoutItem) = buildString {
     append(if (i.blocked) "blocked · ${i.blockedKind ?: "needs input"}" else i.state)
     i.message?.takeIf { it.isNotEmpty() }?.let { append(" · $it") }
 }
@@ -152,7 +156,7 @@ private fun metricsLine(i: LayoutItem) = buildString {
     }
 }
 
-private fun stateColor(state: String) = when (state) {
+internal fun stateColor(state: String) = when (state) {
     "blocked" -> Color(0xFFFFA500)
     "working" -> Color(0xFF4CAF50)
     "error", "lost" -> Color.Red

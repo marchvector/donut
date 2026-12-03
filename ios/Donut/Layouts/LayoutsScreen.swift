@@ -14,6 +14,29 @@ struct LayoutsScreen: View {
     private var selectedInfo: LayoutInfo? { catalog?.layouts.first { $0.id == selected } }
 
     var body: some View {
+        content
+        .navigationTitle(selectedInfo?.name ?? "Layouts")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { picker }
+        }
+        .refreshable { await loadCatalog(); await render() }
+        .task { await loadCatalog() }
+        .task(id: selected) { view = nil; await render() }
+        .onChange(of: hub.agents) { _, _ in scheduleRender() }
+        .onDisappear { rerender?.cancel() }
+    }
+
+    /// A `grid` layout is drawn as the Wall; every other style as the grouped list.
+    @ViewBuilder private var content: some View {
+        if error == nil, let view, view.style == .grid {
+            WallView(hub: hub, host: host, view: view, catalogProblem: catalog?.problem)
+        } else {
+            list
+        }
+    }
+
+    private var list: some View {
         List {
             if let p = catalog?.problem {
                 Label(p, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
@@ -46,16 +69,6 @@ struct LayoutsScreen: View {
                 HStack { ProgressView(); Text("Rendering…").foregroundStyle(Theme.dim) }
             }
         }
-        .navigationTitle(selectedInfo?.name ?? "Layouts")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { picker }
-        }
-        .refreshable { await loadCatalog(); await render() }
-        .task { await loadCatalog() }
-        .task(id: selected) { view = nil; await render() }
-        .onChange(of: hub.agents) { _, _ in scheduleRender() }
-        .onDisappear { rerender?.cancel() }
     }
 
     private var picker: some View {

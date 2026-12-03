@@ -188,7 +188,7 @@ fn refused(doc: Value) -> SpecError {
 fn builtins_are_valid_and_unique() {
     let ids: Vec<&str> = builtins().iter().map(|s| s.id.as_str()).collect();
     assert_eq!(ids, ["agents", "kanban", "wall", "repo", "fleet", "focus", "teams"]);
-    assert_eq!(builtin("wall").tail_lines, 6);
+    assert_eq!(builtin("wall").tail_lines, donut_layout::wall::WALL_LINES);
     assert!(user_layouts(&Value::Null).unwrap().is_empty());
 }
 

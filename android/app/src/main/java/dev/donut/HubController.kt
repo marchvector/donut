@@ -67,5 +67,8 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
 
     suspend fun readScreen(address: String, lines: UInt): String? = runCatching { hub?.readScreen(address, lines) }.getOrNull()
 
+    /** A wall card's screen tail, throttled in the core to one read per terminal per 2 s. */
+    suspend fun wallTail(address: String, lines: UInt) = hub?.wallTail(address, lines) ?: throw IllegalStateException("not connected")
+
     fun attachCommand(address: String?): String = hub?.attachCommand(address) ?: "hc"
 }

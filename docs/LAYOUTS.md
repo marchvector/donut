@@ -148,8 +148,26 @@ FFI (`core/donut-ffi/src/layouts.rs`):
 |---|---|
 | `HcHub.layouts()` | `LayoutCatalog { layouts: [LayoutInfo], problem }`, re-reading `donut.layouts` |
 | `HcHub.render(layout_id)` | `LayoutView { style, card, tail_lines, groups: [LayoutGroup { key, title, items: [LayoutItem] }], total, truncated, problem }` |
+| `HcHub.wall_tail(address, lines)` | `WallTail { lines, fresh, age_ms, retry_after_ms, problem }`: a wall card's screen tail, throttled (see [The Wall](#the-wall)) |
+| `wall_columns(width)` | 2, 3 or 4 |
 
 Views follow hub events: the app calls `render` again on `HubObserver.on_agents_changed`.
+
+## The Wall
+
+A layout with `style: grid` (the built-in `wall`: agents, `card: tail`, 8 lines) is drawn as a
+grid of live mini-screens (`ios/Donut/Layouts/WallView.swift`, `android/.../WallView.kt`). The
+shared logic is `core/donut-layout/src/wall.rs`.
+
+| What | Rule |
+|---|---|
+| Columns | by the wall's width in points/dp: under 600 → 2, under 900 → 3, else 4 (`wall_columns`) |
+| Refresh | a card asks `wall_tail` when its item's status, turn or status time changes, and again after `retry_after_ms` when given |
+| Throttle | **at most one `terminal.read` per terminal per 2 s**, enforced in the core whatever the apps do. A change inside the window is answered from the cache with `retry_after_ms`, so one trailing read picks it up; a read in flight blocks others (for up to 30 s if it never reports back) |
+| Working agents | re-read every 15 s without an event (their screens change between hc events) |
+| Screen text | untrusted: control, escape, bidi and zero-width characters dropped, tabs become spaces, lines cut at 300 characters, trailing blank rows dropped; 32 extra lines are read so blank rows under a prompt don't empty a card |
+| Cache | per hub, at most 512 terminals (oldest read forgotten first); terminals that leave the table are forgotten |
+| Input | none: the wall is read-only. A tap opens the full terminal (`hc attach`) |
 
 ## Examples
 
