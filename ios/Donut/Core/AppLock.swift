@@ -11,7 +11,9 @@ final class AppLock {
     var obscured = false { didSet { syncWindow() } }
     /// The lock lives in its own window above everything, so sheets (compose, peek, editor,
     /// the key sheet) can't sit on top of it.
-    @ObservationIgnored private var window: UIWindow?
+    /// One per connected scene: every iPad window is covered, not just the first.
+    @ObservationIgnored private var windows: [ObjectIdentifier: UIWindow] = [:]
+    @ObservationIgnored private var unlocking = false
     private(set) var unavailable: String?
     private var backgroundedAt: Date?
     @ObservationIgnored @AppStorage("donut.lockEnabled") private var stored = true
@@ -29,6 +31,10 @@ final class AppLock {
 
     func unlock() async {
         guard enabled else { locked = false; return }
+        // Each window's cover asks on appear; one Face ID prompt is enough.
+        guard !unlocking else { return }
+        unlocking = true
+        defer { unlocking = false }
         let ctx = LAContext()
         var err: NSError?
         guard ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &err) else {
@@ -62,21 +68,33 @@ final class AppLock {
         }
     }
 
+    /// A window opened (iPad multi-window): cover it too if the app is locked.
+    func sceneConnected() { syncWindow() }
+
     private func syncWindow() {
         let show = enabled && (locked || obscured)
-        if show {
-            if window == nil {
-                guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+        guard show else {
+            windows.values.forEach { $0.isHidden = true }
+            windows = [:]
+            return
+        }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let live = Set(scenes.map(ObjectIdentifier.init))
+        for (k, w) in windows where !live.contains(k) {
+            w.isHidden = true
+            windows[k] = nil
+        }
+        for scene in scenes {
+            let key = ObjectIdentifier(scene)
+            let w = windows[key] ?? {
                 let w = UIWindow(windowScene: scene)
                 w.windowLevel = .alert + 1
                 w.rootViewController = UIHostingController(rootView: LockOverlay(lock: self).preferredColorScheme(.dark))
-                window = w
-            }
-            window?.isHidden = false
-            window?.makeKeyAndVisible()
-        } else {
-            window?.isHidden = true
-            window = nil
+                return w
+            }()
+            windows[key] = w
+            w.isHidden = false
+            w.makeKeyAndVisible()
         }
     }
 }

@@ -11,6 +11,8 @@ mod files;
 mod hub;
 mod layouts;
 pub use files::{FileEntry, RemoteFiles};
+mod palette;
+pub use palette::{palette_rank, PaletteEntry};
 mod predict;
 mod transcript;
 pub use transcript::{Bubble, BubbleKind};

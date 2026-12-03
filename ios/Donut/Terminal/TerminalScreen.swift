@@ -5,9 +5,15 @@ struct TerminalScreen: View {
     @Environment(HostStore.self) private var store
     @Environment(SessionStore.self) private var sessions
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(WindowModel.self) private var window
+    @Environment(\.dismiss) private var dismiss
     let host: Host
     /// Overrides the host's start command (e.g. `hc attach t3`).
     var command: String? = nil
+    /// Show this already-open session (⌘T, ⌘1-9, the sessions sheet) instead of opening one.
+    var sessionId: String? = nil
+    /// Registers this screen with its window for the keyboard shortcuts.
+    @State private var token = UUID()
     /// The session on screen; the strip above switches it without leaving this screen.
     @State private var currentId: String?
 
@@ -37,11 +43,18 @@ struct TerminalScreen: View {
             }
         }
         .task {
+            if currentId == nil, let sid = sessionId, sessions.session(sid) != nil { currentId = sid }
             if currentId == nil {
                 let id = host.id
                 currentId = sessions.open(host: host, command: command) { [store] pin in store.setPin(pin, for: id) }.id
             }
         }
+        .onAppear {
+            window.attach(.init(token: token, currentId: { currentId }, select: { currentId = $0 }, close: {
+                if let id = currentId { closeCurrent(id) }
+            }))
+        }
+        .onDisappear { window.detach(token) }
         .onChange(of: scenePhase) { _, p in if p == .active { sessions.networkChanged() } }
         .sheet(isPresented: Binding(get: { current?.controller.composing ?? false }, set: { current?.controller.composing = $0 })) {
             if let c = current?.controller { ComposeSheet(controller: c) }
@@ -53,6 +66,8 @@ struct TerminalScreen: View {
         let next = sessions.sessions.first { $0.id != id }?.id
         sessions.close(id)
         currentId = next
+        // Nothing left to show: leave the screen rather than spin.
+        if next == nil { dismiss() }
     }
 
     @ViewBuilder

@@ -25,11 +25,17 @@ final class SessionStore {
 
     static func key(_ hostId: UUID, _ command: String?) -> String { "\(hostId.uuidString)|\(command ?? "")" }
 
+    /// Numbers `fresh` sessions so a second shell on the same host gets its own key.
+    private var serial = 0
+
     /// The open session for this host + command, or a new one (connecting in the background).
-    /// Opening past the limit closes the oldest.
-    func open(host: Host, command: String?, onPin: @escaping (String) -> Void) -> Session {
-        let key = Self.key(host.id, command)
-        if let s = sessions.first(where: { $0.id == key }) {
+    /// `fresh` always opens a new one (⌘T). Opening past the limit closes the oldest.
+    func open(host: Host, command: String?, fresh: Bool = false, onPin: @escaping (String) -> Void) -> Session {
+        var key = Self.key(host.id, command)
+        if fresh {
+            serial += 1
+            key += "#\(serial)"
+        } else if let s = sessions.first(where: { $0.id == key }) {
             if case .ended = s.controller.phase { Task { await s.controller.connect() } }
             if case .failed = s.controller.phase { Task { await s.controller.connect() } }
             return s
