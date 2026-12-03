@@ -61,7 +61,12 @@ extension DonutUITests {
         app.typeText(text)
     }
 
-    func goBack() { app.navigationBars.buttons.element(boundBy: 0).tap() }
+    /// The navigation bar's back button. Not "the bar's first button": on an iPad that is the
+    /// sidebar's own toolbar (the device key) when the detail column has its own bar.
+    func goBack() {
+        let back = app.navigationBars.buttons.matching(identifier: "BackButton").allElementsBoundByIndex.last { $0.isHittable }
+        (back ?? app.navigationBars.buttons.element(boundBy: 0)).tap()
+    }
 
     /// The terminal's rows (its accessibility value is the screen, one line per row).
     func terminalRows() -> Int { terminalText().components(separatedBy: "\n").count }

@@ -53,7 +53,7 @@ extension DonutUITests {
 
     var deviceGoldens: URL { goldensRoot.appendingPathComponent(deviceKey) }
 
-    func goldenName(_ screen: String, _ v: SnapshotVariant) -> String { "\(screen).\(scenario).\(v.name)" }
+    func goldenName(_ screen: String, _ v: SnapshotVariant) -> String { "\(screen).\(scenario.replacingOccurrences(of: "#", with: "-")).\(v.name)" }
 
     /// Run `screen` in every variant: relaunch with its text size and appearance, `open` it (true
     /// once it's on screen and settled), then compare or record. Failures are collected so one
@@ -134,6 +134,11 @@ extension DonutUITests {
         // No status bar found: the top safe area of any current iPhone or iPad is at most 62 pt.
         masks.append(bar.isEmpty ? CGRect(x: 0, y: 0, width: image.size.width, height: 62) : bar)
         for k in app.keyboards.allElementsBoundByIndex where k.exists { masks.append(k.frame) }
+        // Text that depends on the clock or on what earlier tests did, not on the screen's code:
+        // file ages and sizes ("9 seconds ago", "156 bytes · 44 minutes ago"), agent ages ("3m ago"),
+        // and the host's address, whose port testsshd picks afresh on every run.
+        let volatile = NSPredicate(format: "label MATCHES %@", #"(?s).*(\bago\b|\bbytes\b|127\.0\.0\.1:[0-9]+).*"#)
+        for t in app.staticTexts.matching(volatile).allElementsBoundByIndex where t.exists && !t.frame.isEmpty { masks.append(t.frame) }
         let pixels = masks.map { CGRect(x: $0.minX * scale, y: $0.minY * scale, width: $0.width * scale, height: $0.height * scale) }
         return (image.cgImage!, pixels)
     }
@@ -145,8 +150,13 @@ extension DonutUITests {
         let row = app.staticTexts["testsshd (dev)"].firstMatch
         guard row.waitForExistence(timeout: 10) else { return false }
         row.tap()
-        let live = app.staticTexts["Shell"]
-        guard live.waitForExistence(timeout: 15) else { return false }
+        // The host screen is up: its top section, or for a host with many agents (big-org,
+        // scale) the Needs you / Agents header. "Shell" alone is below the fold there, which
+        // made every screen behind the dashboard "unreachable" and silently unrecorded.
+        let up = NSPredicate { _, _ in
+            ["Shell", "Needs you", "Agents"].contains { self.app.staticTexts[$0].firstMatch.exists }
+        }
+        guard XCTWaiter().wait(for: [expectation(for: up, evaluatedWith: nil)], timeout: 15) == .completed else { return false }
         idle(1.5) // the scenario's first events (default: t1 turns blocked at 300 ms)
         return true
     }
@@ -154,7 +164,7 @@ extension DonutUITests {
     func openFromHost(_ cell: String, until ready: XCUIElement, timeout: TimeInterval = 15) -> Bool {
         guard openHostSettled() else { return false }
         let find = { self.app.buttons[cell].firstMatch.exists ? self.app.buttons[cell].firstMatch : self.app.staticTexts[cell].firstMatch }
-        guard reveal(finding: find, timeout: 10) else { return false }
+        guard reveal(finding: find, timeout: 30) else { return false }
         find().tap()
         return ready.waitForExistence(timeout: timeout)
     }

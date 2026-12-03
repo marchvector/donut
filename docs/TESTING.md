@@ -47,7 +47,7 @@ iPhone simulator, `mosh-server` and `xcodegen`.
 | UI, `default` scenario with the standard fleet (lifecycle, accessibility, network, push, features) | `scripts/ios-ui-tests.sh UDID --fleet` | ~25 min |
 | UI, every other scenario (each runs only its `testIn<Scenario>…` tests and screenshots) | `DONUT_SCENARIOS="empty big-org needs-you live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout" scripts/ios-ui-tests.sh UDID` | ~25 min |
 | UI on the small and large ends (iPhone SE, iPad; the script creates them when missing and shuts down only what it booted) | `scripts/ios-ui-tests.sh UDID --sizes` | ~60 min |
-| Screenshot goldens | `scripts/ios-ui-tests.sh UDID --snapshots` (compare), `scripts/update-goldens.sh` (record) | ~20 min |
+| Screenshot goldens (6 scenarios × 10 screens × 4 variants) | `DONUT_SCENARIOS="default empty big-org needs-you hostile multi-host#gamma" scripts/ios-ui-tests.sh UDID --snapshots` (compare), `scripts/update-goldens.sh UDID` (record) | ~60 min |
 | Nightly, short mode | `scripts/soak.sh --core --smoke`, `scripts/ios-ui-tests.sh UDID --nightly --only testNightlyBackgroundTenMinutes` (`TEST_RUNNER_DONUT_NIGHTLY_BACKGROUND_SECONDS=60` shortens it), `scripts/ios-monkey.sh UDID --minutes 2`, `scripts/fuzz.sh --seconds 30` | ~15 min |
 | Nightly, full | `.github/workflows/nightly.yml`: 8 h soak (`scripts/soak.sh --ios --hours 8`), 10 min monkey, 10 min fuzz per target | hours |
 
@@ -442,8 +442,9 @@ background really does is kill the TCP connections, and `--drop-after` does that
 
 ## Screenshot goldens (#27)
 
-`SnapshotUITests.swift`: one `testSnapshot<Screen>` per main screen. Each runs in every scenario
-but `live` and relaunches the app four times (light/dark × `XS`/`AccessibilityXXXL` text). The
+`SnapshotUITests.swift`: one `testSnapshot<Screen>` per main screen. Each runs in the six
+`DonutUITests.snapshotScenarios` (default, empty, big-org, needs-you, hostile, multi-host#gamma:
+every kind of screen content in about an hour, where every scenario took five) and relaunches the app four times (light/dark × `XS`/`AccessibilityXXXL` text). The
 goldens live in `ios/DonutUITests/Goldens/<device>-iOS-<version>/`. See its README for names,
 tolerance and masks. `SnapshotDiff.swift` does the comparison, and `scripts/snapshot-diff-check.sh`
 tests it on the Mac (`swift-smoke.sh` runs that too). A failed screen leaves golden / actual / diff

@@ -30,11 +30,17 @@ final class DonutUITests: XCTestCase {
         scenario.split(separator: "-").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined()
     }
 
+    /// The scenarios screenshot goldens (#27) are taken in: one of each kind of screen content
+    /// (the fixture host, nothing, a big org, every prompt kind, hostile text, a host without hc).
+    /// Every scenario would be ~5 hours a run; these six cover the same screens in about one.
+    /// Keep scripts/update-goldens.sh's list in step.
+    static let snapshotScenarios: Set<String> = ["default", "empty", "big-org", "needs-you", "hostile", "multi-host#gamma"]
+
     func runsInThisScenario() -> Bool {
         let method = name.split(separator: " ").last.map { String($0.dropLast()) } ?? name
         if method.hasPrefix("testIn") { return method.hasPrefix("testIn" + Self.camel(scenario)) }
         // Screenshot goldens (#27) are taken on every scenario but `live`, whose timeline moves.
-        if method.hasPrefix("testSnapshot") { return scenario != "live" }
+        if method.hasPrefix("testSnapshot") { return Self.snapshotScenarios.contains(scenario) }
         return scenario == "default"
     }
 
@@ -96,7 +102,8 @@ final class DonutUITests: XCTestCase {
 
     /// Wait for an element, scrolling the screen's list when it isn't there: a lazy list only
     /// creates the rows on screen, and the host screen's agent sections push Shell and friends
-    /// below the fold. Scrolls down a few times, then back up, until `timeout`.
+    /// below the fold. Scrolls down up to ten times (far enough for big-org's 60 agents), then
+    /// back up, until `timeout`.
     @discardableResult
     func reveal(finding find: () -> XCUIElement, timeout: TimeInterval = 15) -> Bool {
         if find().waitForExistence(timeout: min(3, timeout)), find().isHittable { return true }
@@ -107,7 +114,7 @@ final class DonutUITests: XCTestCase {
             if el.exists && el.isHittable { return true }
             let list = app.collectionViews.firstMatch
             let target: XCUIElement = list.exists ? list : app!
-            if (swipes / 4) % 2 == 0 { target.swipeUp(velocity: .slow) } else { target.swipeDown(velocity: .slow) }
+            if (swipes / 10) % 2 == 0 { target.swipeUp() } else { target.swipeDown() }
             swipes += 1
         }
         let el = find()

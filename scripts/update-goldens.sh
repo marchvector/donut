@@ -6,7 +6,8 @@
 #
 # Usage: scripts/update-goldens.sh [simulator-udid] [--scenario NAME]... [--device NAME]... [--sizes]
 #                                  [--only testSnapshotX] [--clean]
-#   Default scenarios: every shipped one but `live` (its timeline moves; the tests skip it).
+#   Default scenarios: DonutUITests.snapshotScenarios (default empty big-org needs-you hostile
+#   multi-host#gamma); the screenshot tests skip every other one.
 #   --only re-records one screen. --clean first deletes every recorded golden, so a screen or
 #   scenario that went away leaves nothing stale behind (re-record every device set you keep).
 set -euo pipefail
@@ -23,10 +24,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 if [ -z "$have_scenario" ]; then
-  for f in tools/testsshd/scenarios/*.json; do
-    s=$(basename "$f" .json)
-    [ "$s" = live ] || args+=(--scenario "$s")
-  done
+  for s in default empty big-org needs-you hostile "multi-host#gamma"; do args+=(--scenario "$s"); done
 fi
 if [ -n "$clean" ]; then
   find ios/DonutUITests/Goldens -name '*.png' -delete
