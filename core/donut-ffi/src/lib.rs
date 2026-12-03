@@ -20,6 +20,7 @@ mod repos;
 mod start;
 mod transcript;
 mod wall;
+mod voice;
 pub use transcript::{Bubble, BubbleKind};
 pub use answers::{BlockedPrompt, PromptChoice};
 mod changes;

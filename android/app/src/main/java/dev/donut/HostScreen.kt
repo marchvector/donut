@@ -32,6 +32,7 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
     val scope = rememberCoroutineScope()
     var peeking by remember { mutableStateOf<AgentRow?>(null) }
     var peekText by remember { mutableStateOf("") }
+    var voicing by remember { mutableStateOf<AgentRow?>(null) }
     LaunchedEffect(hub) { hub.start() }
     // Registered before any sub-screen early return: an effect skipped by a return leaves the
     // composition and its onDispose would stop the hub that Company/Changes/Layouts still use.
@@ -54,6 +55,8 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
         StartAgentScreen(hub, host, onStarted = { showStart = false; onOpen(hub.attachCommand(it.address)) }, onBack = { showStart = false })
         return
     }
+    voicing?.let { a -> VoiceScreen(host, hub, a, onPin) { voicing = null }; return }
+
     Scaffold(topBar = { TopAppBar(title = { Text(host.name) }, navigationIcon = { TextButton(onClick = onBack) { Text("Back") } }) }) { pad ->
         LazyColumn(Modifier.padding(pad)) {
             when (val p = hub.phase) {
@@ -120,6 +123,8 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
                     FilterChip(selected = !chat, onClick = { chat = false }, label = { Text("Screen") })
                     Spacer(Modifier.width(6.dp))
                     AssistChip(onClick = { peeking = null; changesOf = a }, label = { Text("Changes") })
+                    Spacer(Modifier.width(6.dp))
+                    AssistChip(onClick = { peeking = null; voicing = a }, label = { Text("Voice") })
                 }
             }
             // One-tap answers while it is blocked (#8), from the live row.

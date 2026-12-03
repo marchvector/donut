@@ -36,6 +36,10 @@ struct ChatView: View {
                 NavigationLink { ChangesView(hub: hub, agent: agent) } label: { Label("Changes", systemImage: "plusminus") }
             }
             ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink { VoiceScreen(hub: hub, agent: agent, host: host) } label: { Label("Voice", systemImage: "waveform") }
+                    .accessibilityIdentifier("chat.voice")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink { TerminalScreen(host: host, command: hub.attachCommand(agent.address)) } label: {
                     Label("Terminal", systemImage: "terminal")
                 }
