@@ -14,6 +14,36 @@ struct LayoutsScreen: View {
     private var selectedInfo: LayoutInfo? { catalog?.layouts.first { $0.id == selected } }
 
     var body: some View {
+        Group {
+            if let view, view.style == .board, error == nil { board(view) } else { list }
+        }
+        .navigationTitle(selectedInfo?.name ?? "Layouts")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { picker }
+        }
+        .refreshable { await loadCatalog(); await render() }
+        .task { await loadCatalog() }
+        .task(id: selected) { view = nil; await render() }
+        .onChange(of: hub.agents) { _, _ in scheduleRender() }
+        .onDisappear { rerender?.cancel() }
+    }
+
+    /// Board styles (Kanban) draw their groups as columns; the problems go above them.
+    private func board(_ view: LayoutView) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let p = catalog?.problem {
+                Label(p, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange).padding(.horizontal)
+            }
+            if let p = view.problem {
+                Label(p, systemImage: "info.circle").font(.footnote).foregroundStyle(Theme.dim).padding(.horizontal)
+            }
+            BoardView(hub: hub, host: host, view: view)
+        }
+    }
+
+    /// Every other style: a grouped list.
+    private var list: some View {
         List {
             if let p = catalog?.problem {
                 Label(p, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
@@ -46,16 +76,6 @@ struct LayoutsScreen: View {
                 HStack { ProgressView(); Text("Rendering…").foregroundStyle(Theme.dim) }
             }
         }
-        .navigationTitle(selectedInfo?.name ?? "Layouts")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { picker }
-        }
-        .refreshable { await loadCatalog(); await render() }
-        .task { await loadCatalog() }
-        .task(id: selected) { view = nil; await render() }
-        .onChange(of: hub.agents) { _, _ in scheduleRender() }
-        .onDisappear { rerender?.cancel() }
     }
 
     private var picker: some View {

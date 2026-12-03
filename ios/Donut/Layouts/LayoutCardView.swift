@@ -51,10 +51,8 @@ struct LayoutCardView: View {
 
     private func tail() async -> String {
         guard let h = hub.hub else { return "" }
-        guard let text = try? await h.readScreen(address: item.address, lines: tailLines) else { return "Couldn't read the screen." }
-        var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-        while let l = lines.last, l.trimmingCharacters(in: .whitespaces).isEmpty { lines.removeLast() }
-        return lines.suffix(Int(tailLines)).joined(separator: "\n")
+        // The last non-blank lines, cleaned in the core (a prompt leaves the bottom rows blank).
+        return (try? await h.screenTail(address: item.address, lines: tailLines)) ?? "Couldn't read the screen."
     }
 
     private func lastBubble() async -> String {

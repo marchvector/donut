@@ -48,7 +48,7 @@ pub struct LayoutInfo {
     pub description: Option<String>,
     pub style: LayoutStyle,
     pub card: LayoutCard,
-    /// `none`, `status`, `label:<key>`, `machine`, `team` or `repo`.
+    /// `none`, `status`, `lane`, `label:<key>`, `machine`, `team` or `repo`.
     pub group_by: String,
     pub builtin: bool,
 }
@@ -86,6 +86,8 @@ pub struct LayoutGroup {
     pub key: String,
     pub title: String,
     pub items: Vec<LayoutItem>,
+    /// Needs the user (blocked): draw it apart (the board's first column).
+    pub attention: bool,
 }
 
 #[derive(uniffi::Record, Clone, Debug)]
@@ -163,6 +165,7 @@ pub(crate) fn view_record(v: donut_layout::View, problem: Option<String>) -> Lay
             .map(|g| LayoutGroup {
                 key: g.key,
                 title: g.title,
+                attention: g.attention,
                 items: g
                     .items
                     .into_iter()

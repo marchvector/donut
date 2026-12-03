@@ -6,6 +6,7 @@
 
 uniffi::setup_scaffolding!();
 
+mod board;
 mod enrol;
 mod files;
 mod hub;

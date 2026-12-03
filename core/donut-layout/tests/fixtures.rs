@@ -63,9 +63,9 @@ fn agents_by_status_matches_the_dashboard() {
 }
 
 #[test]
-fn kanban_keeps_empty_status_columns() {
+fn kanban_keeps_empty_lanes() {
     let v = evaluate_table(builtin("kanban"), &recorded_table(), &Context::default());
-    assert_eq!(titles(&v), ["Blocked", "Working", "Idle", "Done", "Error"]);
+    assert_eq!(titles(&v), ["Blocked", "Working", "Idle / Done", "Error"]);
     assert!(v.groups[0].items.is_empty());
     assert_eq!(v.style, Style::Board);
 }

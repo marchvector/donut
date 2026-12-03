@@ -67,5 +67,8 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
 
     suspend fun readScreen(address: String, lines: UInt): String? = runCatching { hub?.readScreen(address, lines) }.getOrNull()
 
+    /** The last [lines] non-blank screen lines, cleaned in the core (board and wall cards). */
+    suspend fun screenTail(address: String, lines: UInt): String? = runCatching { hub?.screenTail(address, lines) }.getOrNull()
+
     fun attachCommand(address: String?): String = hub?.attachCommand(address) ?: "hc"
 }

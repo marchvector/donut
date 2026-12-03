@@ -93,6 +93,11 @@ Task {
         precondition(cat.layouts.map(\.id).starts(with: ["agents", "kanban"]) && cat.layouts.contains { $0.id == "acme" && !$0.builtin })
         let byStatus = try await hub.render(layoutId: "agents")
         precondition(byStatus.groups.first?.title == "Blocked" && byStatus.groups.first?.items.count == 2, "\(byStatus.groups.map(\.title))")
+        let kanban = try await hub.render(layoutId: "kanban")
+        precondition(kanban.style == .board && kanban.groups.map(\.title) == ["Blocked", "Working", "Idle / Done", "Error"]
+            && kanban.groups[0].attention && kanban.groups[0].items.count == 2, "\(kanban.groups.map { ($0.title, $0.items.count) })")
+        let line = try await hub.screenTail(address: "t1", lines: kanban.tailLines)
+        precondition(line == ">", "the last non-blank screen line: \(line)")
         let acme = try await hub.render(layoutId: "acme")
         precondition(acme.card == .tail && acme.tailLines == 3 && acme.groups.flatMap(\.items).map(\.address) == ["t1"], "\(acme)")
         let teams = try await hub.render(layoutId: "teams")
