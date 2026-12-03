@@ -33,6 +33,8 @@ func parseRoute(_ url: URL, hosts: [Host]) -> [Route]? {
 
 struct HostsScreen: View {
     @Environment(HostStore.self) private var store
+    @Environment(SessionStore.self) private var sessions
+    @State private var showSessions = false
     @State private var path: [Route] = []
     @State private var editing: Host?
     @State private var scanning = false
@@ -92,6 +94,10 @@ struct HostsScreen: View {
             // Simulator automation: `simctl launch <dev> dev.donut.app --open-url donut://…`
             .task {
                 let args = ProcessInfo.processInfo.arguments
+                // `--preopen-agent t1`: open a background session first (multi-session testing).
+                if let i = args.firstIndex(of: "--preopen-agent"), i + 1 < args.count, let h = store.hosts.first {
+                    _ = sessions.open(host: h, command: attachCommand(address: args[i + 1])) { _ in }
+                }
                 if let i = args.firstIndex(of: "--open-url"), i + 1 < args.count,
                    let url = URL(string: args[i + 1]), let r = parseRoute(url, hosts: store.hosts) { path = r }
                 // `--push-tap '{"donut":{"core":…,"address":…}}'` simulates tapping a notification.
@@ -106,6 +112,14 @@ struct HostsScreen: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { showKey = true } label: { Image(systemName: "key") }
+                }
+                if !sessions.sessions.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { showSessions = true } label: {
+                            Label("\(sessions.sessions.count)", systemImage: "rectangle.stack").labelStyle(.titleAndIcon)
+                        }
+                        .accessibilityLabel("\(sessions.sessions.count) open sessions")
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -124,6 +138,9 @@ struct HostsScreen: View {
                 }
             }
             .sheet(isPresented: $showKey) { DeviceKeySheet() }
+            .sheet(isPresented: $showSessions) {
+                SessionsSheet { s in path = [.host(s.hostId), .terminal(s.hostId, command: s.command)] }
+            }
         }
     }
 }

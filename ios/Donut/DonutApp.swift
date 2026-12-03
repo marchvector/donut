@@ -5,6 +5,7 @@ struct DonutApp: App {
     @UIApplicationDelegateAdaptor(PushDelegate.self) private var push
     @State private var hosts = HostStore()
     @State private var lock = AppLock()
+    @State private var sessions = SessionStore()
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
@@ -13,6 +14,7 @@ struct DonutApp: App {
                 HostsScreen()
                     .environment(hosts)
                     .environment(lock)
+                    .environment(sessions)
                 // Covers content in the app switcher too, not just when locked.
                 if lock.locked || phase != .active && lock.enabled { LockOverlay(lock: lock) }
             }

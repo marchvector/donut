@@ -3,38 +3,55 @@ import SwiftUI
 
 struct TerminalScreen: View {
     @Environment(HostStore.self) private var store
+    @Environment(SessionStore.self) private var sessions
     @Environment(\.scenePhase) private var scenePhase
     let host: Host
     /// Overrides the host's start command (e.g. `hc attach t3`).
     var command: String? = nil
-    @State private var controller: TerminalController?
+    /// The session on screen; the strip above switches it without leaving this screen.
+    @State private var currentId: String?
+
+    private var current: SessionStore.Session? { currentId.flatMap { sessions.session($0) } }
 
     var body: some View {
-        Group {
-            if let c = controller {
-                content(c)
+        VStack(spacing: 0) {
+            if sessions.sessions.count > 1 { SessionStrip(currentId: $currentId) }
+            if let s = current {
+                content(s.controller).id(s.id)
             } else {
-                ProgressView()
+                ProgressView().frame(maxHeight: .infinity)
             }
         }
-        .navigationTitle(controller?.title.isEmpty == false ? controller!.title : host.name)
+        .background(Color(TerminalGridView.background))
+        .navigationTitle(current.map { $0.label } ?? host.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Color(TerminalGridView.background), for: .navigationBar)
-        .task {
-            if controller == nil {
-                let id = host.id
-                var h = host
-                if let command { h.startCommand = command }
-                controller = TerminalController(host: h) { [store] pin in store.setPin(pin, for: id) }
+        .toolbar {
+            if let s = current {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Close session", systemImage: "xmark", role: .destructive) { closeCurrent(s.id) }
+                    } label: { Image(systemName: "ellipsis.circle") }
+                }
             }
-            await controller?.connect()
         }
-        .onDisappear { Task { await controller?.disconnect() } }
-        .onChange(of: scenePhase) { _, p in if p == .active { controller?.networkChanged() } }
-        .sheet(isPresented: Binding(get: { controller?.composing ?? false }, set: { controller?.composing = $0 })) {
-            if let c = controller { ComposeSheet(controller: c) }
+        .task {
+            if currentId == nil {
+                let id = host.id
+                currentId = sessions.open(host: host, command: command) { [store] pin in store.setPin(pin, for: id) }.id
+            }
         }
-        .task { for await _ in NetworkChanges.stream() { controller?.networkChanged() } }
+        .onChange(of: scenePhase) { _, p in if p == .active { sessions.networkChanged() } }
+        .sheet(isPresented: Binding(get: { current?.controller.composing ?? false }, set: { current?.controller.composing = $0 })) {
+            if let c = current?.controller { ComposeSheet(controller: c) }
+        }
+        .task { for await _ in NetworkChanges.stream() { sessions.networkChanged() } }
+    }
+
+    private func closeCurrent(_ id: String) {
+        let next = sessions.sessions.first { $0.id != id }?.id
+        sessions.close(id)
+        currentId = next
     }
 
     @ViewBuilder

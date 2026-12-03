@@ -18,7 +18,9 @@ const HEARTBEAT: Duration = Duration::from_secs(3);
 const MIN_RTO: Duration = Duration::from_millis(80);
 const MAX_RTO: Duration = Duration::from_secs(1);
 /// Silence after which we rebind the socket (new source port, survives NAT/network changes).
-const AUTO_ROAM_AFTER: Duration = Duration::from_secs(6);
+const AUTO_ROAM_AFTER: Duration = Duration::from_secs(12);
+/// An idle server only acks every ~3 s; warn after two missed heartbeats (mosh itself waits 6.5 s).
+const STALE_AFTER: Duration = Duration::from_millis(6500);
 /// The "state number" that means the sender is shutting down.
 const SHUTDOWN_NUM: u64 = u64::MAX;
 
@@ -134,6 +136,7 @@ struct Loop {
 
     last_heard: Instant,
     stale_reported: bool,
+    stale_secs: u64,
     closing: bool,
 }
 
@@ -159,6 +162,7 @@ impl Loop {
             srtt: None,
             last_heard: now,
             stale_reported: false,
+            stale_secs: 0,
             closing: false,
         }
     }
@@ -305,9 +309,14 @@ impl Loop {
 
             let now = Instant::now();
             let silent = now.saturating_duration_since(self.last_heard);
-            if silent > Duration::from_secs(2) {
+            if silent > STALE_AFTER {
+                // Report once per whole second of silence, not on every wake-up.
+                let secs = silent.as_secs();
+                if !self.stale_reported || secs != self.stale_secs {
+                    self.stale_secs = secs;
+                    let _ = self.events.send(MoshEvent::Stale(Some(silent)));
+                }
                 self.stale_reported = true;
-                let _ = self.events.send(MoshEvent::Stale(Some(silent)));
             }
             if silent > AUTO_ROAM_AFTER && now.saturating_duration_since(self.last_send) < HEARTBEAT {
                 self.rebind().await;

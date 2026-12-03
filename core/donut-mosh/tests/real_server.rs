@@ -82,6 +82,12 @@ async fn talks_to_real_mosh_server() {
     s.client.send_keys(b"after-roam\r".to_vec()).unwrap();
     s.wait_text("after-roam").await;
 
+    // Idle for longer than the server's ~3 s keep-alive: no false "stale" alarm.
+    let quiet_until = tokio::time::Instant::now() + Duration::from_secs(5);
+    while let Ok(ev) = tokio::time::timeout_at(quiet_until, s.client.recv()).await {
+        assert!(!matches!(ev, MoshEvent::Stale(Some(_))), "healthy idle session reported stale");
+    }
+
     // EOF to cat -> shell exits -> server shuts the session down.
     s.client.send_keys(vec![0x04]).unwrap();
     s.pump_until("shutdown", |_, closed| closed).await;
