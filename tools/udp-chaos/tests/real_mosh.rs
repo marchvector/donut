@@ -357,3 +357,57 @@ async fn clean_baseline_converges() {
     assert_eq!(st.dropped, [0, 0]);
     assert_eq!(st.received, st.sent);
 }
+
+/// The server is killed outright (its host rebooted): no shutdown handshake, and on loopback the
+/// client's next datagram gets ICMP port unreachable, so `recv` fails at once instead of waiting.
+/// The client must still say "no contact" within mosh's threshold, and keep saying it.
+#[tokio::test]
+async fn killed_server_raises_no_contact() {
+    if !have_mosh() {
+        return;
+    }
+    let out = tokio::process::Command::new("mosh-server")
+        .args(["new", "-i", "127.0.0.1", "-l", "LANG=en_US.UTF-8", "--", "/bin/sh", "-c", PROGRAM])
+        .env("LANG", "en_US.UTF-8")
+        .env("MOSH_SERVER_NETWORK_TMOUT", "30")
+        .output()
+        .await
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+    let info = parse_connect(&text).unwrap_or_else(|| panic!("no MOSH CONNECT in {text:?}"));
+    // "[mosh-server detached, pid = N]": the server this test started.
+    let pid: i32 = text.split("pid = ").nth(1).and_then(|r| r.split(']').next()).and_then(|p| p.trim().parse().ok())
+        .unwrap_or_else(|| panic!("no server pid in {text:?}"));
+    let server = format!("127.0.0.1:{}", info.port).parse().unwrap();
+    let client = MoshClient::connect(server, &info.key, COLS, ROWS).await.unwrap();
+    // Hear from it first.
+    let first = tokio::time::Instant::now() + Duration::from_secs(10);
+    loop {
+        match tokio::time::timeout_at(first, client.recv()).await {
+            Ok(MoshEvent::Host(HostEvent::Bytes(_))) => break,
+            Ok(MoshEvent::Closed) => panic!("closed before the server answered"),
+            Ok(_) => {}
+            Err(_) => panic!("the server never answered"),
+        }
+    }
+    std::process::Command::new("kill").args(["-9", &pid.to_string()]).status().unwrap();
+    let killed = Instant::now();
+    let deadline = tokio::time::Instant::now() + STALE_AFTER + Duration::from_secs(5);
+    loop {
+        match tokio::time::timeout_at(deadline, client.recv()).await {
+            Ok(MoshEvent::Stale(Some(_))) => break,
+            Ok(MoshEvent::Closed) => panic!("the session closed instead of reporting no contact"),
+            Ok(_) => {}
+            Err(_) => panic!("no \"no contact\" {:?} after the server was killed", killed.elapsed()),
+        }
+    }
+    // Still no contact a few seconds on (a socket error must not reset the silence clock).
+    let later = tokio::time::Instant::now() + Duration::from_secs(4);
+    let mut last = None;
+    while let Ok(ev) = tokio::time::timeout_at(later, client.recv()).await {
+        if let MoshEvent::Stale(s) = ev {
+            last = Some(s.is_some());
+        }
+    }
+    assert_ne!(last, Some(false), "no contact cleared although the server is dead");
+}

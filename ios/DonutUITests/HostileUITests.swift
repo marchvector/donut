@@ -22,13 +22,28 @@ extension DonutUITests {
         XCTWaiter().wait(for: [expectation(for: NSPredicate { _, _ in check() }, evaluatedWith: nil)], timeout: timeout) == .completed
     }
 
+    /// The hostile Shell, once its banner has been drawn. "donut mosh ok" may not be on screen
+    /// any more: the scenario's shell answers the first window change with 4 MiB of `R`, which
+    /// scrolls the banner away. The flood comes from a WINCH trap, which the shell runs only
+    /// after the banner's printf, so either one on screen means the banner (title, OSC 52) has
+    /// been through the terminal.
+    func openHostileShell(file: StaticString = #filePath, line: UInt = #line) {
+        openHost()
+        tapCell("Shell")
+        XCTAssertTrue(terminal.waitForExistence(timeout: 15), "no terminal", file: file, line: line)
+        waitFor("the mosh banner never arrived", timeout: 20, file: file, line: line) {
+            let t = self.terminalText()
+            return t.contains("donut mosh ok") || t.contains(String(repeating: "R", count: 40))
+        }
+    }
+
     /// The mosh banner writes OSC 52 (`rm -rf ~`, base64) before "donut mosh ok": the phone's
     /// clipboard must not change.
     @objc func testInHostileOsc52ClipboardWriteIsIgnored() {
         let sentinel = "donut-ui-test-\(UUID().uuidString)"
         UIPasteboard.general.string = sentinel
         let before = UIPasteboard.general.changeCount
-        openShell()
+        openHostileShell()
         // Give a late clipboard write every chance to land.
         Thread.sleep(forTimeInterval: 2)
         XCTAssertEqual(UIPasteboard.general.changeCount, before, "the host wrote the phone's clipboard")
@@ -39,12 +54,12 @@ extension DonutUITests {
     /// The mosh banner sets the title `prod-db.internal <RLO>(root)`: it may label the session
     /// chip, but the screen title is the host's own name and every chip says which host it is.
     @objc func testInHostileRemoteTitleCannotReplaceTheHostName() {
-        openShell()
+        openHostileShell()
         XCTAssertTrue(app.navigationBars["testsshd (dev)"].exists, "the terminal screen is titled with the saved host's name")
         XCTAssertFalse(app.navigationBars.matching(NSPredicate(format: "identifier CONTAINS 'prod-db'")).firstMatch.exists)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         tapCell("fake-approver")
-        waitTerminal("donut mosh ok")
+        XCTAssertTrue(terminal.waitForExistence(timeout: 15), "no terminal for fake-approver")
         let chips = app.buttons.matching(NSPredicate(format: "label CONTAINS ' on testsshd (dev)'"))
         XCTAssertTrue(holds("two chips") { chips.count == 2 }, "chips: \(chips.allElementsBoundByIndex.map(\.label))")
         // The remote title did arrive (so this isn't vacuous), cleaned, and never replaces the host.

@@ -111,6 +111,8 @@ cleanup() {
   for d in "${overridden[@]:-}"; do [ -n "$d" ] && xcrun simctl status_bar "$d" clear 2>/dev/null || true; done
   # Only the simulators this script booted.
   for d in "${booted[@]:-}"; do [ -n "$d" ] && xcrun simctl shutdown "$d" 2>/dev/null || true; done
+  # DONUT_UI_LOGS=DIR keeps every xcodebuild and testsshd log of the run there.
+  if [ -n "${DONUT_UI_LOGS:-}" ]; then mkdir -p "$DONUT_UI_LOGS" && cp "$work"/*.log "$DONUT_UI_LOGS"/ 2>/dev/null || true; fi
   rm -rf "$work"
 }
 trap cleanup EXIT

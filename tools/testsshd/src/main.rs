@@ -224,6 +224,8 @@ struct Ctx {
     /// every connection, so `hc attach` on a terminal connection sees what the dashboard's
     /// connection played (#22). Reset whenever a connection starts its timeline.
     states: Mutex<BTreeMap<String, String>>,
+    /// The mosh-servers this testsshd started (they detach): stopped when it is stopped.
+    mosh_pids: Mutex<Vec<u32>>,
 }
 
 impl Ctx {
@@ -606,9 +608,12 @@ async fn mosh_bootstrap(ctx: &Ctx, attach: Option<&str>) -> Vec<u8> {
     let out = tokio::process::Command::new("mosh-server")
         .args(["new", "-i", &ip.to_string(), "-l", "LANG=en_US.UTF-8", "--", "/bin/sh", "-c", &script])
         .env("LANG", "en_US.UTF-8")
-        // A session nobody talks to (the app or test went away) ends after 2 minutes instead of
-        // lingering forever.
-        .env("MOSH_SERVER_NETWORK_TMOUT", "120")
+        // No idle timeout: mosh-server counts "idle" from the client's last *new* state, so a
+        // tab nobody types into (a background tab in a soak, a phone left for ten minutes) would
+        // die after the timeout although the client heartbeats and acks the whole time. The
+        // servers stop with testsshd instead (`mosh_pids`); a day is only the net for a
+        // testsshd that was SIGKILLed.
+        .env("MOSH_SERVER_NETWORK_TMOUT", "86400")
         .current_dir(&ctx.root)
         .output()
         .await;
@@ -616,6 +621,11 @@ async fn mosh_bootstrap(ctx: &Ctx, attach: Option<&str>) -> Vec<u8> {
         Ok(o) => String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned(),
         Err(e) => return format!("mosh-server: not found ({e})\n").into_bytes(),
     };
+    // "[mosh-server detached, pid = 12345]"
+    if let Some(pid) = text.split("detached, pid = ").nth(1).and_then(|r| r.split(']').next()).and_then(|p| p.trim().parse().ok()) {
+        eprintln!("mosh-server pid {pid}");
+        ctx.mosh_pids.lock().unwrap().push(pid);
+    }
     let Some(profile) = &ctx.opts.mosh_chaos else { return text.into_bytes() };
     let mut out = String::new();
     for line in text.split_inclusive('\n') {
@@ -873,8 +883,21 @@ async fn main() {
     println!("listening {local}");
     println!("pin {pin}");
     let config = Arc::new(server::Config { keys: vec![key], ..Default::default() });
-    let ctx = Arc::new(Ctx { opts, scenario: sc, root, diff_commands, relays: Mutex::new(Vec::new()), states: Mutex::new(BTreeMap::new()) });
+    let ctx = Arc::new(Ctx { opts, scenario: sc, root, diff_commands, relays: Mutex::new(Vec::new()), states: Mutex::new(BTreeMap::new()), mosh_pids: Mutex::new(Vec::new()) });
     ctx.reset_states();
+    // Stopped (SIGTERM from the scripts, Ctrl-C by hand): stop the mosh-servers it started.
+    {
+        let ctx = ctx.clone();
+        tokio::spawn(async move {
+            use tokio::signal::unix::{signal, SignalKind};
+            let (Ok(mut term), Ok(mut int)) = (signal(SignalKind::terminate()), signal(SignalKind::interrupt())) else { return };
+            tokio::select! { _ = term.recv() => {}, _ = int.recv() => {} }
+            for pid in ctx.mosh_pids.lock().unwrap().iter() {
+                let _ = std::process::Command::new("kill").args(["-TERM", &pid.to_string()]).status();
+            }
+            std::process::exit(0);
+        });
+    }
     loop {
         let Ok((stream, _)) = listener.accept().await else { continue };
         let (config, ctx) = (config.clone(), ctx.clone());

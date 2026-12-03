@@ -112,8 +112,12 @@ extension DonutUITests {
         }
 
         // Opening an agent's terminal from the churning list still responds.
+        // Whichever agent row is on screen: every agent churns (t1 leaves Needs you at 3 s), so a
+        // named one may have moved anywhere in the 200-row list by now.
+        let row = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'agent-0'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no agent row on screen")
         let opened = Date()
-        tapCell("agent-0001")
+        row.tap()
         waitTerminal("donut mosh ok", timeout: 20)
         XCTAssertLessThan(Date().timeIntervalSince(opened), 15, "opening an agent under churn was too slow")
     }

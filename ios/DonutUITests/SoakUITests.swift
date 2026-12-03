@@ -54,12 +54,12 @@ extension DonutUITests {
             // Another tab, picked by the seed; its stream must still be moving.
             let i = Int(rng.next() % UInt64(max(chips.count, 1)))
             let chip = chips.element(boundBy: i)
-            if chip.exists && chip.isHittable { chip.tap() }
+            if chip.exists { tapChipInStrip(chip) }
             waitSoak()
             let before = soakCounter() ?? -1
             let moved = NSPredicate { _, _ in (self.soakCounter() ?? -1) > before }
             XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: moved, evaluatedWith: nil)], timeout: 60), .completed,
-                           "tab \(i) stopped streaming at soak \(before) after \(elapsed)s")
+                           "tab \(i) (\(chip.label)) stopped streaming at soak \(before) after \(elapsed)s; contact: \(labelled("No contact").exists ? labelled("No contact").label : "ok"); screen ends: \(terminalText().suffix(300))")
             // Every fifth round, type into it: cat echoes the word among the stream.
             if round % 5 == 0 {
                 let word = "soakping\(round)"
@@ -70,6 +70,27 @@ extension DonutUITests {
             Thread.sleep(forTimeInterval: min(30, max(0, end.timeIntervalSinceNow)))
         }
         assertAppAlive("at the end")
+    }
+}
+
+extension DonutUITests {
+    /// Eight chips are wider than the screen: scroll the strip until `chip` is on screen, then tap
+    /// it. (Asking an off-screen chip `isHittable` fails the test: no activation point.)
+    func tapChipInStrip(_ chip: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let screen = app.windows.firstMatch.frame
+        for _ in 0..<8 {
+            let f = chip.frame
+            let mid = CGPoint(x: f.midX, y: f.midY)
+            if !f.isEmpty, screen.insetBy(dx: 8, dy: 0).contains(mid) {
+                chip.tap()
+                return
+            }
+            let y = mid.y / screen.height
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: f.midX > screen.maxX ? 0.8 : 0.2, dy: y))
+            let to = app.coordinate(withNormalizedOffset: CGVector(dx: f.midX > screen.maxX ? 0.2 : 0.8, dy: y))
+            from.press(forDuration: 0.05, thenDragTo: to)
+        }
+        XCTFail("couldn't scroll \(chip.label) into view", file: file, line: line)
     }
 }
 

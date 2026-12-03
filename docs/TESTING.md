@@ -31,6 +31,29 @@ scripts/update-goldens.sh                                               # re-rec
 cargo run -p donut-testsshd -- --scenario big-org --port 2222             # by hand
 ```
 
+## Run everything
+
+Every suite, from fast to slow. Each line exits non-zero on a failure. Rust lines need
+`export PATH="$(brew --prefix rustup)/bin:$HOME/.cargo/bin:$PATH"`; the UI lines need a booted
+iPhone simulator, `mosh-server` and `xcodegen`.
+
+| Suite | Command | Time |
+|---|---|---|
+| Rust: core, testsshd scenarios and flags, udp-chaos against real mosh-server, golden replays, notifier dry-run, fuzz corpus replay + proptest | `cargo test --workspace` | ~3 min |
+| Lints (must be 0 warnings) | `cargo clippy --workspace --tests` | ~1 min |
+| The core through Swift on the Mac (FFI, mosh, hub, drop recovery, snapshot diff) | `scripts/swift-smoke.sh` | ~1 min |
+| Stored state on the Mac (#26) | `scripts/swift-state-tests.sh` | <1 min |
+| App and UI tests type-check | `scripts/ios-typecheck.sh` | ~1 min |
+| UI, `default` scenario with the standard fleet (lifecycle, accessibility, network, push, features) | `scripts/ios-ui-tests.sh UDID --fleet` | ~25 min |
+| UI, every other scenario (each runs only its `testIn<Scenario>…` tests and screenshots) | `DONUT_SCENARIOS="empty big-org needs-you live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout" scripts/ios-ui-tests.sh UDID` | ~25 min |
+| UI on the small and large ends (iPhone SE, iPad; the script creates them when missing and shuts down only what it booted) | `scripts/ios-ui-tests.sh UDID --sizes` | ~60 min |
+| Screenshot goldens | `scripts/ios-ui-tests.sh UDID --snapshots` (compare), `scripts/update-goldens.sh` (record) | ~20 min |
+| Nightly, short mode | `scripts/soak.sh --core --smoke`, `scripts/ios-ui-tests.sh UDID --nightly --only testNightlyBackgroundTenMinutes` (`TEST_RUNNER_DONUT_NIGHTLY_BACKGROUND_SECONDS=60` shortens it), `scripts/ios-monkey.sh UDID --minutes 2`, `scripts/fuzz.sh --seconds 30` | ~15 min |
+| Nightly, full | `.github/workflows/nightly.yml`: 8 h soak (`scripts/soak.sh --ios --hours 8`), 10 min monkey, 10 min fuzz per target | hours |
+
+`ci.yml` runs the Rust, Swift and type-check lines plus the 3-minute soak smoke on every push.
+The UI lines run locally (one simulator at a time) and in `nightly.yml`.
+
 ## testsshd
 
 ```
