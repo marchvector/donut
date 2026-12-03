@@ -1,0 +1,227 @@
+# claude-permission : donut-term golden, regenerate with scripts/golden-update.sh
+
+## welcome @1581
+size 80x24 cursor 11,17 hidden alt=0 app_cursor=0 bracketed_paste=1
+title ✳ Claude Code
+ 0|╭────────────────────────────────────────────────────────╮
+   ^ 0-58 fg=d77757
+ 1|│ ✻ Welcome to Claude Code!                              │
+   ^ 0-1 fg=d77757
+   ^ 57-58 fg=d77757
+ 2|│                                                        │
+   ^ 0-1 fg=d77757
+   ^ 57-58 fg=d77757
+ 3|│ /help for help, /status for your current setup         │
+   ^ 0-1 fg=d77757
+   ^ 57-58 fg=d77757
+ 4|│                                                        │
+   ^ 0-1 fg=d77757
+   ^ 57-58 fg=d77757
+ 5|│ cwd: ~/project                                         │
+   ^ 0-1 fg=d77757
+   ^ 57-58 fg=d77757
+ 6|╰────────────────────────────────────────────────────────╯
+   ^ 0-58 fg=d77757
+ 7|
+ 8|────────────────────────────────────────────────────────────────────────────────
+   ^ 0-80 fg=999999
+ 9|>
+   ^ 2-3 fg=121214 bg=d8d8d8
+10|────────────────────────────────────────────────────────────────────────────────
+   ^ 0-80 fg=999999
+11|  ? for shortcuts
+   ^ 2-17 fg=999999
+12|
+13|
+14|
+15|
+16|
+17|
+18|
+19|
+20|
+21|
+22|
+23|
+
+## permission @29258
+size 80x24 cursor 23,29 hidden alt=0 app_cursor=0 bracketed_paste=1
+title ✳ Claude Code
+ 0|│ /help for help, /status for your current setup         │
+   ^ 0-1 fg=d77757
+   ^ 57-58 fg=d77757
+ 1|│                                                        │
+   ^ 0-1 fg=d77757
+   ^ 57-58 fg=d77757
+ 2|│ cwd: ~/project                                         │
+   ^ 0-1 fg=d77757
+   ^ 57-58 fg=d77757
+ 3|╰────────────────────────────────────────────────────────╯
+   ^ 0-58 fg=d77757
+ 4|
+ 5|> remove the build dir and rebuild
+   ^ 0-34 dim
+ 6|
+ 7|⏺ I'll remove the build directory and rebuild.
+   ^ 0-1 fg=4eba65
+ 8|
+ 9|⏺ Bash(rm -rf build && cargo build)
+   ^ 0-1 fg=4eba65
+   ^ 2-6 bold
+10|  ⎿  Running…
+   ^ 5-13 fg=999999
+11|
+12|────────────────────────────────────────────────────────────────────────────────
+   ^ 0-80 fg=b1b9f9
+13| Bash command
+   ^ 1-13 fg=b1b9f9 bold
+14|
+15|   rm -rf build && cargo build
+16|   Remove the build directory and rebuild
+   ^ 3-41 fg=999999
+17|
+18| Do you want to proceed?
+19| ❯ 1. Yes
+   ^ 1-9 fg=b1b9f9
+20|   2. Yes, and don't ask again for rm commands in this project
+21|   3. No, and tell Claude what to do differently (esc)
+22|
+23| Esc to cancel · Tab to amend
+   ^ 1-29 fg=999999
+
+## option-2 @30019
+size 80x24 cursor 23,29 hidden alt=0 app_cursor=0 bracketed_paste=1
+title ✳ Claude Code
+ 0|│ /help for help, /status for your current setup         │
+   ^ 0-1 fg=d77757
+   ^ 57-58 fg=d77757
+ 1|│                                                        │
+   ^ 0-1 fg=d77757
+   ^ 57-58 fg=d77757
+ 2|│ cwd: ~/project                                         │
+   ^ 0-1 fg=d77757
+   ^ 57-58 fg=d77757
+ 3|╰────────────────────────────────────────────────────────╯
+   ^ 0-58 fg=d77757
+ 4|
+ 5|> remove the build dir and rebuild
+   ^ 0-34 dim
+ 6|
+ 7|⏺ I'll remove the build directory and rebuild.
+   ^ 0-1 fg=4eba65
+ 8|
+ 9|⏺ Bash(rm -rf build && cargo build)
+   ^ 0-1 fg=4eba65
+   ^ 2-6 bold
+10|  ⎿  Running…
+   ^ 5-13 fg=999999
+11|
+12|────────────────────────────────────────────────────────────────────────────────
+   ^ 0-80 fg=b1b9f9
+13| Bash command
+   ^ 1-13 fg=b1b9f9 bold
+14|
+15|   rm -rf build && cargo build
+16|   Remove the build directory and rebuild
+   ^ 3-41 fg=999999
+17|
+18| Do you want to proceed?
+19|   1. Yes
+20| ❯ 2. Yes, and don't ask again for rm commands in this project
+   ^ 1-62 fg=b1b9f9
+21|   3. No, and tell Claude what to do differently (esc)
+22|
+23| Esc to cancel · Tab to amend
+   ^ 1-29 fg=999999
+
+## answered @31753
+size 80x24 cursor 22,17 hidden alt=0 app_cursor=0 bracketed_paste=1
+title ✳ Claude Code
+ 0|│ /help for help, /status for your current setup         │
+   ^ 0-1 fg=d77757
+   ^ 57-58 fg=d77757
+ 1|│                                                        │
+   ^ 0-1 fg=d77757
+   ^ 57-58 fg=d77757
+ 2|│ cwd: ~/project                                         │
+   ^ 0-1 fg=d77757
+   ^ 57-58 fg=d77757
+ 3|╰────────────────────────────────────────────────────────╯
+   ^ 0-58 fg=d77757
+ 4|
+ 5|> remove the build dir and rebuild
+   ^ 0-34 dim
+ 6|
+ 7|⏺ I'll remove the build directory and rebuild.
+   ^ 0-1 fg=4eba65
+ 8|
+ 9|⏺ Bash(rm -rf build && cargo build)
+   ^ 0-1 fg=4eba65
+   ^ 2-6 bold
+10|  ⎿  Running…
+   ^ 5-13 fg=999999
+11|
+12|⏺ Bash(rm -rf build && cargo build)
+   ^ 0-1 fg=4eba65
+   ^ 2-6 bold
+13|  ⎿  Removed build/
+14|     Compiling donut v0.1.0
+15|     Finished `dev` profile [unoptimized] target(s)
+   ^ 5-13 fg=b5bd68 bold
+16|
+17|⏺ Done: the build directory was removed and the project rebuilt.
+   ^ 0-1 fg=4eba65
+18|
+19|────────────────────────────────────────────────────────────────────────────────
+   ^ 0-80 fg=999999
+20|>
+   ^ 2-3 fg=121214 bg=d8d8d8
+21|────────────────────────────────────────────────────────────────────────────────
+   ^ 0-80 fg=999999
+22|  ? for shortcuts
+   ^ 2-17 fg=999999
+23|
+
+## end @31806
+size 80x24 cursor 19,0 shown alt=0 app_cursor=0 bracketed_paste=0
+title ✳ Claude Code
+ 0|│ /help for help, /status for your current setup         │
+   ^ 0-1 fg=d77757
+   ^ 57-58 fg=d77757
+ 1|│                                                        │
+   ^ 0-1 fg=d77757
+   ^ 57-58 fg=d77757
+ 2|│ cwd: ~/project                                         │
+   ^ 0-1 fg=d77757
+   ^ 57-58 fg=d77757
+ 3|╰────────────────────────────────────────────────────────╯
+   ^ 0-58 fg=d77757
+ 4|
+ 5|> remove the build dir and rebuild
+   ^ 0-34 dim
+ 6|
+ 7|⏺ I'll remove the build directory and rebuild.
+   ^ 0-1 fg=4eba65
+ 8|
+ 9|⏺ Bash(rm -rf build && cargo build)
+   ^ 0-1 fg=4eba65
+   ^ 2-6 bold
+10|  ⎿  Running…
+   ^ 5-13 fg=999999
+11|
+12|⏺ Bash(rm -rf build && cargo build)
+   ^ 0-1 fg=4eba65
+   ^ 2-6 bold
+13|  ⎿  Removed build/
+14|     Compiling donut v0.1.0
+15|     Finished `dev` profile [unoptimized] target(s)
+   ^ 5-13 fg=b5bd68 bold
+16|
+17|⏺ Done: the build directory was removed and the project rebuilt.
+   ^ 0-1 fg=4eba65
+18|
+19|
+20|
+21|
+22|
+23|

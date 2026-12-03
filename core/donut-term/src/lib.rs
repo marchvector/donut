@@ -106,23 +106,44 @@ pub struct Terminal {
     term: Term<Listener>,
     parser: Processor<StdSyncHandler>,
     outbox: Arc<Mutex<Outbox>>,
+    /// The start of a UTF-8 character cut off at the end of the last `feed` (at most 3 bytes).
+    utf8_tail: Vec<u8>,
 }
 
 impl Terminal {
     pub fn new(cols: u16, rows: u16, scrollback: usize) -> Self {
         let outbox = Arc::new(Mutex::new(Outbox::default()));
         let config = Config { scrolling_history: scrollback.min(100_000), ..Config::default() };
-        let size = Size { cols: cols.clamp(1, Self::MAX_COLS) as usize, rows: rows.clamp(1, Self::MAX_ROWS) as usize };
+        let size = Size { cols: cols.clamp(Self::MIN_COLS, Self::MAX_COLS) as usize, rows: rows.clamp(1, Self::MAX_ROWS) as usize };
         Terminal {
             term: Term::new(config, &size, Listener(outbox.clone())),
             parser: Processor::new(),
             outbox,
+            utf8_tail: Vec::new(),
         }
     }
 
     /// Feed bytes from the remote; returns replies to write back plus title/bell changes.
+    ///
+    /// A character split across two feeds (a TCP segment or mosh frame boundary) is held back
+    /// until it is complete: vte 0.15 drops the byte after a split character when the next feed
+    /// also ends mid-character (`"· ∑"` fed as `[.. C2] [B7 20 E2] [88 91 ..]` loses the space).
     pub fn feed(&mut self, bytes: &[u8]) -> FeedResult {
-        self.parser.advance(&mut self.term, bytes);
+        let mut rest = bytes;
+        if !self.utf8_tail.is_empty() {
+            let need = utf8_len(self.utf8_tail[0]) - self.utf8_tail.len();
+            let take = rest.iter().take(need).take_while(|&&b| is_continuation(b)).count();
+            self.utf8_tail.extend_from_slice(&rest[..take]);
+            rest = &rest[take..];
+            // Complete, or cut short by a byte that isn't a continuation (vte prints U+FFFD).
+            if take == need || !rest.is_empty() {
+                let tail = std::mem::take(&mut self.utf8_tail);
+                self.parser.advance(&mut self.term, &tail);
+            }
+        }
+        let keep = incomplete_utf8_suffix(rest);
+        self.parser.advance(&mut self.term, &rest[..rest.len() - keep]);
+        self.utf8_tail.extend_from_slice(&rest[rest.len() - keep..]);
         let mut out = self.outbox.lock().unwrap();
         FeedResult {
             reply: std::mem::take(&mut out.reply),
@@ -134,10 +155,14 @@ impl Terminal {
     /// Largest grid we will build, whatever a remote asks for (a 65535x65535 request would try
     /// to allocate ~100 GB).
     pub const MAX_COLS: u16 = 1000;
+    /// Narrowest grid: a wide char needs two columns. At one, alacritty_terminal 0.26 panics on
+    /// printing one (index out of bounds) and loops allocating without bound when a grid
+    /// holding one is resized to one column (a view laid out at zero width asks for that).
+    pub const MIN_COLS: u16 = 2;
     pub const MAX_ROWS: u16 = 500;
 
     pub fn resize(&mut self, cols: u16, rows: u16) {
-        let cols = cols.clamp(1, Self::MAX_COLS) as usize;
+        let cols = cols.clamp(Self::MIN_COLS, Self::MAX_COLS) as usize;
         let rows = rows.clamp(1, Self::MAX_ROWS) as usize;
         self.term.resize(Size { cols, rows });
     }
@@ -229,9 +254,9 @@ impl Terminal {
             let mut runs: Vec<Run> = Vec::new();
             for col in 0..cols {
                 let cell = &grid[line][Column(col)];
-                if cell.flags.contains(Flags::WIDE_CHAR_SPACER)
-                    || cell.flags.contains(Flags::LEADING_WIDE_CHAR_SPACER)
-                {
+                // The right half of a wide char is drawn by the char itself. The cell left empty
+                // when a wide char wrapped early is a blank, so every column belongs to a run.
+                if cell.flags.contains(Flags::WIDE_CHAR_SPACER) {
                     continue;
                 }
                 let mut fg = palette::resolve(cell.fg, colors, true);
@@ -239,7 +264,9 @@ impl Terminal {
                 if cell.flags.contains(Flags::INVERSE) {
                     std::mem::swap(&mut fg, &mut bg);
                 }
-                let ch = if cell.flags.contains(Flags::HIDDEN) { ' ' } else { cell.c };
+                // A tab leaves '\t' in its first cell; drawn as text it would jump to a tab stop.
+                let blank = cell.flags.intersects(Flags::HIDDEN | Flags::LEADING_WIDE_CHAR_SPACER);
+                let ch = if blank || cell.c.is_control() || bidi_control(cell.c) { ' ' } else { cell.c };
                 let style = Run {
                     col: col as u16,
                     text: String::new(),
@@ -260,7 +287,7 @@ impl Terminal {
                     }
                 }
                 if let Some(zw) = cell.zerowidth() {
-                    runs.last_mut().unwrap().text.extend(zw.iter());
+                    runs.last_mut().unwrap().text.extend(zw.iter().filter(|c| !bidi_control(**c)));
                 }
             }
             rows.push(runs);
@@ -284,6 +311,39 @@ impl Terminal {
 /// Visible text for titles: no C0/C1 controls, no bidi overrides or zero-width tricks.
 fn printable(c: char) -> bool {
     !c.is_control() && !matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}')
+}
+
+/// Bidi embedding/override/isolate/mark controls. A cell grid has no bidi; handed to a text
+/// engine (Core Text, Skia) inside a run they would reorder glyphs off their cells, letting a
+/// remote draw `exe.txt` as `txt.exe`.
+fn bidi_control(c: char) -> bool {
+    matches!(c, '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+}
+
+fn is_continuation(b: u8) -> bool {
+    (0x80..0xC0).contains(&b)
+}
+
+/// Length of the UTF-8 sequence a lead byte starts (1 for ASCII and invalid leads).
+fn utf8_len(lead: u8) -> usize {
+    match lead {
+        0xC2..=0xDF => 2,
+        0xE0..=0xEF => 3,
+        0xF0..=0xF4 => 4,
+        _ => 1,
+    }
+}
+
+/// Bytes at the end of `b` that start a UTF-8 character but don't finish it.
+fn incomplete_utf8_suffix(b: &[u8]) -> usize {
+    for k in 1..=b.len().min(3) {
+        let byte = b[b.len() - k];
+        if is_continuation(byte) {
+            continue;
+        }
+        return if utf8_len(byte) > k { k } else { 0 };
+    }
+    0
 }
 
 fn sanitize_paste(text: &str) -> String {
@@ -381,6 +441,36 @@ mod tests {
         let mut title = Terminal::new(10, 2, 0);
         let r = title.feed("\x1b]0;evil\u{202E}gpj.exe\u{200B}x\x07".as_bytes());
         assert_eq!(r.title.as_deref(), Some("evilgpj.exex"));
+    }
+
+    #[test]
+    fn utf8_split_across_feeds() {
+        let text = "x · ∑ y 日本 😀!";
+        for n in 1..=5 {
+            let mut t = Terminal::new(20, 1, 0);
+            for chunk in text.as_bytes().chunks(n) {
+                t.feed(chunk);
+            }
+            assert_eq!(t.text()[0], text, "{n}-byte chunks");
+        }
+        // A cut-off character followed by something else is one U+FFFD, the rest survives.
+        let mut t = Terminal::new(20, 1, 0);
+        t.feed(b"a\xE2\x88");
+        t.feed(b"b\xF0");
+        t.feed(b"\x1b[1mc");
+        assert_eq!(t.text()[0], "a\u{FFFD}b\u{FFFD}c");
+    }
+
+    #[test]
+    fn one_column_is_two() {
+        let mut t = Terminal::new(1, 3, 10);
+        t.feed("日".as_bytes()); // panicked inside alacritty at 1 column
+        assert_eq!((t.cols(), t.text()[0].as_str()), (2, "日"));
+        let mut t = Terminal::new(10, 3, 10);
+        t.feed("a日b".as_bytes());
+        t.resize(1, 3); // looped allocating gigabytes at 1 column
+        assert_eq!(t.cols(), 2);
+        assert_eq!(t.text()[0], "b", "reflow keeps the cursor line; a and 日 went to history");
     }
 
     #[test]

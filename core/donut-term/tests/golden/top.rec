@@ -1,0 +1,9 @@
+donut-rec 1 80 24
+o 45
+[?1049h[1;24r(B[m[4l[?7h[?1034h[?1h=o 694
+[H[2JProcesses: 1925 total, 5 running, 1920 sleeping, 7497 threads[1;72H07:57:18[2dLoad Avg: 26.34, 27.23, 17.96  CPU usage: 26.20% user, 23.50% sys, 50.28% idle[3dSharedLibs: 969M resident, 106M data, 111M linkedit.[4dMemRegions: 434650 total, 11G resident, 250M private, 3617M shared.[5dPhysMem: 46G used (4443M wired, 12G compressor), 665M unused.[6dVM: 870T vsize, 57G framework vsize, 4(0) swapins, 32(0) swapouts.[7dNetworks: packets: 52685859/164G in, 27658956/137G out.[8dDisks: 31793517/759G read, 15476526/526G written.[10d(B[0;7mPID[10;13H(B[mCOMMAND[10;31H%CPU[41GTIME[10;55H#TH[65GSTATE[11d33369[13Gsleep[11;31H0.0[41G00:00.00[55G1[11;65Hsleepingm first
+o 236
+[1;14H44[1;24H4[1;37H4[1;51H531[78G20[2;12H4.79, 26.90[29G0[2;44H3.79[2;56H12.54[68G63.66[4;13H3097 total, 89M resident, 250M private, 3621[2P[5;11H7[5;23H8[5;50H539[6;7H8[7;24H7370[7;41H60034[8;14H26[8;34H30[11;73Ho 133
+[1;15H3[1;24H3[1;53H5[79G1[2;43H18.64[2;56H9.29% sys, 72.[2P[4;13H0 total, 0B[4P[5;52H1[7;25H689[7;43H330[8;35H4[11;73Hm refreshed
+o 23
+[24;1H[?1049l[?1l>m quit

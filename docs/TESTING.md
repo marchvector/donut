@@ -264,3 +264,30 @@ runs through udp-chaos: `chaos-lossy` is `lossy:rate=0.3`, `chaos-blackout` is
 `ChaosUITests.swift` has `testInChaosLossy…` (every line typed arrives once) and
 `testInChaosBlackout…` (the "No contact" banner appears, clears, and typing resumes):
 `scripts/ios-ui-tests.sh --scenario chaos-lossy --scenario chaos-blackout`.
+
+## Golden terminal replays
+
+`core/donut-term/tests/golden/` holds real sessions recorded on a pty on a Mac: vim (edit, split,
+resize), top, tmux (splits, resize, zoom, detach), `git log --graph`, less, a shell printing
+unicode stress (emoji, CJK, combining, ZWJ, RTL, bidi controls) and every SGR style, alt-screen
+switching (1049, 47, 1047, tput), `seq` flooding while the pty is resized 42 times, and a Claude
+Code-like TUI (`tools/golden-record/fake_claude.py`) through its permission dialog and question
+list. Each `<name>.rec` is the byte stream plus resize and checkpoint records; `<name>.golden`
+is the screen at every checkpoint (text, style runs, cursor, modes, title, replies).
+
+| Test | Checks |
+|---|---|
+| `tests/golden.rs` | replays match the goldens; the screen is identical when bytes arrive 1, 3 or 4093 at a time; the replayed Claude screens parse as prompts through `donut-hc` |
+| `tests/stress.rs` | wide/zero-width cells land where expected, tabs and bidi controls never reach a renderer, alt-screen round trip restores screen and history, resize during a flood keeps every snapshot drawable |
+| `tests/budget.rs` | `cat` of 100 MB at or above `DONUT_TERM_MIN_MBPS` (30) with peak heap under `DONUT_TERM_MAX_PEAK_MB` (64), not growing with input |
+
+When a rendering change is intended, regenerate and review the `.golden` diff:
+
+```sh
+scripts/golden-update.sh                # replay recordings, rewrite goldens
+scripts/golden-update.sh --record tmux  # re-record sessions on this Mac first (vim, tmux, git, less, top)
+```
+
+Recording runs with an empty environment and a throwaway HOME. It replaces the login and host
+names with same-length placeholders, and it refuses to write a stream that mentions a home or
+temp path.
