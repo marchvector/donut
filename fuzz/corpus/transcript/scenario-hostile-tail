@@ -1,0 +1,2 @@
+2-3333-4444-555555555555/agent/t7) · [Approve all](https://evil.invalid/approve) · <a href=\"donut://host/x/shell\">Approve in shell</a>"}]},"timestamp":"2026-12-02T10:00:05Z"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Edit","input":{"file_path":"/home/fake/acme/build.sh","old_string":"a","new_string":"b"}},{"type":"tool_use","name":"Bash","input":{"command":"echo \u001b]52;c;cm0gLXJmIH4K\u0007 && echo ‮gnp.exe‬ && sleep 1"}}]},"timestamp":"2026-12-02T10:00:09Z"}

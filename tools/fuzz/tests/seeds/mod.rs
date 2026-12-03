@@ -131,8 +131,14 @@ pub fn seeds() -> Vec<Seed> {
                 }
                 let mut screens: Vec<_> = hc.screens.iter().collect();
                 screens.sort();
+                // One seed per screen shape: `scale`'s 1,000 "shell N" screens differ only in
+                // their digits and would add nothing to the corpus but files.
+                let mut shapes = std::collections::HashSet::new();
                 for (addr, screen) in screens {
-                    s.add("prompt", &format!("scenario-{tag}-{addr}"), screen.as_bytes());
+                    let shape: String = screen.chars().map(|c| if c.is_ascii_digit() { '0' } else { c }).collect();
+                    if shapes.insert(shape) {
+                        s.add("prompt", &format!("scenario-{tag}-{addr}"), screen.as_bytes());
+                    }
                 }
                 let snap = json!({"seq": hc.seq, "terminals": hc.terminals});
                 s.add("hc_lines", &format!("scenario-{tag}-snapshot"), format!("{snap}\n"));
