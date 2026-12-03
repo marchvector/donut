@@ -165,6 +165,9 @@ struct EditorScreen: View {
     @State private var text = ""
     @State private var original = ""
     @State private var openedModified: UInt32?
+    /// The file the editor really opened (symlinks followed): saves go there, and only while
+    /// the path still leads there, so a link re-pointed mid-edit can't redirect the save.
+    @State private var openedTarget: String?
     @State private var state: LoadState = .loading
     @State private var saving = false
     @State private var conflict = false
@@ -213,8 +216,11 @@ struct EditorScreen: View {
     private func load() async {
         do {
             guard let files = controller.files else { return }
-            let data = try await files.read(path: entry.path)
-            openedModified = try? await files.stat(path: entry.path).modified
+            // Resolve first and read that file, so what is shown is what a save would replace.
+            let target = (try? await files.realPath(path: entry.path)) ?? entry.path
+            let data = try await files.read(path: target)
+            openedModified = try? await files.stat(path: target).modified
+            openedTarget = target
             if let s = String(data: data, encoding: .utf8), !data.contains(0) {
                 text = s; original = s; state = .text
             } else {
@@ -237,7 +243,7 @@ struct EditorScreen: View {
                 conflict = true
                 return
             }
-            try await files.write(path: entry.path, data: Data(text.utf8))
+            try await files.writeOpened(path: entry.path, opened: openedTarget ?? entry.path, data: Data(text.utf8))
             original = text
             openedModified = try? await files.stat(path: entry.path).modified
         } catch {

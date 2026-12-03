@@ -11,6 +11,9 @@ pub enum SftpError {
     Remote(String),
     #[error("{path} is {size} bytes; the editor opens files up to {limit} bytes")]
     TooLarge { path: String, size: u64, limit: u64 },
+    /// The file moved under the editor (a symlink re-pointed since it was opened).
+    #[error("{0}")]
+    Retargeted(String),
     #[error(transparent)]
     Ssh(#[from] donut_ssh::SshError),
 }
@@ -224,6 +227,29 @@ impl Sftp {
             let _ = self.s.remove_file(&tmp).await;
         }
         Ok(renamed?)
+    }
+
+    /// The absolute path `path` resolves to, symlinks followed (what an editor really opened).
+    pub async fn canonical(&self, path: &str) -> Result<String, SftpError> {
+        Ok(self.s.canonicalize(path).await?)
+    }
+
+    /// Save an editor's file: `write_atomic` to `opened` (the [`canonical`](Self::canonical) path
+    /// read when the file was opened), and only while `path` still resolves there. A symlink
+    /// re-pointed since opening is refused, never followed to its new target, so an edit can't
+    /// land in a file the user never opened.
+    pub async fn write_opened(&self, path: &str, opened: &str, data: &[u8]) -> Result<(), SftpError> {
+        let now = match self.s.canonicalize(path).await {
+            Ok(p) => p,
+            // Gone since it was opened: recreate it only where it was, never through a link.
+            Err(_) if path == opened => path.to_owned(),
+            Err(e) => return Err(e.into()),
+        };
+        if now != opened {
+            let name = path.trim_end_matches('/').rsplit('/').next().unwrap_or(path);
+            return Err(SftpError::Retargeted(format!("{name} now points to {now}, not the file you opened ({opened}); not saving")));
+        }
+        self.write_atomic(opened, data).await
     }
 
     pub async fn mkdir(&self, path: &str) -> Result<(), SftpError> {

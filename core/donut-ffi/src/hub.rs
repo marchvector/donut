@@ -97,15 +97,31 @@ fn org_snapshot(doc: &donut_org::TeamsDoc, terms: &[donut_hc::HcTerminal]) -> Or
     let mut tops: Vec<String> = doc.companies().into_iter().map(|c| c.root).collect();
     tops.extend(doc.unassigned().into_iter().map(str::to_owned));
     for top in &tops {
-        for t in doc.subtree_of(top) {
+        // One walk per tree: each team's own counts, then added up into its parents (a team
+        // per subtree walk was quadratic, and a hostile 20 000-deep org never finished).
+        let walk = doc.walk(top);
+        let company = doc.company_of_team(top);
+        let mut sums: Vec<donut_org::Rollup> = walk.iter().map(|(t, _)| doc.rollup(&[t], &status)).collect();
+        for i in (1..walk.len()).rev() {
+            if let Some(p) = walk[i].1 {
+                let (seats, counts) = (sums[i].seats, sums[i].counts.clone());
+                sums[p].seats += seats;
+                for (b, n) in counts {
+                    *sums[p].counts.entry(b).or_default() += n;
+                }
+            }
+        }
+        let mut depth: Vec<u32> = Vec::with_capacity(walk.len());
+        for (i, (t, parent)) in walk.iter().enumerate() {
+            depth.push(parent.map_or(0, |p| depth[p] + 1));
             let team = doc.team(t).unwrap();
-            let r = doc.rollup(&doc.subtree_of(t), &status);
+            let r = &sums[i];
             teams.push(OrgTeam {
-                id: t.into(),
+                id: (*t).into(),
                 about: team.about.clone(),
                 parent: team.parent.clone().filter(|p| doc.team(p).is_some()),
-                company: doc.company_of_team(t),
-                depth: doc.ancestors(t).len() as u32,
+                company: company.clone(),
+                depth: depth[i],
                 lead: doc.effective_lead(t).and_then(|l| doc.member(&l.member).map(|m| m.display_name().to_owned())),
                 seats: r.seats,
                 working: r.count(Bucket::Working),
@@ -341,7 +357,7 @@ impl HcHub {
                     name: t.display_name(),
                     state: if st.state.is_empty() { "idle".into() } else { st.state },
                     blocked_kind: st.kind,
-                    message: st.msg,
+                    message: st.msg.map(|m| donut_hc::shown(&m, donut_hc::MAX_NAME)).filter(|m| !m.is_empty()),
                     cwd: t.cwd.clone(),
                     turn: t.turn,
                     status_ms: t.status_ms,
