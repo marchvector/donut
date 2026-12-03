@@ -13,9 +13,11 @@
 
 mod builtin;
 mod eval;
+pub mod fleet;
 mod spec;
 
 pub use builtin::{builtins, is_builtin, user_layouts};
+pub use fleet::{fleet, Fleet, FleetHost, FleetItem, HostInput, HostState};
 pub use eval::{cwds, evaluate, evaluate_table, machine_of, matches, status_word, Context, Group, Item, View, MAX_GROUPS, MAX_ITEMS};
 pub use spec::{
     depth, is_id, parse_doc, parse_group_by, parse_spec, parse_value, printable, Card, Filter, GroupBy, LayoutSpec, Sort, SpecError, Style,

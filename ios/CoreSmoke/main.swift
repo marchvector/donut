@@ -100,6 +100,18 @@ Task {
         let repo = try await hub.render(layoutId: "repo")
         precondition(repo.groups.map(\.title) == ["No repo"], "fake cwds are not repos: \(repo.groups.map(\.title))")
         do { _ = try await hub.render(layoutId: "nope"); fatalError("unknown layout rendered") } catch DonutError.Network {}
+        // fleet leg (#6): this hub alongside a host that refuses connections and one still connecting.
+        var downWhy = ""
+        do { _ = try await SshSession.connect(target: HostTarget(host: "127.0.0.1", port: 1, user: "smoke", hostKeyPin: pin), signer: key) }
+        catch { downWhy = "\(error)" }
+        let fleet = fleetView(hosts: [
+            FleetHostInput(id: "down", label: "Down", state: .unreachable, problem: downWhy, hub: nil),
+            FleetHostInput(id: "slow", label: "Slow", state: .connecting, problem: nil, hub: nil),
+            FleetHostInput(id: "smoke", label: "Smoke", state: .live, problem: nil, hub: hub),
+        ])
+        precondition(fleet.needsYouTotal == 2 && fleet.needsYou.allSatisfy { $0.hostLabel == "Smoke" && $0.item.blocked },
+                     "\(fleet.needsYou.map { ($0.hostLabel, $0.item.address) })")
+        precondition((fleet.live, fleet.connecting, fleet.unreachable) == (1, 1, 1) && fleet.hosts.map(\.label) == ["Down", "Slow", "Smoke"])
         hub.close()
         print("hub: \(agents.count) agents, needs-you \(hub.needsYou()), peek ok, \(cat.layouts.count) layouts")
 
