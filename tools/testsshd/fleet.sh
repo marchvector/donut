@@ -9,7 +9,7 @@
 #          pin-of=OTHER           the manifest's "pin" is OTHER's (what the app pinned), while
 #                                 "presented" is what this server really shows (a key change)
 #   With no SPEC, the standard set: good, second, keychanged, rejectkeys, nohc, nomosh,
-#   unreachable, flaky.
+#   unreachable, flaky, ipv6, captive, slowssh.
 #
 # Manifest (one JSON array, on stdout and in FILE):
 #   [{"name": "good", "port": 40123, "pin": "SHA256:…", "presented": "SHA256:…", "flags": [...]}, …]
@@ -38,6 +38,9 @@ if [ ${#specs[@]} -eq 0 ]; then
     "nomosh:--no-mosh"
     "unreachable:closed"
     "flaky:--drop-after=20"
+    "ipv6:--bind=::1"
+    "captive:--captive=http"
+    "slowssh:--handshake-delay=30"
   )
 fi
 
@@ -75,7 +78,7 @@ for spec in "${specs[@]}"; do
   "$bin" --port 0 --sandbox "$work/$name-files" ${args[@]+"${args[@]}"} >"$log" 2>"$work/$name.err" & pids+=($!)
   for _ in $(seq 100); do grep -q '^pin ' "$log" 2>/dev/null && break; sleep 0.1; done
   grep -q '^pin ' "$log" || { echo "fleet: $name did not start: $(cat "$work/$name.err")" >&2; exit 1; }
-  printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$(sed -n 's/^listening 127.0.0.1://p' "$log")" "$(sed -n 's/^pin //p' "$log")" "$flags" "$of" >>"$rows"
+  printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$(sed -n 's/^listening .*://p' "$log")" "$(sed -n 's/^pin //p' "$log")" "$flags" "$of" >>"$rows"
 done
 # Closed ports last, once every server holds its own: a free port nothing will bind.
 for name in "${closed_names[@]:-}"; do

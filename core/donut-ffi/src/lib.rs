@@ -102,6 +102,11 @@ impl From<SshError> for DonutError {
             SshError::AuthRejected { user } => DonutError::AuthRejected { user },
             SshError::BadKey(m) | SshError::Signer(m) => DonutError::Key { message: m },
             SshError::Protocol(m) => DonutError::Network { message: m },
+            e @ (SshError::Unresolvable { .. }
+            | SshError::ConnectTimeout { .. }
+            | SshError::Unreachable { .. }
+            | SshError::NotSsh { .. }
+            | SshError::HandshakeTimeout { .. }) => DonutError::Network { message: e.to_string() },
             SshError::Closed => DonutError::Closed,
         }
     }
@@ -286,9 +291,8 @@ fn to_key(k: &TermKey) -> Option<donut_term::Key> {
 
 #[derive(uniffi::Object)]
 pub struct SshSession {
+    /// mosh's UDP goes to the address this reached ([`donut_ssh::Session::peer_addr`]).
     inner: Arc<donut_ssh::Session>,
-    /// The host as the user named it; mosh's UDP goes to the same place.
-    host: String,
 }
 
 #[uniffi::export]
@@ -301,7 +305,6 @@ impl SshSession {
         signer: Arc<dyn DeviceSigner>,
     ) -> Result<Arc<SshSession>, DonutError> {
         on_runtime(async move {
-            let host = target.host.clone();
             let t = donut_ssh::Target {
                 host: target.host,
                 port: target.port,
@@ -309,7 +312,7 @@ impl SshSession {
                 host_key_pin: target.host_key_pin,
             };
             let session = donut_ssh::Session::connect(&t, &SignerBridge(signer)).await?;
-            Ok(Arc::new(SshSession { inner: Arc::new(session), host }))
+            Ok(Arc::new(SshSession { inner: Arc::new(session) }))
         })
         .await
     }
@@ -350,7 +353,7 @@ impl SshSession {
         command: Option<String>,
         observer: Arc<dyn TerminalObserver>,
     ) -> Result<Arc<TerminalSession>, DonutError> {
-        let (s, host) = (self.inner.clone(), self.host.clone());
+        let s = self.inner.clone();
         on_runtime(async move {
             let out = s.exec(&donut_mosh::server_command(command.as_deref())).await?;
             let text = String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
@@ -361,11 +364,10 @@ impl SshSession {
                     format!("mosh-server did not start: {}", text.trim())
                 },
             })?;
-            let addr = tokio::net::lookup_host((host.as_str(), info.port))
-                .await
-                .map_err(|e| DonutError::Network { message: e.to_string() })?
-                .next()
-                .ok_or_else(|| DonutError::Network { message: format!("cannot resolve {host}") })?;
+            // The address SSH reached, not a fresh lookup: `-s` binds mosh-server to the address
+            // the SSH connection came in on, and a name with both A and AAAA records could
+            // resolve to the other family (or fail to resolve at all on a flaky DNS).
+            let addr = std::net::SocketAddr::new(s.peer_addr().ip(), info.port);
             let client = donut_mosh::MoshClient::connect(addr, &info.key, cols, rows)
                 .await
                 .map_err(|e| DonutError::Network { message: e.to_string() })?;

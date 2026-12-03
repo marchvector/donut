@@ -87,7 +87,7 @@ for sc in "${scenarios[@]}"; do
   target/debug/donut-testsshd --port 0 "${sshd_args[@]}" >"$log" 2>&1 & spid=$!; pids+=($spid)
   for _ in $(seq 100); do grep -q '^pin ' "$log" 2>/dev/null && break; sleep 0.1; done
   pin=$(sed -n 's/^pin //p' "$log")
-  port=$(sed -n 's/^listening 127.0.0.1://p' "$log")
+  port=$(sed -n 's/^listening .*://p' "$log")
   sandbox=$(sed -n 's/^scenario [^ ]* sandbox //p' "$log")
   [ -n "$pin" ] || { echo "testsshd ($sc) did not start"; cat "$log"; exit 1; }
   echo "== scenario $sc (port $port)"

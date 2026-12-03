@@ -1,94 +1,14 @@
 //! The real donut-testsshd binary, driven over SSH by the app's own donut-ssh client: the
 //! multi-server behaviour flags (#18), scenario-driven hc and git (#17), and --mosh-chaos (#19).
 
-use std::io::BufRead;
-use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+mod common;
+
+use std::process::Command;
 use std::time::Duration;
 
-use donut_ssh::{DeviceSigner, PtyEvent, Session, SshError, Target};
-use p256::ecdsa::{signature::Signer as _, Signature, SigningKey};
-use russh::keys::ssh_key::public::{EcdsaPublicKey, KeyData};
-use russh::keys::PublicKey;
+use common::{start, tmp, Server, Signer};
+use donut_ssh::{PtyEvent, Session, SshError};
 use serde_json::{json, Value};
-
-struct Signer(SigningKey);
-
-impl Signer {
-    fn new() -> Signer {
-        let mut b = [7u8; 32];
-        b[0] = 1;
-        Signer(SigningKey::from_bytes(&b.into()).unwrap())
-    }
-}
-
-impl DeviceSigner for Signer {
-    fn public_key_openssh(&self) -> String {
-        let point = self.0.verifying_key().to_encoded_point(false);
-        PublicKey::new(KeyData::Ecdsa(EcdsaPublicKey::from_sec1_bytes(point.as_bytes()).unwrap()), "test").to_openssh().unwrap()
-    }
-    fn sign_der(&self, data: Vec<u8>) -> Result<Vec<u8>, String> {
-        let sig: Signature = self.0.sign(&data);
-        Ok(sig.to_der().as_bytes().to_vec())
-    }
-}
-
-/// A running testsshd we started (killed by PID on drop).
-struct Server {
-    child: Child,
-    port: u16,
-    pin: String,
-    sandbox: PathBuf,
-}
-
-impl Drop for Server {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-        let _ = std::fs::remove_dir_all(&self.sandbox);
-    }
-}
-
-fn tmp(tag: &str) -> PathBuf {
-    let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().subsec_nanos();
-    std::env::temp_dir().join(format!("donut-testsshd-it-{}-{tag}-{n}", std::process::id()))
-}
-
-fn start(tag: &str, args: &[&str]) -> Server {
-    let sandbox = tmp(tag);
-    let mut child = Command::new(env!("CARGO_BIN_EXE_donut-testsshd"))
-        .args(["--port", "0", "--sandbox", sandbox.to_str().unwrap()])
-        .args(args)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
-    let mut lines = std::io::BufReader::new(child.stdout.take().unwrap()).lines();
-    let (mut port, mut pin) = (0, String::new());
-    for l in lines.by_ref() {
-        let l = l.unwrap();
-        if let Some(p) = l.strip_prefix("listening 127.0.0.1:") {
-            port = p.parse().unwrap();
-        }
-        if let Some(p) = l.strip_prefix("pin ") {
-            pin = p.to_owned();
-            break;
-        }
-    }
-    assert!(port != 0 && !pin.is_empty(), "testsshd {args:?} did not start");
-    // Keep draining stdout so the server never blocks on a full pipe.
-    std::thread::spawn(move || for _ in lines {});
-    Server { child, port, pin, sandbox }
-}
-
-impl Server {
-    fn target(&self, pin: &str) -> Target {
-        Target { host: "127.0.0.1".into(), port: self.port, user: "tester".into(), host_key_pin: Some(pin.to_owned()) }
-    }
-    async fn connect(&self) -> Result<Session, SshError> {
-        Session::connect(&self.target(&self.pin), &Signer::new()).await
-    }
-}
 
 const FIXTURE_PIN_OF: &str = "default";
 
