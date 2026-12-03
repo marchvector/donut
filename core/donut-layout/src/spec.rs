@@ -40,7 +40,7 @@ pub struct LayoutSpec {
     pub card: Card,
     /// Screen lines a `tail` card shows (1..=50).
     pub tail_lines: u32,
-    /// Show canonical groups with no items (status columns for a board).
+    /// Show canonical groups with no items (status groups or board lanes).
     pub empty_groups: bool,
 }
 
@@ -74,6 +74,8 @@ pub enum GroupBy {
     None,
     /// The status state: blocked, working, idle, done, error (then finished/lost terminals).
     Status,
+    /// Kanban lanes: blocked, working, idle/done, error (see `board::Lane`).
+    Lane,
     /// The value of one hc label; terminals without it fall in a "no <key>" group.
     Label(String),
     /// The hc machine: the address prefix (`lab-box/t9`), or this host.
@@ -263,18 +265,19 @@ pub fn parse_spec(v: &Value, path: &str) -> Result<LayoutSpec, SpecError> {
     Ok(LayoutSpec { id: raw.id, name, description, style, filter, group_by, sort, card, tail_lines, empty_groups: raw.empty_groups.unwrap_or(false) })
 }
 
-/// `none | status | label:<key> | machine | team | repo`.
+/// `none | status | lane | label:<key> | machine | team | repo`.
 pub fn parse_group_by(s: &str) -> Result<GroupBy, String> {
     Ok(match s {
         "none" => GroupBy::None,
         "status" => GroupBy::Status,
+        "lane" => GroupBy::Lane,
         "machine" => GroupBy::Machine,
         "team" => GroupBy::Team,
         "repo" => GroupBy::Repo,
         _ => match s.strip_prefix("label:") {
             Some(k) if is_label_key(k) => GroupBy::Label(k.to_owned()),
             Some(_) => return Err("label key must be 1-64 printable characters".into()),
-            None => return Err(format!("unknown group_by {:?} (none, status, label:<key>, machine, team, repo)", clip(s))),
+            None => return Err(format!("unknown group_by {:?} (none, status, lane, label:<key>, machine, team, repo)", clip(s))),
         },
     })
 }
@@ -399,6 +402,7 @@ impl GroupBy {
         match self {
             GroupBy::None => "none".into(),
             GroupBy::Status => "status".into(),
+            GroupBy::Lane => "lane".into(),
             GroupBy::Label(k) => format!("label:{k}"),
             GroupBy::Machine => "machine".into(),
             GroupBy::Team => "team".into(),

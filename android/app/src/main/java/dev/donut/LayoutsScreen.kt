@@ -19,6 +19,7 @@ import uniffi.donut_ffi.BubbleKind
 import uniffi.donut_ffi.LayoutCard
 import uniffi.donut_ffi.LayoutCatalog
 import uniffi.donut_ffi.LayoutItem
+import uniffi.donut_ffi.LayoutStyle
 import uniffi.donut_ffi.LayoutView
 
 /**
@@ -66,7 +67,14 @@ fun LayoutsScreen(hub: HubController, onAttach: (String) -> Unit, onBack: () -> 
             },
         )
     }) { pad ->
-        LazyColumn(Modifier.padding(pad)) {
+        val board = view
+        if (board != null && error == null && board.style == LayoutStyle.BOARD) {
+            Column(Modifier.padding(pad)) {
+                catalog?.problem?.let { p -> Text(p, Modifier.padding(16.dp, 4.dp), color = Color(0xFFFFA500)) }
+                board.problem?.let { p -> Text(p, Modifier.padding(16.dp, 4.dp), style = MaterialTheme.typography.bodySmall) }
+                LayoutBoard(hub, board, onAttach)
+            }
+        } else LazyColumn(Modifier.padding(pad)) {
             catalog?.problem?.let { p -> item { ListItem(headlineContent = { Text(p, color = Color(0xFFFFA500)) }) } }
             view?.problem?.let { p -> item { ListItem(headlineContent = { Text(p, style = MaterialTheme.typography.bodySmall) }) } }
             val v = view
@@ -107,9 +115,7 @@ private fun LayoutCardItem(hub: HubController, i: LayoutItem, card: LayoutCard, 
     if (card == LayoutCard.TAIL || (card == LayoutCard.CHAT && i.hasTranscript)) {
         LaunchedEffect(revision) {
             detail = if (card == LayoutCard.TAIL) {
-                hub.readScreen(i.address, tailLines)?.let { text ->
-                    text.lines().dropLastWhile { it.isBlank() }.takeLast(tailLines.toInt()).joinToString("\n")
-                } ?: "Couldn't read the screen."
+                hub.screenTail(i.address, tailLines) ?: "Couldn't read the screen."
             } else {
                 runCatching { hub.transcript(i.address) }.getOrNull()
                     ?.lastOrNull { it.kind != BubbleKind.TOOL }?.text ?: "Couldn't read the conversation."
@@ -139,12 +145,12 @@ private fun LayoutCardItem(hub: HubController, i: LayoutItem, card: LayoutCard, 
     )
 }
 
-private fun statusLine(i: LayoutItem) = buildString {
+internal fun statusLine(i: LayoutItem) = buildString {
     append(if (i.blocked) "blocked · ${i.blockedKind ?: "needs input"}" else i.state)
     i.message?.takeIf { it.isNotEmpty() }?.let { append(" · $it") }
 }
 
-private fun metricsLine(i: LayoutItem) = buildString {
+internal fun metricsLine(i: LayoutItem) = buildString {
     append("${i.state} · turn ${i.turn}")
     i.statusMs?.let { ms ->
         val s = (System.currentTimeMillis() - ms.toLong()).coerceAtLeast(0) / 1000
@@ -152,7 +158,7 @@ private fun metricsLine(i: LayoutItem) = buildString {
     }
 }
 
-private fun stateColor(state: String) = when (state) {
+internal fun stateColor(state: String) = when (state) {
     "blocked" -> Color(0xFFFFA500)
     "working" -> Color(0xFF4CAF50)
     "error", "lost" -> Color.Red

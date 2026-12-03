@@ -3,7 +3,8 @@
 A layout is a declarative view over the hc terminal table: which terminals to show, how to group
 and order them, and what each card shows. One evaluator (`core/donut-layout`) serves iOS and
 Android, so a layout looks the same on both. The host screen's **Layouts** link opens a picker
-and a generic grouped renderer that draws any layout.
+and a generic grouped renderer that draws any layout; `board` layouts get a column renderer
+(see [Kanban](#kanban)).
 
 ```
 hc table ──► filter ──► sort ──► group ──► View { groups: [ { title, items: [...] } ] }
@@ -75,11 +76,11 @@ error refuses the whole doc**; the picker then shows the built-ins and says why,
 | `description` | none | 1-200 printable characters |
 | `style` | `list` | `list`, `board` (groups as columns), `grid` (cards in a grid), `focus` (one at a time). A hint: renderers without that style draw a grouped list |
 | `filter` | everything live | see below |
-| `group_by` | `none` | `none`, `status`, `label:<key>`, `machine`, `team`, `repo` |
+| `group_by` | `none` | `none`, `status`, `lane`, `label:<key>`, `machine`, `team`, `repo` |
 | `sort` | `status` | `status` (blocked first, then most recent), `recent`, `name`, `address` |
 | `card` | `status` | `status`, `tail`, `chat`, `metrics` |
 | `tail_lines` | `5` | 1-50; lines a `tail` card shows |
-| `empty_groups` | `false` | with `group_by: status`, keep the five status groups even when empty (board columns) |
+| `empty_groups` | `false` | with `group_by: status` keep the five status groups, with `lane` the four lanes, even when empty (board columns) |
 
 ### Filter
 
@@ -101,10 +102,14 @@ Every field that is set must match (AND).
 |---|---|---|---|
 | `none` | one group, `All` | | |
 | `status` | the status word | blocked, working, idle, done, error, others, finished/lost | |
+| `lane` | Kanban lane: `Blocked`, `Working`, `Idle / Done` (idle, done, finished), `Error` (error, lost) | that order | `Other` (a status word donut doesn't know), last |
 | `label:<key>` | the label's value | by title | `No <key>`, last |
 | `machine` | hc machine | this host first, then by name | |
 | `team` | herdr-teams team of the member in the terminal (read from `teams.json` over SFTP) | by title | `No team`, last |
 | `repo` | git root of the cwd (found by looking for `.git` up the tree over SFTP; cached per connection) | by title | `No repo`, last |
+
+A group carries `attention: true` when it needs the user (the `blocked` status group or the
+`Blocked` lane); renderers set it apart.
 
 If the team org or the repositories can't be read, the view still renders (everything in the
 catch-all) and carries a `problem` the app shows.
@@ -114,7 +119,7 @@ catch-all) and carries a `problem` the app shows.
 | `card` | Shows |
 |---|---|
 | `status` | status dot, state, blocked kind and message |
-| `tail` | the last `tail_lines` lines of the screen (`HcHub.read_screen`) |
+| `tail` | the last `tail_lines` non-blank lines of the screen (`HcHub.screen_tail`: control and bidi characters stripped, 200 characters a line) |
 | `chat` | the latest transcript bubbles (`HcHub.transcript`) when hc knows the Claude session, else the status |
 | `metrics` | turn count, time since the status changed, state |
 
@@ -147,9 +152,32 @@ FFI (`core/donut-ffi/src/layouts.rs`):
 | Call | Returns |
 |---|---|
 | `HcHub.layouts()` | `LayoutCatalog { layouts: [LayoutInfo], problem }`, re-reading `donut.layouts` |
-| `HcHub.render(layout_id)` | `LayoutView { style, card, tail_lines, groups: [LayoutGroup { key, title, items: [LayoutItem] }], total, truncated, problem }` |
+| `HcHub.render(layout_id)` | `LayoutView { style, card, tail_lines, groups: [LayoutGroup { key, title, attention, items: [LayoutItem] }], total, truncated, problem }` |
+| `HcHub.screen_tail(address, lines)` | the last `lines` (1-50) non-blank screen lines, cleaned (`core/donut-ffi/src/board.rs`) |
 
 Views follow hub events: the app calls `render` again on `HubObserver.on_agents_changed`.
+
+## Kanban
+
+The built-in `kanban` layout is a board of agents in four lanes, **Blocked → Working → Idle /
+Done → Error**, empty lanes kept:
+
+```json
+{"id": "kanban", "style": "board", "filter": {"agents": true}, "group_by": "lane", "empty_groups": true,
+ "card": "tail", "tail_lines": 1}
+```
+
+| | iOS (`ios/Donut/Layouts/BoardView.swift`) | Android (`LayoutBoard.kt`) |
+|---|---|---|
+| Columns | sideways `ScrollView`, snapping to a column ~82% of the screen wide | `LazyRow` with snap fling, same width |
+| Blocked | first; orange tint, thick border, icon, the blocked kind on each card | same |
+| Card | name, state dot, machine, last non-blank screen line | same |
+| Tap | attaches (`hc attach <address>`) | same |
+| Long-press | context-menu preview of the last 20 screen lines, with Open and Peek | bottom sheet with the screen and Open |
+| Live | re-rendered at most once a second on hub events | re-rendered on hub events |
+
+Any layout with `"style": "board"` uses the same renderer, so `group_by: status` or a label works
+as a board too.
 
 ## Examples
 

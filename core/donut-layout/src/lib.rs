@@ -11,10 +11,12 @@
 //! The crate is sans IO: grouping by repo or team needs facts the table lacks, which the caller
 //! resolves and passes in a [`Context`] (see [`cwds`] for the cwds worth resolving).
 
+mod board;
 mod builtin;
 mod eval;
 mod spec;
 
+pub use board::{lane_of, read_rows, screen_tail, Lane, MAX_LINE};
 pub use builtin::{builtins, is_builtin, user_layouts};
 pub use eval::{cwds, evaluate, evaluate_table, machine_of, matches, status_word, Context, Group, Item, View, MAX_GROUPS, MAX_ITEMS};
 pub use spec::{

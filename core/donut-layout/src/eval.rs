@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use donut_hc::{HcTerminal, Table};
 
+use crate::board::{lane_of, Lane};
 use crate::spec::{printable, Card, Filter, GroupBy, LayoutSpec, Sort, Style};
 
 /// Most items one view carries; the rest are dropped (after sorting) and `truncated` is set.
@@ -50,6 +51,8 @@ pub struct Group {
     pub key: String,
     pub title: String,
     pub items: Vec<Item>,
+    /// Needs the user (the blocked status group or lane): renderers set it apart.
+    pub attention: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -121,7 +124,12 @@ pub fn evaluate<'a>(spec: &LayoutSpec, terminals: impl IntoIterator<Item = &'a H
     let mut groups: Vec<Group> = Vec::new();
     if spec.empty_groups && spec.group_by == GroupBy::Status {
         for s in CANONICAL {
-            groups.push(Group { key: format!("status:{s}"), title: title_case(s), items: vec![] });
+            groups.push(Group { key: format!("status:{s}"), title: title_case(s), items: vec![], attention: s == "blocked" });
+        }
+    }
+    if spec.empty_groups && spec.group_by == GroupBy::Lane {
+        for l in Lane::COLUMNS {
+            groups.push(Group { key: l.key().into(), title: l.title().into(), items: vec![], attention: l == Lane::Blocked });
         }
     }
     for t in hits {
@@ -129,13 +137,14 @@ pub fn evaluate<'a>(spec: &LayoutSpec, terminals: impl IntoIterator<Item = &'a H
         let i = match groups.iter().position(|g| g.key == key) {
             Some(i) => i,
             None if groups.len() + 1 < MAX_GROUPS => {
-                groups.push(Group { key, title, items: vec![] });
+                let attention = key == "status:blocked" || key == Lane::Blocked.key();
+                groups.push(Group { key, title, items: vec![], attention });
                 groups.len() - 1
             }
             None => match groups.iter().position(|g| g.key == OTHER) {
                 Some(i) => i,
                 None => {
-                    groups.push(Group { key: OTHER.into(), title: "Other".into(), items: vec![] });
+                    groups.push(Group { key: OTHER.into(), title: "Other".into(), items: vec![], attention: false });
                     groups.len() - 1
                 }
             },
@@ -176,6 +185,10 @@ fn group_of(by: &GroupBy, t: &HcTerminal, ctx: &Context) -> (String, String) {
             let s = status_word(t);
             (format!("status:{s}"), title_case(&clean(&s)))
         }
+        GroupBy::Lane => {
+            let l = lane_of(t);
+            (l.key().into(), l.title().into())
+        }
         GroupBy::Label(k) => match t.labels.get(k) {
             Some(v) => (format!("label:{v}"), clean(v)),
             None => ("label:".into(), format!("No {}", clean(k))),
@@ -213,6 +226,7 @@ fn group_rank(by: &GroupBy, g: &Group) -> u8 {
                 None => 10,
             }
         }
+        GroupBy::Lane => Lane::from_key(&g.key).map_or(10, |l| l as u8),
         GroupBy::Machine if g.key == "machine:" => 0, // this host first
         _ if g.key.ends_with(':') => 200,            // No <label>, No team, No repo
         _ => 100,

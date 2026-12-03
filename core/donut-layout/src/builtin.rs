@@ -1,6 +1,6 @@
 //! Built-in layouts, written in the same JSON users write (so they go through the same parser).
-//! Several are first cuts of later issues: their `style` asks for a dedicated renderer
-//! (board #3, grid #4, focus #7) and falls back to the grouped list until one exists.
+//! A `style` asks for a dedicated renderer (board: Kanban #3; grid #4 and focus #7 are first
+//! cuts) and falls back to the grouped list where a renderer has none.
 
 use std::sync::LazyLock;
 
@@ -9,8 +9,9 @@ use crate::spec::{parse_doc, LayoutSpec, SpecError};
 const BUILTIN: &str = r#"{"version": 1, "layouts": [
   {"id": "agents", "name": "Agents", "description": "Every agent, grouped by status",
    "filter": {"agents": true}, "group_by": "status"},
-  {"id": "kanban", "name": "Kanban", "description": "Status columns, blocked first",
-   "style": "board", "filter": {"agents": true}, "group_by": "status", "empty_groups": true},
+  {"id": "kanban", "name": "Kanban", "description": "Blocked, working, idle/done and error columns",
+   "style": "board", "filter": {"agents": true}, "group_by": "lane", "empty_groups": true,
+   "card": "tail", "tail_lines": 1},
   {"id": "wall", "name": "Wall", "description": "The last lines of every agent's screen",
    "style": "grid", "filter": {"agents": true}, "card": "tail", "tail_lines": 6},
   {"id": "repo", "name": "By repo", "description": "Agents grouped by the git repository they work in",
