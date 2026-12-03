@@ -29,29 +29,39 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
-import java.util.concurrent.atomic.AtomicInteger
 import uniffi.donut_ffi.AgentRow
 import uniffi.donut_ffi.KeyMods
 import uniffi.donut_ffi.TermKey
 import uniffi.donut_ffi.VoiceAction
 import uniffi.donut_ffi.VoiceSession
 
-/** On-device text-to-speech; prefers a voice that needs no network. `onIdle` runs on the main thread. */
+/**
+ * On-device text-to-speech; prefers a voice that needs no network. `onIdle` runs on the main thread.
+ * Every call except the TTS progress callbacks happens on the main thread. `hold` queues lines while
+ * the recognizer is open so donut never speaks into its own microphone.
+ */
 class Speaker(context: Context, private val onIdle: () -> Unit) {
     var speaking by mutableStateOf(false); private set
     private val main = Handler(Looper.getMainLooper())
-    private val pending = AtomicInteger(0)
+    /** Utterance ids handed to the engine and not yet finished. Cleared by stop(), so callbacks for
+     *  utterances it interrupted are ignored instead of ending a newer line early. */
+    private val outstanding = mutableSetOf<String>()
     private var ready = false
     private val queued = mutableListOf<String>()
+    private var seq = 0L
     private lateinit var tts: TextToSpeech
+
+    /** While true, say() queues lines instead of speaking them; releasing it speaks the queue. */
+    var hold = false
+        set(v) { field = v; if (!v) flush() }
 
     init {
         tts = TextToSpeech(context.applicationContext) { status -> onInit(status) }
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String?) {}
-            override fun onDone(id: String?) = done()
-            @Deprecated("Deprecated in Java") override fun onError(id: String?) = done()
-            override fun onStop(id: String?, interrupted: Boolean) = done()
+            override fun onDone(id: String?) = done(id)
+            @Deprecated("Deprecated in Java") override fun onError(id: String?) = done(id)
+            override fun onStop(id: String?, interrupted: Boolean) = done(id)
         })
     }
 
@@ -63,27 +73,48 @@ class Speaker(context: Context, private val onIdle: () -> Unit) {
                     tts.voices?.filter { !it.isNetworkConnectionRequired && it.locale.language == Locale.getDefault().language }
                         ?.minByOrNull { it.latency }?.let { tts.voice = it }
                 }
-                val waiting = queued.toList(); queued.clear(); waiting.forEach(::say)
+                flush()
             }
         }
     }
 
-    private fun done() {
-        if (pending.decrementAndGet() <= 0) {
-            pending.set(0)
-            main.post { speaking = false; onIdle() }
+    private fun done(id: String?) {
+        main.post {
+            // An id not in the set belongs to an utterance stop() already discarded.
+            if (id == null || !outstanding.remove(id)) return@post
+            if (outstanding.isEmpty() && queued.isEmpty()) { speaking = false; onIdle() }
+        }
+    }
+
+    private fun flush() {
+        if (!ready || hold) return
+        val waiting = queued.toList(); queued.clear(); waiting.forEach(::speakNow)
+    }
+
+    private fun speakNow(t: String) {
+        val id = "donut-${++seq}"
+        outstanding += id; speaking = true
+        if (tts.speak(t, TextToSpeech.QUEUE_ADD, null, id) != TextToSpeech.SUCCESS) {
+            outstanding -= id
+            if (outstanding.isEmpty()) speaking = false
         }
     }
 
     fun say(text: String) {
         val t = text.trim(); if (t.isEmpty()) return
-        if (!ready) { if (queued.size < 8) queued += t; return }
-        pending.incrementAndGet(); speaking = true
-        tts.speak(t, TextToSpeech.QUEUE_ADD, null, "donut-${System.nanoTime()}")
+        if (!ready || hold) {
+            queued += t
+            if (queued.size > 8) queued.subList(0, queued.size - 8).clear()
+            return
+        }
+        speakNow(t)
     }
 
-    fun stop() { queued.clear(); tts.stop(); pending.set(0); speaking = false }
-    fun shutdown() { tts.stop(); tts.shutdown() }
+    /** Whether anything is speaking or waiting to be spoken. */
+    val busy: Boolean get() = speaking || queued.isNotEmpty()
+
+    fun stop() { queued.clear(); outstanding.clear(); tts.stop(); speaking = false }
+    fun shutdown() { outstanding.clear(); tts.stop(); tts.shutdown() }
 }
 
 /**
@@ -107,12 +138,24 @@ fun VoiceScreen(host: Host, hub: HubController, agent: AgentRow, onPin: (String)
     // The agent's terminal (`hc attach`), used only to deliver a sent prompt.
     val terminal = remember(agent.address) { TerminalController(host.copy(startCommand = hub.attachCommand(agent.address)), onPin) }
     var listen: () -> Unit = {}
+    val scope = rememberCoroutineScope()
     val speaker = remember { Speaker(context) { if (autoListen && !listening) listen() } }
 
     fun deliver(text: String) {
-        if (terminal.phase != Phase.Live) {
+        val phase = terminal.phase
+        if (phase != Phase.Live) {
             voice.setDraft(text); draft = text // keep the words
-            status = "The agent's terminal isn't connected yet; try again in a moment."
+            when (phase) {
+                // The connection dropped or never came up: reconnect (as SessionStore.open does) so the
+                // next try can go through.
+                is Phase.Ended, is Phase.Failed -> {
+                    scope.launch { terminal.disconnect(); terminal.connect() }
+                    status = "The agent's terminal was disconnected; reconnecting. Try again in a moment."
+                }
+                is Phase.ConfirmPin, is Phase.PinMismatch ->
+                    status = "This host's key needs checking. Open the Shell to verify it, then come back."
+                else -> status = "The agent's terminal isn't connected yet; try again in a moment."
+            }
             speaker.say("Not sent. The terminal isn't connected.")
             return
         }
@@ -135,11 +178,12 @@ fun VoiceScreen(host: Host, hub: HubController, agent: AgentRow, onPin: (String)
         }
         confirming = voice.isConfirming()
         // Nothing to say back (plain dictation): in auto-listen, keep listening.
-        if (autoListen && !speaker.speaking && !listening) listen()
+        if (autoListen && !speaker.busy && !listening) listen()
     }
 
     val recognizer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         listening = false
+        speaker.hold = false // speak what arrived while the microphone was open
         val said = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         when {
             r.resultCode == Activity.RESULT_OK && said != null -> handle(voice.hear(said))
@@ -153,12 +197,13 @@ fun VoiceScreen(host: Host, hub: HubController, agent: AgentRow, onPin: (String)
         if (!listening) {
             listening = true
             speaker.stop()
+            speaker.hold = true // the recognizer records from the mic: nothing may play into it
             runCatching {
                 recognizer.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                     .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                     .putExtra(RecognizerIntent.EXTRA_PROMPT, if (confirming) "Say yes to send" else "Talk to ${agent.name}"))
-            }.onFailure { listening = false; status = "Speech recognition isn't available on this phone." }
+            }.onFailure { listening = false; speaker.hold = false; status = "Speech recognition isn't available on this phone." }
         }
     }
 
@@ -178,7 +223,7 @@ fun VoiceScreen(host: Host, hub: HubController, agent: AgentRow, onPin: (String)
             runCatching { hub.transcript(agent.address) }.getOrNull()?.let { bubbles ->
                 val said = voice.observe(bubbles)
                 said.lastOrNull()?.let { lastReply = it }
-                said.forEach(speaker::say) // the recognizer is a separate activity, so it never hears these
+                said.forEach(speaker::say) // held (queued) while the recognizer is listening
             }
             delay(3000)
         }
@@ -213,7 +258,7 @@ fun VoiceScreen(host: Host, hub: HubController, agent: AgentRow, onPin: (String)
                 Switch(autoListen, { on ->
                     autoListen = on; prefs.edit().putBoolean("voice.autoListen", on).apply()
                     voice.setConfirm(on); confirming = voice.isConfirming()
-                    if (on && !speaker.speaking) listen()
+                    if (on && !speaker.busy) listen()
                 })
             }
         }

@@ -8,6 +8,9 @@ import Observation
 final class Speaker: NSObject {
     private(set) var isSpeaking = false
     private var queue: [String] = []
+    /// The utterance being spoken. Delegate callbacks for any other (one `stop()` cancelled, whose
+    /// callback lands after a newer line started) are ignored.
+    private var current: AVSpeechUtterance?
     private let synth = AVSpeechSynthesizer()
     /// Words per minute feel: AVSpeechUtterance's default rate, nudged by the user.
     var rate: Float = AVSpeechUtteranceDefaultSpeechRate
@@ -32,11 +35,14 @@ final class Speaker: NSObject {
     /// Stop now and drop anything queued.
     func stop() {
         queue.removeAll()
+        current = nil
+        isSpeaking = false
         synth.stopSpeaking(at: .immediate)
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
     private func next() {
-        guard !hold, !synth.isSpeaking, !queue.isEmpty else { return }
+        guard !hold, current == nil, !queue.isEmpty else { return }
         let line = queue.removeFirst()
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
@@ -45,10 +51,13 @@ final class Speaker: NSObject {
         u.rate = rate
         u.voice = AVSpeechSynthesisVoice(language: Locale.preferredLanguages.first)
         isSpeaking = true
+        current = u
         synth.speak(u)
     }
 
-    fileprivate func finished() {
+    fileprivate func finished(_ id: ObjectIdentifier) {
+        guard let c = current, ObjectIdentifier(c) == id else { return }
+        current = nil
         if queue.isEmpty || hold {
             isSpeaking = false
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
@@ -59,10 +68,12 @@ final class Speaker: NSObject {
 
 extension Speaker: AVSpeechSynthesizerDelegate {
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
-        Task { @MainActor in self.finished() }
+        let id = ObjectIdentifier(u)
+        Task { @MainActor in self.finished(id) }
     }
 
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) {
-        Task { @MainActor in self.finished() }
+        let id = ObjectIdentifier(u)
+        Task { @MainActor in self.finished(id) }
     }
 }
