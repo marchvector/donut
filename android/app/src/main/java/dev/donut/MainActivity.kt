@@ -47,6 +47,8 @@ class MainActivity : FragmentActivity() {
         val store = HostStore(applicationContext)
         val sessions = SessionStore()
         lock = AppLock(this)
+        // Keep terminals and files out of Recents thumbnails and screenshots.
+        window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Accent)) {
                 if (lock.locked) {

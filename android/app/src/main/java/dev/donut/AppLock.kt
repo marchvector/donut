@@ -1,6 +1,5 @@
 package dev.donut
 
-import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
@@ -21,14 +20,23 @@ class AppLock(private val activity: FragmentActivity) {
 
     fun unlock() {
         if (!enabled) { locked = false; return }
-        val auth = BIOMETRIC_STRONG or DEVICE_CREDENTIAL
-        if (BiometricManager.from(activity).canAuthenticate(auth) != BiometricManager.BIOMETRIC_SUCCESS) {
-            locked = false // no screen lock set up: nothing to unlock with
-            return
-        }
-        BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {
+        val keyguard = activity.getSystemService(android.app.KeyguardManager::class.java)
+        // No screen lock at all: there is nothing to unlock with. Anything else fails closed.
+        if (!keyguard.isDeviceSecure) { locked = false; return }
+        val callback = object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { locked = false }
-        }).authenticate(BiometricPrompt.PromptInfo.Builder().setTitle("Unlock donut").setAllowedAuthenticators(auth).build())
+        }
+        val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), callback)
+        val info = if (android.os.Build.VERSION.SDK_INT >= 30) {
+            // Strong biometrics or the device PIN/pattern/password.
+            BiometricPrompt.PromptInfo.Builder().setTitle("Unlock donut")
+                .setAllowedAuthenticators(BIOMETRIC_STRONG or DEVICE_CREDENTIAL).build()
+        } else {
+            // API 28-29 can't combine STRONG with DEVICE_CREDENTIAL; the legacy flag can.
+            @Suppress("DEPRECATION")
+            BiometricPrompt.PromptInfo.Builder().setTitle("Unlock donut").setDeviceCredentialAllowed(true).build()
+        }
+        prompt.authenticate(info)
     }
 
     fun onStop() { backgroundedAt = System.currentTimeMillis() }

@@ -42,7 +42,9 @@ fun TerminalScreen(sessions: SessionStore, host: Host, onPin: (String) -> Unit, 
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             sessions.sessions.forEach { s ->
-                FilterChip(selected = s.id == currentId, onClick = { currentId = s.id }, label = { Text(s.label, maxLines = 1) })
+                // The remote sets titles: keep them short and say which host they're on.
+                FilterChip(selected = s.id == currentId, onClick = { currentId = s.id },
+                    label = { Text("${s.host.name} · ${s.label.take(40)}", maxLines = 1) })
             }
             TextButton(onClick = {
                 val next = sessions.sessions.firstOrNull { it.id != currentId }?.id
