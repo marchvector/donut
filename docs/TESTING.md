@@ -10,6 +10,7 @@ path. Everything binds to loopback only. None of it is shipped.
 | `tools/testsshd` | SSH server: fake `hc`, an SFTP sandbox (`/usr/libexec/sftp-server`), a real `mosh-server`, loopback `direct-tcpip` | – |
 | `tools/testsshd/scenarios/*.json` | what a host holds: terminals, a timeline, docs, files, git repos | #17 |
 | testsshd flags + `tools/testsshd/fleet.sh` | many hosts, each with one fault | #18 |
+| network flags + `NetworkUITests` | IPv6-only, captive portal, slow handshake; DNS failure and an unreachable address need no server | #24 |
 | `tools/udp-chaos` | UDP relay that loses, reorders, delays, blacks out, replays, corrupts and rebinds | #19 |
 | `scripts/ios-ui-tests.sh` | XCUITests (`ios/DonutUITests`) per scenario, optionally with a fleet | #17 #18 |
 
@@ -27,10 +28,11 @@ cargo run -p donut-testsshd -- --scenario big-org --port 2222             # by h
 donut-testsshd [PORT] [--port N] [--scenario NAME|PATH[#host]] [--sandbox DIR]
                [--host-key PATH|generate] [--reject-keys] [--no-hc] [--no-mosh]
                [--drop-after SECONDS] [--mosh-chaos PROFILE[:k=v,...]] [--chaos-seed N]
+               [--bind 127.0.0.1|::1] [--handshake-delay SECONDS] [--captive http|http-close|garbage]
 ```
 
 On start it prints `scenario <name> sandbox <dir>`, then `flags …` if any are set, then
-`listening 127.0.0.1:<port>`, then `pin SHA256:…`. The `pin` line comes last and means it is ready.
+`listening 127.0.0.1:<port>` (`listening [::1]:<port>` with `--bind ::1`), then `pin SHA256:…`. The `pin` line comes last and means it is ready.
 `--port 0` picks a free port. Every flag also works as `--flag=value`.
 
 | Flag | Effect |
@@ -45,6 +47,9 @@ On start it prints `scenario <name> sandbox <dir>`, then `flags …` if any are 
 | `--drop-after S` | every TCP connection is cut S seconds after it was accepted, with no SSH goodbye. Mosh sessions keep running |
 | `--mosh-chaos P` | the mosh bootstrap returns a udp-chaos relay's port instead of `mosh-server`'s. See [Chaos](#mosh-chaos-udp-chaos) |
 | `--chaos-seed N` | the relay's seed (default 1) |
+| `--bind ::1` | listen on `::1` only, and start `mosh-server` there: an IPv6-only host. Only loopback addresses are accepted |
+| `--handshake-delay S` | every connection waits S seconds before the server sends its SSH version line: a slow handshake |
+| `--captive H` | no SSH at all: a captive portal. `http` answers a 302 to a sign-in page and keeps the connection open, `http-close` closes after it, `garbage` sends binary bytes with no newline and keeps it open |
 
 What it serves:
 
@@ -184,6 +189,9 @@ key this server really shows). With no specs it starts the standard set from #18
 | nomosh | `--no-mosh` | the SSH fallback notice |
 | unreachable | `closed` | a clear error; the other hosts are unaffected |
 | flaky | `--drop-after=20` | reconnect; mosh rides it out |
+| ipv6 | `--bind=::1` | an IPv6-only host; mosh follows the address SSH reached |
+| captive | `--captive=http` | "answered, but not with SSH … sign in" |
+| slowssh | `--handshake-delay=30` | "SSH didn't finish within 20 s" (the default handshake budget) |
 
 ```json
 [{"name": "good", "port": 61020, "pin": "SHA256:…", "presented": "SHA256:…", "flags": []},
@@ -192,6 +200,27 @@ key this server really shows). With no specs it starts the standard set from #18
 ```
 
 To give each host its own content, add `--scenario=multi-host#alpha` and so on.
+
+## Network conditions (#24)
+
+`donut_ssh::Session::connect` bounds every stage with `Timeouts` (defaults: DNS 10 s, TCP connect
+10 s shared over all of a name's addresses, SSH handshake and login 20 s) and names what went
+wrong. The message is the error's text, which the app shows as is. Nothing a server sends is put
+in a message.
+
+| Case | How it is tested | The user sees |
+|---|---|---|
+| IPv6-only host | `--bind ::1`, by `::1` and by `localhost` | it connects; mosh's UDP goes to the address SSH reached |
+| DNS failure | `donut-test.invalid` | "can't find … the name doesn't resolve" |
+| Tailscale down | `192.0.2.1` (TEST-NET-1, never routed) | "no answer from … after 10 s … (such as Tailscale)" or "can't reach … no route" |
+| Captive portal | `--captive http`, `http-close`, `garbage` | "answered, but not with SSH: it looks like a web page …" |
+| 30 s handshake | `--handshake-delay 30` (and `2`, which still connects) | "accepted the connection, but SSH didn't finish within 20 s" |
+
+`core/donut-ssh/tests/network.rs` covers the cases with no server, and
+`tools/testsshd/tests/network.rs` covers the rest against the real binary (it drives mosh through
+`donut_ffi`, as the app does). `ios/DonutUITests/NetworkUITests.swift` checks the messages in the
+app. Run it with `scripts/ios-ui-tests.sh --fleet`. Without a fleet, the tests that need a server
+skip.
 
 ## Mosh chaos: udp-chaos
 

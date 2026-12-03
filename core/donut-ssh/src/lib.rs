@@ -4,8 +4,10 @@
 //! Private keys never enter Rust: the app passes a [`DeviceSigner`] backed by the Secure Enclave
 //! (iOS) or StrongBox/Keystore (Android) that returns a DER ECDSA P-256 signature.
 
+mod net;
 mod sig;
 
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -14,6 +16,7 @@ use russh::keys::{HashAlg, PublicKey};
 use russh::{ChannelMsg, Disconnect, Pty as PtyMode};
 use tokio::sync::{mpsc, Mutex};
 
+pub use net::Timeouts;
 pub use sig::{der_to_ssh_ecdsa, fingerprint};
 /// Re-exported so subsystem users (SFTP) name the same channel types.
 pub use russh;
@@ -30,6 +33,23 @@ pub enum SshError {
     BadKey(String),
     #[error("signer failed: {0}")]
     Signer(String),
+    /// The host name doesn't resolve (a typo, or DNS on this network is down).
+    #[error("can't find {host}: the name doesn't resolve. Check the spelling, or this network's DNS")]
+    Unresolvable { host: String },
+    /// Nothing answered the TCP connect in time (host off, or only reachable over a VPN such as
+    /// Tailscale that isn't connected).
+    #[error("no answer from {host} port {port} after {secs} s. The host may be off, or reachable only over a VPN (such as Tailscale) that isn't connected")]
+    ConnectTimeout { host: String, port: u16, secs: u64 },
+    /// The TCP connect failed outright (refused, no route).
+    #[error("can't reach {host} port {port}: {reason}")]
+    Unreachable { host: String, port: u16, reason: String },
+    /// Something answered, but it doesn't speak SSH: a Wi-Fi sign-in page, a proxy, or another
+    /// service on that port. Nothing the server sent is shown (it's untrusted).
+    #[error("{host} port {port} answered, but not with SSH: {looks_like}")]
+    NotSsh { host: String, port: u16, looks_like: String },
+    /// TCP connected, but the SSH handshake and login didn't finish in time.
+    #[error("{host} port {port} accepted the connection, but SSH didn't finish within {secs} s. The network may be very slow, or something is in the way")]
+    HandshakeTimeout { host: String, port: u16, secs: u64 },
     #[error("ssh: {0}")]
     Protocol(String),
     #[error("channel closed")]
@@ -115,12 +135,46 @@ impl From<russh::SendError> for SignErr {
 /// An authenticated SSH connection. Cheap to share; channels are opened on demand.
 pub struct Session {
     handle: Handle<PinHandler>,
+    peer: SocketAddr,
 }
 
 impl Session {
+    /// [`Session::connect_with`] the default [`Timeouts`].
     pub async fn connect(target: &Target, signer: &dyn DeviceSigner) -> Result<Session, SshError> {
+        Self::connect_with(target, signer, Timeouts::default()).await
+    }
+
+    /// Resolve, connect and authenticate, each stage bounded by `timeouts`, so a dead network,
+    /// a black-holed address or a host that never finishes SSH fails with a clear error instead
+    /// of hanging.
+    pub async fn connect_with(target: &Target, signer: &dyn DeviceSigner, timeouts: Timeouts) -> Result<Session, SshError> {
         let public = PublicKey::from_openssh(signer.public_key_openssh().trim())
             .map_err(|e| SshError::BadKey(e.to_string()))?;
+        let (tcp, peer) = net::open(&target.host, target.port, &timeouts).await?;
+        let (stream, sniffed) = net::Sniff::new(tcp);
+        let deadline = timeouts.handshake;
+        let started = tokio::time::timeout(deadline, Self::handshake(target, public, signer, stream)).await;
+        let not_ssh = || {
+            net::not_ssh(&sniffed.lock().unwrap()).map(|looks_like| SshError::NotSsh {
+                host: target.host.clone(),
+                port: target.port,
+                looks_like: looks_like.into(),
+            })
+        };
+        match started {
+            Ok(Ok(handle)) => Ok(Session { handle, peer }),
+            // A host-key or auth verdict is the real answer even if the bytes looked odd.
+            Ok(Err(e @ (SshError::HostKeyUnpinned { .. } | SshError::HostKeyMismatch { .. } | SshError::AuthRejected { .. } | SshError::BadKey(_) | SshError::Signer(_)))) => Err(e),
+            Ok(Err(e)) => Err(not_ssh().unwrap_or(e)),
+            Err(_) => Err(not_ssh().unwrap_or(SshError::HandshakeTimeout {
+                host: target.host.clone(),
+                port: target.port,
+                secs: deadline.as_secs_f64().ceil() as u64,
+            })),
+        }
+    }
+
+    async fn handshake(target: &Target, public: PublicKey, signer: &dyn DeviceSigner, stream: net::Sniff) -> Result<Handle<PinHandler>, SshError> {
         let config = Arc::new(client::Config {
             keepalive_interval: Some(Duration::from_secs(15)),
             keepalive_max: 3,
@@ -129,8 +183,7 @@ impl Session {
         });
         let seen = Arc::new(std::sync::Mutex::new(None));
         let handler = PinHandler { pin: target.host_key_pin.clone(), seen: seen.clone() };
-        let addr = (target.host.as_str(), target.port);
-        let mut handle = match client::connect(config, addr, handler).await {
+        let mut handle = match client::connect_stream(config, stream, handler).await {
             Ok(h) => h,
             Err(e) => {
                 if let Some(got) = seen.lock().unwrap().clone() {
@@ -160,7 +213,13 @@ impl Session {
         if !res.success() {
             return Err(SshError::AuthRejected { user: target.user.clone() });
         }
-        Ok(Session { handle })
+        Ok(handle)
+    }
+
+    /// The address the SSH connection actually reached. mosh's UDP goes here, not to a fresh
+    /// lookup of the name, which could pick another address family the server isn't on.
+    pub fn peer_addr(&self) -> SocketAddr {
+        self.peer
     }
 
     /// Run a command without a PTY and collect stdout (stderr is appended after it).

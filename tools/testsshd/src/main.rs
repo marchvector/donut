@@ -1,12 +1,13 @@
 //! Dev-only SSH server for exercising the app shells and bindings without touching a real
 //! sshd: accepts ANY public key, echoes a fake shell, serves a fake hc and an SFTP sandbox from a
-//! scenario (docs/TESTING.md). Binds 127.0.0.1 only. Never ship or expose it.
+//! scenario (docs/TESTING.md). Binds loopback only. Never ship or expose it.
 //!
 //! Usage: donut-testsshd [PORT] [--port N] [--scenario NAME|PATH[#host]] [--sandbox DIR]
 //!          [--host-key PATH|generate] [--reject-keys] [--no-hc] [--no-mosh]
 //!          [--drop-after SECONDS] [--mosh-chaos PROFILE[:k=v,...]] [--chaos-seed N]
-//! Port 0 picks a free port. Prints `scenario …`, `listening 127.0.0.1:PORT`, then `pin …` once
-//! it accepts connections.
+//!          [--bind 127.0.0.1|::1] [--handshake-delay SECONDS] [--captive http|http-close|garbage]
+//! Port 0 picks a free port. Prints `scenario …`, `listening ADDR:PORT` (`[::1]:PORT` with
+//! `--bind ::1`), then `pin …` once it accepts connections.
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -35,13 +36,84 @@ struct Opts {
     drop_after: Option<Duration>,
     mosh_chaos: Option<udp_chaos::Profile>,
     chaos_seed: u64,
+    /// The loopback address to listen on (`::1`: an IPv6-only host, #24).
+    bind: Option<std::net::IpAddr>,
+    /// Hold every new connection this long before the SSH version line (a slow handshake, #24).
+    handshake_delay: Option<Duration>,
+    /// Answer every connection with something that isn't SSH (a captive portal, #24).
+    captive: Option<Captive>,
+}
+
+impl Opts {
+    /// The loopback address everything binds to: the SSH listener and mosh-server.
+    fn bind_ip(&self) -> std::net::IpAddr {
+        self.bind.unwrap_or(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST))
+    }
+}
+
+/// What a captive-portal host answers instead of SSH.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Captive {
+    /// An HTTP redirect to a sign-in page, then the connection stays open (keep-alive).
+    Http,
+    /// The same redirect, then the connection is closed.
+    HttpClose,
+    /// Binary bytes with no newline, and the connection stays open.
+    Garbage,
+}
+
+impl Captive {
+    fn parse(s: &str) -> Option<Captive> {
+        match s {
+            "http" => Some(Captive::Http),
+            "http-close" => Some(Captive::HttpClose),
+            "garbage" => Some(Captive::Garbage),
+            _ => None,
+        }
+    }
+    fn name(self) -> &'static str {
+        match self {
+            Captive::Http => "http",
+            Captive::HttpClose => "http-close",
+            Captive::Garbage => "garbage",
+        }
+    }
+}
+
+/// Play a captive portal on one connection: read what the client sent (its SSH version line),
+/// answer with a sign-in redirect or binary noise, then hold or close.
+async fn captive(mut tcp: tokio::net::TcpStream, how: Captive) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut buf = [0u8; 4096];
+    let _ = tokio::time::timeout(Duration::from_secs(2), tcp.read(&mut buf)).await;
+    let reply: Vec<u8> = match how {
+        Captive::Http | Captive::HttpClose => {
+            let body = "<!DOCTYPE html><html><head><title>Sign in</title></head><body>Sign in to Guest Wi-Fi</body></html>";
+            format!(
+                "HTTP/1.1 302 Found\r\nLocation: http://portal.invalid/login\r\nContent-Type: text/html\r\nContent-Length: {}\r\n\r\n{body}",
+                body.len()
+            )
+            .into_bytes()
+        }
+        // A TLS alert's shape, then noise with no newline, so an SSH client waits for more.
+        Captive::Garbage => [0x15u8, 0x03, 0x01, 0x00, 0x02, 0x02, 0x28]
+            .into_iter()
+            .chain((0..200u8).map(|i| i.wrapping_mul(37) | 0x80))
+            .collect(),
+    };
+    if tcp.write_all(&reply).await.is_err() || how == Captive::HttpClose {
+        return;
+    }
+    // Hold the connection until the client gives up.
+    while matches!(tcp.read(&mut buf).await, Ok(n) if n > 0) {}
 }
 
 fn usage(msg: &str) -> ! {
     eprintln!(
         "donut-testsshd: {msg}\nusage: donut-testsshd [PORT] [--port N] [--scenario NAME|PATH[#host]] [--sandbox DIR] \
          [--host-key PATH|generate] [--reject-keys] [--no-hc] [--no-mosh] [--drop-after SECONDS] \
-         [--mosh-chaos PROFILE] [--chaos-seed N]\nscenarios: {}\nchaos profiles: {}",
+         [--mosh-chaos PROFILE] [--chaos-seed N] [--bind 127.0.0.1|::1] [--handshake-delay SECONDS] \
+         [--captive http|http-close|garbage]\nscenarios: {}\nchaos profiles: {}",
         scenario::builtin_names().join(", "),
         udp_chaos::PROFILES.join(", ")
     );
@@ -72,6 +144,19 @@ fn parse_opts() -> Opts {
             }
             "--mosh-chaos" => o.mosh_chaos = Some(udp_chaos::Profile::parse(&val()).unwrap_or_else(|e| usage(&e))),
             "--chaos-seed" => o.chaos_seed = val().parse().unwrap_or_else(|_| usage("--chaos-seed needs a number")),
+            "--bind" => {
+                let ip: std::net::IpAddr = val().parse().unwrap_or_else(|_| usage("--bind needs an IP address"));
+                // Dev only: never listen beyond this machine.
+                if !ip.is_loopback() {
+                    usage("--bind must be a loopback address (127.0.0.1 or ::1)");
+                }
+                o.bind = Some(ip);
+            }
+            "--handshake-delay" => {
+                let s: f64 = val().parse().unwrap_or_else(|_| usage("--handshake-delay needs seconds"));
+                o.handshake_delay = Some(Duration::from_secs_f64(s.max(0.0)));
+            }
+            "--captive" => o.captive = Some(Captive::parse(&val()).unwrap_or_else(|| usage("--captive is http, http-close or garbage"))),
             "-h" | "--help" => usage("help"),
             p if !p.starts_with('-') => o.port = p.parse().unwrap_or_else(|_| usage(&format!("not a port: {p}"))),
             _ => usage(&format!("unknown flag {a}")),
@@ -347,8 +432,9 @@ fn mosh_script(sc: &Scenario) -> String {
 /// `mosh-server new` on loopback (the client's requested command is deliberately ignored); with
 /// --mosh-chaos the MOSH CONNECT line names a chaos relay's port instead of the server's.
 async fn mosh_bootstrap(ctx: &Ctx) -> Vec<u8> {
+    let ip = ctx.opts.bind_ip();
     let out = tokio::process::Command::new("mosh-server")
-        .args(["new", "-i", "127.0.0.1", "-l", "LANG=en_US.UTF-8", "--", "/bin/sh", "-c", &mosh_script(&ctx.scenario)])
+        .args(["new", "-i", &ip.to_string(), "-l", "LANG=en_US.UTF-8", "--", "/bin/sh", "-c", &mosh_script(&ctx.scenario)])
         .env("LANG", "en_US.UTF-8")
         // A session nobody talks to (the app or test went away) ends after 2 minutes instead of
         // lingering forever.
@@ -365,8 +451,8 @@ async fn mosh_bootstrap(ctx: &Ctx) -> Vec<u8> {
     for line in text.split_inclusive('\n') {
         let mut it = line.trim().strip_prefix("MOSH CONNECT ").map(|r| r.split_whitespace()).into_iter().flatten();
         if let (Some(port), Some(key)) = (it.next().and_then(|p| p.parse::<u16>().ok()), it.next()) {
-            let up = std::net::SocketAddr::from(([127, 0, 0, 1], port));
-            match udp_chaos::Relay::start("127.0.0.1:0".parse().unwrap(), up, profile.clone(), ctx.opts.chaos_seed).await {
+            let up = std::net::SocketAddr::new(ip, port);
+            match udp_chaos::Relay::start(std::net::SocketAddr::new(ip, 0), up, profile.clone(), ctx.opts.chaos_seed).await {
                 Ok(r) => {
                     eprintln!("mosh-chaos {profile}: {} -> {up}", r.addr());
                     out.push_str(&format!("MOSH CONNECT {} {key}\n", r.addr().port()));
@@ -565,14 +651,17 @@ async fn main() {
     let diff_commands = sc.repo_files(&root).iter().filter_map(|p| donut_ffi::diff_command(p.to_str()?)).collect();
     let key = host_key(opts.host_key.as_deref());
     let pin = donut_ssh::fingerprint(key.public_key());
-    let listener = tokio::net::TcpListener::bind(("127.0.0.1", opts.port)).await.unwrap_or_else(|e| usage(&format!("bind: {e}")));
-    let port = listener.local_addr().unwrap().port();
+    let listener = tokio::net::TcpListener::bind((opts.bind_ip(), opts.port)).await.unwrap_or_else(|e| usage(&format!("bind: {e}")));
+    let local = listener.local_addr().unwrap();
     let flags: BTreeMap<&str, String> = [
         ("reject-keys", opts.reject_keys.then(String::new)),
         ("no-hc", opts.no_hc.then(String::new)),
         ("no-mosh", opts.no_mosh.then(String::new)),
         ("drop-after", opts.drop_after.map(|d| format!("{}s", d.as_secs_f64()))),
         ("mosh-chaos", opts.mosh_chaos.as_ref().map(|p| p.to_string())),
+        ("bind", opts.bind.map(|ip| ip.to_string())),
+        ("handshake-delay", opts.handshake_delay.map(|d| format!("{}s", d.as_secs_f64()))),
+        ("captive", opts.captive.map(|c| c.name().to_owned())),
     ]
     .into_iter()
     .filter_map(|(k, v)| Some((k, v?)))
@@ -581,7 +670,7 @@ async fn main() {
     if !flags.is_empty() {
         println!("flags {}", flags.iter().map(|(k, v)| if v.is_empty() { k.to_string() } else { format!("{k}={v}") }).collect::<Vec<_>>().join(" "));
     }
-    println!("listening 127.0.0.1:{port}");
+    println!("listening {local}");
     println!("pin {pin}");
     let config = Arc::new(server::Config { keys: vec![key], ..Default::default() });
     let ctx = Arc::new(Ctx { opts, scenario: sc, root, diff_commands, relays: Mutex::new(Vec::new()) });
@@ -589,6 +678,13 @@ async fn main() {
         let Ok((stream, _)) = listener.accept().await else { continue };
         let (config, ctx) = (config.clone(), ctx.clone());
         tokio::spawn(async move {
+            if let Some(how) = ctx.opts.captive {
+                return captive(stream, how).await;
+            }
+            if let Some(d) = ctx.opts.handshake_delay {
+                // A slow host: the client has sent its version line; ours comes after the delay.
+                tokio::time::sleep(d).await;
+            }
             let Some(d) = ctx.opts.drop_after else {
                 if let Ok(session) = server::run_stream(config, stream, Srv::new(ctx)).await {
                     let _ = session.await;
