@@ -11,6 +11,12 @@ struct EnrolmentScanSheet: View {
     @State private var payload: Enrolment?
     @State private var failure: String?
     @State private var denied = false
+    #if DEBUG
+    /// UI tests (`DONUT_QR_PASTE=1`): a text field stands in for the camera (the Simulator has
+    /// none). The text goes through exactly the same parse and confirmation as a scanned code.
+    private static let pasteEntry = ProcessInfo.processInfo.environment["DONUT_QR_PASTE"] == "1"
+    @State private var pasted = ""
+    #endif
 
     var body: some View {
         NavigationStack {
@@ -34,20 +40,31 @@ struct EnrolmentScanSheet: View {
                 } else if denied {
                     ContentUnavailableView("Camera off", systemImage: "camera", description: Text("Allow camera access in Settings, or type the values instead."))
                 } else {
-                    QRCameraView { text in
-                        do { payload = try parseEnrolment(text: text); failure = nil } catch { failure = String(describing: error) }
+                    #if DEBUG
+                    if Self.pasteEntry {
+                        TextField("QR text", text: $pasted, axis: .vertical)
+                            .font(Theme.monoSmall).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .accessibilityIdentifier("enrol.paste").padding()
+                        Button("Read QR text") { scanned(pasted) }.accessibilityIdentifier("enrol.read")
+                    } else {
+                        camera
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .padding()
+                    #else
+                    camera
+                    #endif
                     Text(failure ?? "Point the camera at the QR from herdr-mobile-enrol.")
                         .font(.footnote).foregroundStyle(failure == nil ? Theme.dim : Theme.danger)
                         .padding(.horizontal)
+                        .accessibilityIdentifier("enrol.status")
                 }
             }
             .navigationTitle("Scan enrolment QR")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .task {
+                #if DEBUG
+                if Self.pasteEntry { return }
+                #endif
                 switch AVCaptureDevice.authorizationStatus(for: .video) {
                 case .notDetermined: denied = !(await AVCaptureDevice.requestAccess(for: .video))
                 case .authorized: denied = false
@@ -55,6 +72,19 @@ struct EnrolmentScanSheet: View {
                 }
             }
         }
+    }
+}
+
+extension EnrolmentScanSheet {
+    private var camera: some View {
+        QRCameraView { text in scanned(text) }
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .padding()
+    }
+
+    /// A code from the camera (or the debug text field): parsed strictly, shown, never applied.
+    private func scanned(_ text: String) {
+        do { payload = try parseEnrolment(text: text); failure = nil } catch { failure = String(describing: error) }
     }
 }
 

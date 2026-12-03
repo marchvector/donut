@@ -19,9 +19,18 @@ final class AppLock {
     @ObservationIgnored @AppStorage("donut.lockEnabled") private var stored = true
     /// Debug automation bypass for this launch only (never persisted).
     @ObservationIgnored var bypass = false
+    /// Debug UI tests (`DONUT_TEST_LOCK=1`): locked at launch whatever the setting, and opened only
+    /// by tapping Unlock (no Face ID or passcode, which a simulator test can't give).
+    @ObservationIgnored private(set) var testLock = false
     var enabled: Bool {
-        get { stored && !bypass }
+        get { (stored || testLock) && !bypass }
         set { stored = newValue }
+    }
+
+    init() {
+        #if DEBUG
+        testLock = ProcessInfo.processInfo.environment["DONUT_TEST_LOCK"] == "1"
+        #endif
     }
 
     /// At launch: show the lock window (it asks for Face ID itself), or open straight away.
@@ -29,8 +38,12 @@ final class AppLock {
         if enabled { syncWindow() } else { locked = false }
     }
 
-    func unlock() async {
+    func unlock(tapped: Bool = false) async {
         guard enabled else { locked = false; return }
+        if testLock {
+            if tapped { locked = false }
+            return
+        }
         // Each window's cover asks on appear; one Face ID prompt is enough.
         guard !unlocking else { return }
         unlocking = true
@@ -108,7 +121,7 @@ struct LockOverlay: View {
                 VStack(spacing: 16) {
                     Image(systemName: "lock.fill").font(.system(size: 44)).foregroundStyle(Theme.accent)
                     Text("donut is locked").font(.headline)
-                    Button("Unlock") { Task { await lock.unlock() } }.buttonStyle(.borderedProminent)
+                    Button("Unlock") { Task { await lock.unlock(tapped: true) } }.buttonStyle(.borderedProminent)
                 }
                 .task { await lock.unlock() }
             }
