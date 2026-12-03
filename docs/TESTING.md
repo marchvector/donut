@@ -12,9 +12,12 @@ path. Everything binds to loopback only. None of it is shipped.
 | testsshd flags + `tools/testsshd/fleet.sh` | many hosts, each with one fault | #18 |
 | `tools/udp-chaos` | UDP relay that loses, reorders, delays, blacks out, replays, corrupts and rebinds | #19 |
 | `scripts/ios-ui-tests.sh` | XCUITests (`ios/DonutUITests`) per scenario, optionally with a fleet | #17 #18 |
+| `notifier/tests/dry_run.rs` | `donut-notifier --dry-run` against a scenario timeline: the exact pushes | #26 |
+| `scripts/swift-state-tests.sh` | the app's stored state on macOS: hosts saved by every earlier version (`ios/StateTests/fixtures`), push taps for deleted hosts, a missing or corrupted Keychain key | #26 |
 
 ```sh
-cargo test --workspace                       # includes the scenario, server-flag and chaos tests
+cargo test --workspace                       # includes the scenario, server-flag, chaos and notifier timeline tests
+scripts/swift-state-tests.sh                 # host-store migration, push routing, Keychain recovery (real Keychain, scratch item)
 scripts/ios-ui-tests.sh                      # UI tests on the default scenario
 DONUT_SCENARIOS="default empty needs-you big-org" scripts/ios-ui-tests.sh   # a matrix
 scripts/ios-ui-tests.sh --scenario live --fleet --only testSomething
@@ -243,3 +246,17 @@ from the environment. A test named `testIn<Scenario>…` (CamelCase, so `testInN
 `needs-you`) runs only against that scenario. Every other test is a `default` test and is skipped
 on other scenarios (`DonutUITests.runsInThisScenario`). `fleetServer("nohc")` reads one entry of
 the manifest.
+
+## Push and stored state (#26)
+
+`notifier/tests/dry_run.rs` runs the real `donut-notifier --dry-run` with `HOME` pointing at a
+scratch dir whose `.local/bin/hc` is `ssh` over one multiplexed OpenSSH connection to testsshd,
+so a re-subscribe after a gap reaches the same fake hc. It checks every push payload (title,
+body, badge, address) of `notifier/tests/fixtures/push-timeline.json` (already blocked at start,
+the quiet period, badges) and of `live` (gap recovery).
+
+`ios/StateTests/fixtures/hosts-<commit>.json` are the bytes HostStore saved at each commit that
+changed `Host`'s saved format, made by compiling that commit's own `Host`
+(`ios/StateTests/make-host-fixtures.sh`). When the format changes, add the commit there and a
+check in `ios/StateTests/main.swift`. The UI half (`PushStateUITests.swift`) taps pushes with
+`--push-tap` and damages the key with `DONUT_TEST_KEYCHAIN=corrupt|missing` (DEBUG builds only).

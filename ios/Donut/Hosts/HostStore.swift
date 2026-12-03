@@ -46,10 +46,14 @@ struct Host: Codable, Identifiable, Hashable {
 
 @Observable
 final class HostStore {
-    private static let key = "donut.hosts.v1"
+    static let key = "donut.hosts.v1"
     var hosts: [Host] = [] { didSet { save() } }
+    @ObservationIgnored private let defaults: UserDefaults
 
-    init() {
+    /// `defaults`: where hosts are saved (scripts/swift-state-tests.sh loads every saved format
+    /// from a scratch suite).
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         #if DEBUG
         // UI tests: start from exactly these hosts (JSON array), ignoring what's saved.
         if let seed = ProcessInfo.processInfo.environment["DONUT_SEED_HOSTS"],
@@ -58,7 +62,7 @@ final class HostStore {
             return
         }
         #endif
-        if let data = UserDefaults.standard.data(forKey: Self.key),
+        if let data = defaults.data(forKey: Self.key),
            let saved = try? JSONDecoder().decode([Host].self, from: data) {
             hosts = saved
         }
@@ -84,6 +88,6 @@ final class HostStore {
     }
 
     private func save() {
-        if let data = try? JSONEncoder().encode(hosts) { UserDefaults.standard.set(data, forKey: Self.key) }
+        if let data = try? JSONEncoder().encode(hosts) { defaults.set(data, forKey: Self.key) }
     }
 }

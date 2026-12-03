@@ -87,10 +87,8 @@ struct HostsScreen: View {
             guard WindowModel.lastActive == nil || WindowModel.lastActive === window else { return }
             // The route id is the one this app gave the host when it registered for pushes, so
             // only that host's notifier can produce it.
-            guard let route = n.userInfo?["route"] as? String, let id = UUID(uuidString: route),
-                  let address = n.userInfo?["address"] as? String, isValidAddress(address: address),
-                  let h = store.hosts.first(where: { $0.id == id && $0.pin != nil }) else { return }
-            go([.host(h.id), .chat(h.id, address: address)])
+            guard let t = pushTarget(n.userInfo ?? [:], hosts: store.hosts) else { return }
+            go([.host(t.host), .chat(t.host, address: t.address)])
         }
         // A pinned agent survives relaunch: reopen its focus view (pinned host keys only).
         .task {
@@ -175,7 +173,7 @@ struct HostsScreen: View {
         .navigationTitle("donut")
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button { showKey = true } label: { Image(systemName: "key") }
+                Button { showKey = true } label: { Image(systemName: "key") }.accessibilityIdentifier("device-key")
             }
             if !sessions.sessions.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -308,12 +306,19 @@ struct DeviceKeySheet: View {
     @Environment(AppLock.self) private var lock
     @State private var line = ""
     @State private var hardware = false
+    @State private var recovered: String?
 
     var body: some View {
         NavigationStack {
             Form {
+                if let recovered {
+                    Section {
+                        Label(recovered, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                            .accessibilityIdentifier("key-recovered")
+                    }
+                }
                 Section {
-                    Text(verbatim: line).font(Theme.monoSmall).textSelection(.enabled)
+                    Text(verbatim: line).font(Theme.monoSmall).textSelection(.enabled).accessibilityIdentifier("key-line")
                     ShareLink(item: line) { Label("Share", systemImage: "square.and.arrow.up") }
                     Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = line }
                 } header: {
@@ -331,10 +336,12 @@ struct DeviceKeySheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .task {
-                if let k = try? DeviceKey.loadOrCreate() {
+                do {
+                    let k = try DeviceKey.loadOrCreate()
                     line = k.publicKeyOpenssh(); hardware = k.isHardwareBacked
-                } else {
-                    line = "Key unavailable"
+                    recovered = k.recovered ?? DeviceKey.recoveryNotice
+                } catch {
+                    line = "Key unavailable: \(TerminalController.describe(error))"
                 }
             }
         }
