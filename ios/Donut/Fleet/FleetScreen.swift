@@ -22,6 +22,10 @@ struct FleetScreen: View {
                 HStack {
                     Label("\(v.needsYouTotal) need you", systemImage: "bell.badge")
                         .foregroundStyle(v.needsYouTotal > 0 ? .orange : Theme.dim)
+                        // One element that says the count: on an iPhone SE the icon surfaced on
+                        // its own, so VoiceOver (and the UI test) got "Bell With A Notification Badge".
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(v.needsYouTotal) need you")
                         .accessibilityIdentifier("fleet-needs-you-count")
                     Spacer()
                     Text(summary(v)).font(.caption).foregroundStyle(Theme.dim)

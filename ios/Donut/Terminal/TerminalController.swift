@@ -141,6 +141,10 @@ final class TerminalController {
             "The host refused this phone's key for \(user). Add it to ~/.ssh/authorized_keys." + (DeviceKey.recoveryNotice.map { " \($0)" } ?? "")
         case DonutError.Network(let m): m
         case DonutError.Key(let m): m
+        // Said as the terminal screen says it, not as the enum's debug text (the host screen and
+        // Fleet showed "HostKeyMismatch(expected: …, got: …)").
+        case DonutError.HostKeyMismatch(let expected, let got):
+            "Host key changed: expected \(expected), got \(got). This can mean the host was reinstalled, or someone is in the middle. Not connecting."
         default: String(describing: e)
         }
     }
