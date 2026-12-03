@@ -67,6 +67,8 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
 
     suspend fun org() = hub?.org() ?: throw IllegalStateException("not connected")
 
+    suspend fun spend(nowMs: Long, utcOffsetMinutes: Int) = hub?.spend(nowMs, utcOffsetMinutes) ?: throw IllegalStateException("not connected")
+
     suspend fun layouts() = hub?.layouts() ?: throw IllegalStateException("not connected")
 
     suspend fun render(layoutId: String) = hub?.render(layoutId) ?: throw IllegalStateException("not connected")

@@ -40,6 +40,9 @@ struct HostScreen: View {
                         NavigationLink { CompanyScreen(hub: hub, host: current) } label: {
                             Label("Company", systemImage: "building.2")
                         }
+                        NavigationLink { SpendScreen(hub: hub) } label: {
+                            Label("Spend", systemImage: "chart.bar")
+                        }
                         NavigationLink { LayoutsScreen(hub: hub, host: current) } label: {
                             Label("Layouts", systemImage: "square.grid.2x2")
                         }

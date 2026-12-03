@@ -8,6 +8,9 @@ use std::collections::{BTreeMap, HashSet};
 use donut_hc::HcTerminal;
 use serde_json::{Map, Value};
 
+mod spend;
+pub use spend::{day_key, short_tokens, MemberTokens, SpendDoc, Tokens, Window, DAY_MS, MAX_SPEND_BYTES};
+
 pub const LABEL_MEMBER: &str = "team.member";
 pub const SOURCE_MARK: &str = "@source";
 

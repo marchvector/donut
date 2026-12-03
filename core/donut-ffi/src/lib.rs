@@ -18,6 +18,7 @@ pub use files::{FileEntry, RemoteFiles};
 mod predict;
 mod repos;
 mod start;
+mod spend;
 mod transcript;
 mod wall;
 mod voice;
