@@ -56,7 +56,6 @@ struct FocusPanel: View {
     @State private var bubbles: [Bubble] = []
     @State private var screen = ""
     @State private var readError: String?
-    @State private var choices: [FocusChoice] = []
     @State private var draft = ""
     @State private var note: String?
     @State private var busy = false
@@ -77,7 +76,13 @@ struct FocusPanel: View {
             header(a)
             Divider()
             conversation(a)
-            if a?.blocked == true, !choices.isEmpty { answers(a!) }
+            // One-tap answers (#8): the same hardened prompt parser and fingerprint-checked send
+            // as the Needs-you rows, so a planted or stale menu can never be answered from here.
+            if let a, a.blocked {
+                PromptAnswers(hub: hub, agent: a, host: host)
+                    .padding(12)
+                    .background(.orange.opacity(0.12))
+            }
             if let note { Text(note).font(.footnote).foregroundStyle(.orange).padding(.horizontal, 12).padding(.top, 6) }
             if a != nil && a?.state != "finished" && a?.state != "lost" { replyBar(a!) }
         }
@@ -87,7 +92,6 @@ struct FocusPanel: View {
                 try? await Task.sleep(for: .seconds(3))
             }
         }
-        .task(id: revision(a)) { await loadChoices(a) }
         .onChange(of: a.map { [$0.address, $0.name] }, initial: true) { _, new in
             if let new { pins.follow(host: host.id, from: address, to: new[0], name: new[1]) }
         }
@@ -104,11 +108,6 @@ struct FocusPanel: View {
         } message: {
             Text("It's waiting on a question. What you type may answer it.")
         }
-    }
-
-    private func revision(_ a: AgentRow?) -> String {
-        guard let a else { return "" }
-        return "\(a.address)|\(a.state)|\(a.turn)|\(a.statusMs ?? 0)"
     }
 
     // MARK: pieces
@@ -156,27 +155,6 @@ struct FocusPanel: View {
             .onChange(of: bubbles.count) { _, _ in withAnimation { proxy.scrollTo("end", anchor: .bottom) } }
             .onChange(of: screen) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
         }
-    }
-
-    private func answers(_ a: AgentRow) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(a.message.flatMap { $0.isEmpty ? nil : $0 } ?? "It needs an answer").font(.subheadline.weight(.semibold)).lineLimit(3)
-            ForEach(choices, id: \.key) { c in
-                Button { Task { await answer(c, a) } } label: {
-                    HStack {
-                        Text(c.key).font(.callout.monospacedDigit()).foregroundStyle(Theme.dim)
-                        Text(c.label).multilineTextAlignment(.leading)
-                        Spacer()
-                        if c.selected { Image(systemName: "chevron.left").foregroundStyle(Theme.dim) }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .buttonStyle(.bordered).disabled(busy)
-                .accessibilityIdentifier("focus.answer.\(c.key)")
-            }
-        }
-        .padding(12)
-        .background(.orange.opacity(0.12))
     }
 
     private func replyBar(_ a: AgentRow) -> some View {
@@ -233,11 +211,6 @@ struct FocusPanel: View {
         } catch { readError = TerminalController.describe(error) }
     }
 
-    private func loadChoices(_ a: AgentRow?) async {
-        guard let h = hub.hub, let a, a.blocked else { choices = []; return }
-        choices = (try? await h.choices(address: a.address)) ?? []
-    }
-
     private func send(_ text: String, _ a: AgentRow, force: Bool) async {
         guard let h = hub.hub else { return }
         busy = true; defer { busy = false }
@@ -253,13 +226,6 @@ struct FocusPanel: View {
         } catch {
             note = TerminalController.describe(error)
         }
-    }
-
-    private func answer(_ c: FocusChoice, _ a: AgentRow) async {
-        guard let h = hub.hub else { return }
-        busy = true; defer { busy = false }
-        do { try await h.answer(address: a.address, key: c.key, label: c.label); note = nil; choices = [] }
-        catch { note = TerminalController.describe(error); await loadChoices(a) }
     }
 
     private func press(_ key: String, _ a: AgentRow) async {

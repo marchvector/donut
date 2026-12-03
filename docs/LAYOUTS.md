@@ -241,6 +241,11 @@ most 8 KiB); menus are parsed from the last 40 screen lines only while hc says t
 blocked, at most nine options with printable labels of at most 120 characters. The logic is
 `donut_hc::focus` (sans IO, tested); `core/donut-ffi/src/focus.rs` does the requests.
 
+The focus views draw their one-tap answers with the shared `PromptAnswers` component
+(`HcHub.read_prompt` / `answer_prompt`, issue #8), not `choices` / `answer`: that parser refuses
+planted or ambiguous menus and every send is checked against the prompt's fingerprint, so Focus and
+the Needs-you rows can never disagree about what is being approved.
+
 ## Examples
 
 Blocked and working agents on the lab box, as a board:

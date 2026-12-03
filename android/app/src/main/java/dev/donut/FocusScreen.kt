@@ -35,7 +35,6 @@ import uniffi.donut_ffi.AgentRow
 import uniffi.donut_ffi.Bubble
 import uniffi.donut_ffi.BubbleKind
 import uniffi.donut_ffi.DonutException
-import uniffi.donut_ffi.FocusChoice
 import uniffi.donut_ffi.LayoutView
 
 /** Focus mode: the pinned agent full screen. The pin is saved, so this comes back after relaunch. */
@@ -90,7 +89,6 @@ fun FocusPanel(hub: HubController, hostId: String, address: String, name: String
     val a: AgentRow? = remember(hub.agents, address, name) { hub.pinned(address, name) }
     var bubbles by remember(address) { mutableStateOf<List<Bubble>>(emptyList()) }
     var screen by remember(address) { mutableStateOf("") }
-    var choices by remember(address) { mutableStateOf<List<FocusChoice>>(emptyList()) }
     var draft by remember(address) { mutableStateOf("") }
     var note by remember(address) { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -116,10 +114,6 @@ fun FocusPanel(hub: HubController, hostId: String, address: String, name: String
             else hub.readScreen(row.address, 60u)?.let { t -> screen = t.lines().dropLastWhile { it.isBlank() }.joinToString("\n") }
             delay(3000)
         }
-    }
-    LaunchedEffect(a?.address, a?.state, a?.turn, a?.statusMs) {
-        val row = a
-        choices = if (row != null && row.blocked) runCatching { hub.choices(row.address) }.getOrDefault(emptyList()) else emptyList()
     }
     LaunchedEffect(bubbles.size, screen) {
         val n = list.layoutInfo.totalItemsCount
@@ -164,23 +158,11 @@ fun FocusPanel(hub: HubController, hostId: String, address: String, name: String
             if (a?.hasTranscript == true) items(bubbles.size) { i -> FocusBubble(bubbles[i]) }
             else item { Text(screen, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
         }
-        if (a != null && a.blocked && choices.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().background(Color(0x1FFFA500)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(a.message?.takeIf { it.isNotEmpty() } ?: "It needs an answer", style = MaterialTheme.typography.titleSmall, maxLines = 3)
-                choices.forEach { c ->
-                    OutlinedButton(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
-                        scope.launch {
-                            busy = true
-                            try { hub.answer(a.address, c.key, c.label); note = null; choices = emptyList() }
-                            catch (e: Exception) { note = e.message; choices = runCatching { hub.choices(a.address) }.getOrDefault(emptyList()) }
-                            finally { busy = false }
-                        }
-                    }) {
-                        Text(c.key + "  ", fontFamily = FontFamily.Monospace)
-                        Text(c.label, Modifier.weight(1f))
-                        if (c.selected) Text("◂")
-                    }
-                }
+        // One-tap answers (#8): the same hardened prompt parser and fingerprint-checked send as
+        // the Needs-you rows, so a planted or stale menu can never be answered from here.
+        if (a != null && a.blocked) {
+            Box(Modifier.fillMaxWidth().background(Color(0x1FFFA500)).padding(12.dp)) {
+                PromptAnswers(hub, a, onOpenTerminal = { onAttach(a.address) })
             }
         }
         note?.let { Text(it, Modifier.padding(12.dp, 6.dp), color = Color(0xFFFFA500), style = MaterialTheme.typography.bodySmall) }
