@@ -106,9 +106,11 @@ fun FocusPanel(hub: HubController, hostId: String, address: String, name: String
         }
     }
 
+    LaunchedEffect(a?.address, a?.name) {
+        a?.let { FocusPins.follow(hostId, address, it.address, it.name) }
+    }
     LaunchedEffect(a?.address) {
         val row = a ?: return@LaunchedEffect
-        if (row.address != address) FocusPins.follow(hostId, address, row.address, row.name)
         while (true) {
             if (row.hasTranscript) runCatching { hub.transcript(row.address) }.onSuccess { bubbles = it }
             else hub.readScreen(row.address, 60u)?.let { t -> screen = t.lines().dropLastWhile { it.isBlank() }.joinToString("\n") }

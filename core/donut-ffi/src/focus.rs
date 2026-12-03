@@ -76,7 +76,8 @@ fn row(t: &HcTerminal) -> AgentRow {
 }
 
 impl HcHub {
-    /// One request on the shared requests channel (reopened if it died), with its own deadline.
+    /// One short request on the shared requests channel (reopened if it died), with its own
+    /// deadline. A request that may wait long goes on its own channel (`send_on_own_channel`).
     async fn focus_request(&self, method: &'static str, params: serde_json::Value, wait: Duration) -> Result<serde_json::Value, DonutError> {
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
         let (session, requests) = (self.session.clone(), self.requests.clone());
@@ -92,6 +93,20 @@ impl HcHub {
                 *guard = None;
             }
             res
+        })
+        .await
+    }
+
+    /// `terminal.send` on a channel of its own, opened for this send and closed after it: hc may
+    /// hold the reply for up to a minute (a person's unsent draft), and on the shared requests
+    /// channel that would queue every other request behind it (the transcript poll, choices,
+    /// and the Esc / Ctrl+C keys meant to interrupt it).
+    async fn send_on_own_channel(&self, params: serde_json::Value) -> Result<serde_json::Value, DonutError> {
+        let session = self.session.clone();
+        on_runtime(async move {
+            let mut ch = LineChannel::open(&session).await?;
+            ch.call(1, "hello", json!({"generation": donut_hc::GENERATION})).await?;
+            ch.call_within(2, "terminal.send", params, SEND_WAIT).await
         })
         .await
     }
@@ -118,8 +133,10 @@ impl HcHub {
 
 #[uniffi::export]
 impl HcHub {
-    /// The pinned agent now: `address` while it's live, else the one live agent named `name`
-    /// (hc restarted), else the address in its ended state; none when it's gone.
+    /// The pinned agent now (`donut_hc::focus::resolve_pin`): `address` while it's live and still
+    /// named `name`, else the one live agent named `name` (hc restarted and renumbered), else the
+    /// address as it is (renamed, or ended); none when it's gone or can't be told apart. The app
+    /// stores the row's address and name whenever they differ from the pin's.
     pub fn pinned(&self, address: String, name: String) -> Option<AgentRow> {
         let table = self.table.lock().unwrap();
         focus::resolve_pin(table.terminals.values(), &address, &name).map(row)
@@ -129,7 +146,7 @@ impl HcHub {
     /// refuses a blocked agent unless `force` (the text may answer its dialog).
     pub async fn send_reply(&self, address: String, text: String, force: bool) -> Result<SendReceipt, DonutError> {
         let params = focus::send_params(&address, &text, force).map_err(bad)?;
-        let r = self.focus_request("terminal.send", params, SEND_WAIT).await.map_err(words)?;
+        let r = self.send_on_own_channel(params).await.map_err(words)?;
         Ok(receipt(&r))
     }
 

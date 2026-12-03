@@ -50,9 +50,11 @@ final class FocusPins {
         return pin
     }
 
-    /// The pinned agent came back under another address (hc restarted): follow it.
+    /// The pinned agent came back under another address (hc restarted) or was renamed: follow it,
+    /// storing its address and name now so the next lookup matches the right agent.
     func follow(host: UUID, from old: String, to new: String, name: String) {
-        guard isPinned(host: host, address: old), old != new, isValidAddress(address: new) else { return }
+        let name = String(name.prefix(200))
+        guard isPinned(host: host, address: old), old != new || pin?.name != name, isValidAddress(address: new) else { return }
         pin = FocusPin(hostId: host, address: new, name: String(name.prefix(200)))
     }
 }

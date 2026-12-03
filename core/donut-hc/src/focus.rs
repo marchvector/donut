@@ -172,20 +172,27 @@ pub fn send_error(kind: &str) -> String {
     }
 }
 
-/// The terminal a pin (`address` + the `name` it had when pinned) points at now: the same address
-/// while it's live; else the one live agent with that name (hc restarted and renumbered); else the
-/// address in whatever state it's in (shown as ended); else none.
+/// The terminal a pin (`address` + the `name` it had when pinned) points at now. hc renumbers
+/// terminals from `t1` when it restarts, so a live terminal at the pinned address may be a
+/// different agent: the address counts only while its name still matches. Otherwise the one live
+/// agent with the pinned name wins (hc restarted and renumbered); when no live agent has the name,
+/// the address in whatever state it's in (live: the agent was renamed, and the app then stores the
+/// new name; else shown as ended); else none. Never a live terminal that may be someone else.
 pub fn resolve_pin<'a>(terminals: impl IntoIterator<Item = &'a HcTerminal>, address: &str, name: &str) -> Option<&'a HcTerminal> {
     let all: Vec<&HcTerminal> = terminals.into_iter().collect();
     let same = all.iter().copied().find(|t| t.address == address);
-    if let Some(t) = same.filter(|t| t.state == "live") {
+    if let Some(t) = same.filter(|t| t.state == "live" && t.display_name() == name) {
         return Some(t);
     }
     let named: Vec<&HcTerminal> = all.iter().copied().filter(|t| t.state == "live" && t.is_agent() && t.display_name() == name).collect();
-    if let [one] = named.as_slice() {
-        return Some(one);
+    match named.as_slice() {
+        [one] => Some(one),
+        // Nobody live has the name: the agent at the address was renamed (or it ended).
+        [] => same,
+        // Several live agents share the name: can't tell which. A live address with another name
+        // is someone else's (never typed into); an ended one is shown as ended.
+        _ => same.filter(|t| t.state != "live"),
     }
-    same
 }
 
 #[cfg(test)]
@@ -328,12 +335,27 @@ Enter to select · ↑/↓ to navigate · Esc to cancel
         };
         let ts = [agent("t1", "vpe", "live"), agent("t2", "web", "finished"), agent("t7", "web", "live")];
         assert_eq!(resolve_pin(&ts, "t1", "vpe").unwrap().address, "t1", "same address, live");
-        assert_eq!(resolve_pin(&ts, "t1", "renamed").unwrap().address, "t1", "a live address wins over the name");
+        assert_eq!(resolve_pin(&ts, "t1", "renamed").unwrap().address, "t1", "renamed, nobody has the old name: keep the address");
         assert_eq!(resolve_pin(&ts, "t2", "web").unwrap().address, "t7", "ended: the live agent with its name");
         assert_eq!(resolve_pin(&ts, "t9", "web").unwrap().address, "t7", "gone: found by name");
         assert!(resolve_pin(&ts, "t9", "nobody").is_none());
         let twins = [agent("t2", "web", "finished"), agent("t7", "web", "live"), agent("t8", "web", "live")];
         assert_eq!(resolve_pin(&twins, "t2", "web").unwrap().address, "t2", "ambiguous name: keep the ended one");
         assert!(resolve_pin(&twins, "t3", "web").is_none(), "ambiguous name, no address: nothing");
+    }
+
+    #[test]
+    fn pins_survive_hc_renumbering() {
+        let agent = |a: &str, name: &str| term(json!({"address": a, "name": name, "state": "live", "status": {"app": "claude", "state": "idle"}}));
+        // Pinned t1 = vpe; hc restarted and renumbered: t1 is now web, vpe is t4.
+        let after = [agent("t1", "web"), agent("t2", "api"), agent("t4", "vpe")];
+        assert_eq!(resolve_pin(&after, "t1", "vpe").unwrap().address, "t4", "a reused address loses to the name");
+        // Two live agents named vpe: can't tell which, and t1 is someone else: nothing (never a guess).
+        let twins = [agent("t1", "web"), agent("t4", "vpe"), agent("t5", "vpe")];
+        assert!(resolve_pin(&twins, "t1", "vpe").is_none());
+        // A non-agent shell with the name doesn't capture the pin.
+        let shell = term(json!({"address": "t6", "name": "vpe", "state": "live"}));
+        let mixed = [agent("t1", "web"), shell];
+        assert_eq!(resolve_pin(&mixed, "t1", "vpe").unwrap().address, "t1");
     }
 }

@@ -52,10 +52,14 @@ object FocusPins {
 
     fun unpin() = save(null)
 
-    /** The pinned agent came back under another address (hc restarted): follow it. */
+    /**
+     * The pinned agent came back under another address (hc restarted) or was renamed: follow it,
+     * storing its address and name now so the next lookup matches the right agent.
+     */
     fun follow(hostId: String, from: String, to: String, name: String) {
-        if (!isPinned(hostId, from) || from == to || !isValidAddress(to)) return
-        save(FocusPin(hostId, to, name.take(200)))
+        val n = name.take(200)
+        if (!isPinned(hostId, from) || (from == to && pin?.name == n) || !isValidAddress(to)) return
+        save(FocusPin(hostId, to, n))
     }
 
     /** At launch, once per process: the host to open, whose screen then opens its focus view. */

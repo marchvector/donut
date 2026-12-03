@@ -88,8 +88,8 @@ struct FocusPanel: View {
             }
         }
         .task(id: revision(a)) { await loadChoices(a) }
-        .onChange(of: a?.address) { _, new in
-            if let new { pins.follow(host: host.id, from: address, to: new, name: name) }
+        .onChange(of: a.map { [$0.address, $0.name] }, initial: true) { _, new in
+            if let new { pins.follow(host: host.id, from: address, to: new[0], name: new[1]) }
         }
         .onAppear {
             dictation.onFinal = { said in
