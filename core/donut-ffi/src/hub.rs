@@ -204,7 +204,8 @@ impl LineChannel {
         self.call_within(id, method, params, Duration::from_secs(15)).await
     }
 
-    /// `call` with its own deadline (hc's `terminal.send` may wait out a person's draft).
+    /// `call` with its own deadline (hc's `terminal.send` may wait out a person's draft;
+    /// terminal.run waits for the agent to be ready).
     pub(crate) async fn call_within(&mut self, id: u64, method: &str, params: serde_json::Value, wait: Duration) -> Result<serde_json::Value, DonutError> {
         self.send(donut_hc::request(id, method, params))?;
         let deadline = tokio::time::Instant::now() + wait;

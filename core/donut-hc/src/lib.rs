@@ -6,6 +6,7 @@
 //! use two `hc connect` channels: one subscribed for events, one for requests.
 
 pub mod prompt;
+pub mod run;
 
 use std::collections::BTreeMap;
 

@@ -26,6 +26,7 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
     var showForwards by remember { mutableStateOf(false) }
     var showLayouts by remember { mutableStateOf(false) }
     var showFocus by remember { mutableStateOf(FocusPins.takeOpenFocus(host.id)) }
+    var showStart by remember { mutableStateOf(false) }
     if (showForwards) { ForwardsScreen(host) { showForwards = false }; return }
     val hub = remember(host.id) { HubController(host, onPin) }
     val scope = rememberCoroutineScope()
@@ -44,6 +45,11 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
     // After the effect above, so opening focus doesn't dispose it (which would stop the hub).
     if (showFocus && hub.phase == HubPhase.Live) {
         FocusScreen(hub, host.id, onAttach = { onOpen(hub.attachCommand(it)) }, onBack = { showFocus = false })
+        return
+    }
+    // After the effect above, so the hub stays connected while this screen shows.
+    if (showStart) {
+        StartAgentScreen(hub, host, onStarted = { showStart = false; onOpen(hub.attachCommand(it.address)) }, onBack = { showStart = false })
         return
     }
 
@@ -68,6 +74,7 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
                     FocusPins.pin?.takeIf { it.hostId == host.id }?.let { p -> item {
                         ListItem(headlineContent = { Text("Focus · ${p.name}") }, modifier = Modifier.combinedClickable(onClick = { showFocus = true }))
                     } }
+                    item { ListItem(headlineContent = { Text("Start agent") }, modifier = Modifier.combinedClickable(onClick = { showStart = true })) }
                     val (blocked, others) = hub.agents.partition { it.blocked }
                     if (blocked.isNotEmpty()) {
                         item { Text("Needs you", Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp), style = MaterialTheme.typography.labelLarge) }

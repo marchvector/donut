@@ -79,6 +79,9 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
     /** Throws DonutException with why nothing was sent (prompt changed, needs confirm…). */
     suspend fun answerPrompt(address: String, fingerprint: String, n: UByte, confirmed: Boolean) =
         hub?.answerPrompt(address, fingerprint, n, confirmed) ?: throw IllegalStateException("not connected")
+    suspend fun templates() = hub?.templates() ?: throw IllegalStateException("not connected")
+
+    suspend fun startAgent(spec: uniffi.donut_ffi.StartAgentSpec) = hub?.startAgent(spec) ?: throw IllegalStateException("not connected")
 
     fun attachCommand(address: String?): String = hub?.attachCommand(address) ?: "hc"
 

@@ -158,6 +158,20 @@ Task {
         precondition(fleet.needsYouTotal == 2 && fleet.needsYou.allSatisfy { $0.hostLabel == "Smoke" && $0.item.blocked },
                      "\(fleet.needsYou.map { ($0.hostLabel, $0.item.address) })")
         precondition((fleet.live, fleet.connecting, fleet.unreachable) == (1, 1, 1) && fleet.hosts.map(\.label) == ["Down", "Slow", "Smoke"])
+        // start leg: templates.list from the fixture, terminal.run announces a created agent.
+        let tpl = await hub.templates()
+        precondition(tpl.problem == nil && tpl.templates.map(\.name) == ["broken", "fixer", "reviewer"], "\(tpl)")
+        let demo = pathJoin(dir: home, name: "projects/demo")
+        let started = try await hub.startAgent(spec: StartAgentSpec(template: "reviewer", cwd: demo, prompt: "review main.rs", name: "smoke-rev"))
+        precondition(started.firstMessageSent == true && hub.attachCommand(address: started.address).hasSuffix("attach \(started.address)'"))
+        let deadline1 = Date().addingTimeInterval(5)
+        while !hub.agents().contains(where: { $0.address == started.address }) && Date() < deadline1 { _ = hobs.changed.wait(timeout: .now() + 0.2) }
+        precondition(hub.agents().contains { $0.address == started.address && $0.name == "smoke-rev" }, "started agent not on the dashboard")
+        do { _ = try await hub.startAgent(spec: StartAgentSpec(template: nil, cwd: nil, prompt: "", name: "smoke-rev")); fatalError("duplicate name started") }
+        catch DonutError.Network(let m) { precondition(m.contains("already has that name"), m) }
+        do { _ = try await hub.startAgent(spec: StartAgentSpec(template: nil, cwd: "projects", prompt: "", name: nil)); fatalError("relative cwd sent") }
+        catch DonutError.Network {}
+        print("start: \(tpl.templates.count) templates, started \(started.address) in \(started.cwd ?? "?")")
         hub.close()
         print("hub: \(agents.count) agents, needs-you \(hub.needsYou()), peek + focus ok, \(cat.layouts.count) layouts")
 

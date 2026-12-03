@@ -17,6 +17,7 @@ mod layouts;
 pub use files::{FileEntry, RemoteFiles};
 mod predict;
 mod repos;
+mod start;
 mod transcript;
 mod wall;
 pub use transcript::{Bubble, BubbleKind};

@@ -11,6 +11,10 @@ struct HostScreen: View {
     @State private var peeking: AgentRow?
     @State private var peekText = ""
     @State private var chatting: AgentRow?
+    @State private var startingAgent = false
+    @State private var launched: StartedAgent?
+    /// Started from the sheet; opened in a tab once the sheet is gone (a push mid-dismiss is lost).
+    @State private var justStarted: StartedAgent?
 
     var body: some View {
         List {
@@ -42,6 +46,8 @@ struct HostScreen: View {
                         if let p = FocusPins.shared.pin, p.hostId == host.id {
                             NavigationLink { FocusScreen(hub: hub, host: current) } label: { Label("Focus · \(p.name)", systemImage: "pin.fill") }
                         }
+                        Button { startingAgent = true } label: { Label("Start agent", systemImage: "plus.circle") }
+                            .accessibilityIdentifier("host.startAgent")
                     }
                     if !hub.needsYou.isEmpty {
                         Section("Needs you") {
@@ -81,6 +87,10 @@ struct HostScreen: View {
             await hub?.startIfNeeded()
         }
         .navigationDestination(item: $chatting) { a in if let hub { ChatView(hub: hub, agent: a, host: current) } }
+        .navigationDestination(item: $launched) { a in TerminalScreen(host: current, command: hub?.attachCommand(a.address)) }
+        .sheet(isPresented: $startingAgent, onDismiss: { launched = justStarted; justStarted = nil }) {
+            if let hub { StartAgentSheet(hub: hub, host: current) { justStarted = $0 } }
+        }
         .sheet(item: $peeking) { a in
             NavigationStack {
                 ScrollView { Text(peekText).font(Theme.monoSmall).frame(maxWidth: .infinity, alignment: .leading).padding() }
