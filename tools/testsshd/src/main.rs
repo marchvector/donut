@@ -2,6 +2,8 @@
 //! sshd: accepts ANY public key, echoes a fake shell. Never ship or expose it.
 //! Usage: cargo run -p donut-testsshd [port]   (binds 127.0.0.1 only; prints the host pin)
 
+mod fake_run;
+
 use std::sync::Arc;
 
 use russh::keys::PrivateKey;
@@ -20,6 +22,8 @@ struct Srv {
     sftp: std::collections::HashMap<ChannelId, std::sync::Arc<tokio::sync::Mutex<tokio::process::ChildStdin>>>,
     /// Port-forward channels: their bytes belong to the Channel stream, not the fake shell.
     tunnels: std::collections::HashSet<ChannelId>,
+    /// Fake hc state shared by this connection's `hc connect` channels (fake_run.rs).
+    hc: fake_run::Shared<ChannelId>,
 }
 
 /// Sandbox the dev sftp subsystem serves (never the real home directory).
@@ -60,7 +64,7 @@ impl server::Server for Srv {
 
 /// A fake hc: answers hello / events.subscribe (snapshot from the fixture, then one status
 /// event making t1 blocked) / terminal.read / doc.get. Never runs or reaches the real hc.
-fn fake_hc_reply(line: &str, ch: ChannelId, s: &mut Session) -> Result<(), russh::Error> {
+fn fake_hc_reply(line: &str, ch: ChannelId, s: &mut Session, hc: &fake_run::Shared<ChannelId>) -> Result<(), russh::Error> {
     let Ok(req) = serde_json::from_str::<serde_json::Value>(line) else { return Ok(()) };
     let id = req["id"].clone();
     let reply = |result: serde_json::Value| format!("{}\n", serde_json::json!({"id": id, "jsonrpc": "2.0", "result": result}));
@@ -74,12 +78,19 @@ fn fake_hc_reply(line: &str, ch: ChannelId, s: &mut Session) -> Result<(), russh
                 t1["labels"]["claude.session"] = "00000000-0000-4000-8000-000000000001".into();
                 t1["labels"]["claude.cwd"] = "/home/fake/acme".into();
             }
+            {
+                let mut g = hc.lock().unwrap();
+                (g.events, g.seq) = (Some(ch), 100);
+                terminals.as_array_mut().unwrap().extend(g.started.iter().cloned());
+            }
             s.data(ch, reply(serde_json::json!({"seq": 100, "channel": null, "terminals": terminals})).into_bytes())?;
             let handle = s.handle();
+            let hc = hc.clone();
             tokio::spawn(async move {
                 tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+                let seq = hc.lock().unwrap().next_seq();
                 let ev = serde_json::json!({"jsonrpc": "2.0", "method": "event", "params": {
-                    "seq": 101, "terminal": "t1", "type": "status",
+                    "seq": seq, "terminal": "t1", "type": "status",
                     "data": {"status": {"app": "claude", "state": "blocked", "kind": "question", "msg": "Pick one"}}}});
                 let _ = handle.data(ch, format!("{ev}\n").into_bytes()).await;
             });
@@ -100,6 +111,22 @@ fn fake_hc_reply(line: &str, ch: ChannelId, s: &mut Session) -> Result<(), russh
             };
             let version = if value.is_null() { 0 } else { 1 };
             s.data(ch, reply(serde_json::json!({"value": value, "version": version})).into_bytes())?
+        }
+        "templates.list" => s.data(ch, reply(fake_run::templates_result()).into_bytes())?,
+        "terminal.run" => {
+            let list: serde_json::Value = serde_json::from_str(LIST).unwrap();
+            let taken: Vec<String> = list["result"]["terminals"].as_array().unwrap().iter()
+                .filter_map(|t| t["name"].as_str().map(str::to_owned)).collect();
+            match fake_run::run(hc, &req["params"], &taken, sftp_root().to_str().unwrap()) {
+                Ok((result, event)) => {
+                    s.data(ch, reply(result).into_bytes())?;
+                    if let Some((events, line)) = event {
+                        s.data(events, line.into_bytes())?;
+                    }
+                }
+                Err(kind) => s.data(ch, format!("{}\n", serde_json::json!({"id": id, "jsonrpc": "2.0",
+                    "error": {"code": -32000, "message": kind, "data": {"kind": kind}}})).into_bytes())?,
+            }
         }
         m => s.data(ch, format!("{}\n", serde_json::json!({"id": id, "jsonrpc": "2.0",
             "error": {"code": -32000, "message": "refused", "data": {"kind": "refused"}}, "method": m})).into_bytes())?,
@@ -175,7 +202,7 @@ impl server::Handler for Srv {
             buf.extend_from_slice(data);
             while let Some(i) = buf.iter().position(|&b| b == b'\n') {
                 let line: Vec<u8> = buf.drain(..=i).collect();
-                fake_hc_reply(&String::from_utf8_lossy(&line), ch, s)?;
+                fake_hc_reply(&String::from_utf8_lossy(&line), ch, s, &self.hc)?;
             }
             return Ok(());
         }

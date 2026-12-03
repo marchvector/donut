@@ -67,5 +67,9 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
 
     suspend fun readScreen(address: String, lines: UInt): String? = runCatching { hub?.readScreen(address, lines) }.getOrNull()
 
+    suspend fun templates() = hub?.templates() ?: throw IllegalStateException("not connected")
+
+    suspend fun startAgent(spec: uniffi.donut_ffi.StartAgentSpec) = hub?.startAgent(spec) ?: throw IllegalStateException("not connected")
+
     fun attachCommand(address: String?): String = hub?.attachCommand(address) ?: "hc"
 }
