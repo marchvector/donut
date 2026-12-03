@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import uniffi.donut_ffi.BubbleKind
@@ -138,6 +139,10 @@ private fun LayoutCardItem(hub: HubController, i: LayoutItem, card: LayoutCard, 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(i.name, Modifier.weight(1f, fill = false), maxLines = 1)
                 i.machine?.let { Text("  $it", style = MaterialTheme.typography.labelSmall) }
+                i.branch?.let {
+                    Text("  ⎇ $it", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         },
         supportingContent = {

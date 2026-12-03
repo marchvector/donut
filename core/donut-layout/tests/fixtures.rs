@@ -105,18 +105,62 @@ fn repo_and_team_groups_use_the_context() {
     for c in &cwds {
         if c.ends_with("demo-15") || c.ends_with("demo-16") {
             ctx.repos.insert(c.clone(), "/Users/fixture/projects/monorepo".into());
+            ctx.branches.insert(c.clone(), if c.ends_with("demo-15") { "main" } else { "feat/login" }.into());
         }
     }
     let v = evaluate_table(spec, &table, &ctx);
-    assert_eq!(titles(&v), ["monorepo", "No repo"], "catch-all last");
+    assert_eq!(titles(&v), ["monorepo", "Other"], "non-git cwds last, under Other");
     assert_eq!(v.groups[0].key, "repo:/Users/fixture/projects/monorepo");
     assert_eq!(v.groups[0].items.len(), 7, "t63-65 and t10p-s");
+    assert!(v.groups[0].items.iter().all(|i| matches!(i.branch.as_deref(), Some("main" | "feat/login"))), "branch per agent");
+    assert!(v.groups[1].items.iter().all(|i| i.branch.is_none()));
+    // Branches show on cards whatever the grouping.
+    let by_status = evaluate_table(builtin("agents"), &table, &ctx);
+    assert_eq!(by_status.groups.iter().flat_map(|g| &g.items).filter(|i| i.branch.is_some()).count(), 7);
 
     let mut ctx = Context::default();
     ctx.teams.insert("t10p".into(), "acme-web".into());
     ctx.teams.insert("t63".into(), "acme-eng".into());
     let v = evaluate_table(builtin("teams"), &table, &ctx);
     assert_eq!(titles(&v), ["acme-eng", "acme-web", "No team"]);
+}
+
+#[test]
+fn repo_groups_are_local_and_bounded() {
+    // A remote terminal's cwd is a path on another machine: never resolved, never matched.
+    let table = list_table();
+    let spec = builtin("repo");
+    assert_eq!(cwds(spec, table.terminals.values()), ["/home/fake/acme"], "t1 only: lab-box/t9 is remote, t3 a shell");
+    let mut ctx = Context::default();
+    for c in ["/home/fake/acme", "/srv/fake"] {
+        ctx.repos.insert(c.into(), c.into());
+        ctx.branches.insert(c.into(), "main\u{202e}".into());
+    }
+    let v = evaluate_table(spec, &table, &ctx);
+    assert_eq!(titles(&v), ["acme", "Other"]);
+    assert_eq!(addrs(&v.groups[0]), ["t1"]);
+    assert_eq!(v.groups[0].items[0].branch.as_deref(), Some("main"), "hostile characters cleaned");
+    assert_eq!((addrs(&v.groups[1]), v.groups[1].items[0].branch.as_deref()), (vec!["lab-box/t9"], None));
+
+    // Past MAX_GROUPS repos, the overflow and the non-git cwds share one Other group.
+    let terms: Vec<HcTerminal> = (0..MAX_GROUPS + 20)
+        .map(|i| {
+            let cwd = format!("/r/{i}");
+            HcTerminal::from_value(&json!({"address": format!("t{i}"), "cwd": cwd, "state": "live",
+                "foreground": {"argv": ["claude"]}, "status": {"state": "working", "app": "claude"}}))
+            .unwrap()
+        })
+        .collect();
+    let mut ctx = Context::default();
+    for t in terms.iter().skip(5) {
+        let c = t.cwd.clone().unwrap();
+        ctx.repos.insert(c.clone(), c);
+    }
+    let v = evaluate(spec, &terms, &ctx);
+    assert!(v.groups.len() <= MAX_GROUPS && v.groups.len() > 90);
+    assert_eq!(v.groups.iter().filter(|g| g.title == "Other").count(), 1);
+    assert_eq!(v.groups.last().unwrap().title, "Other");
+    assert_eq!(v.groups.iter().map(|g| g.items.len()).sum::<usize>(), terms.len());
 }
 
 #[test]
@@ -174,7 +218,7 @@ fn caps_items_and_groups() {
     let v = evaluate_table(&spec, &table, &Context::default());
     assert_eq!((v.total, v.truncated), (700, true));
     assert_eq!(v.groups.iter().map(|g| g.items.len()).sum::<usize>(), MAX_ITEMS);
-    assert_eq!(v.groups.len(), MAX_GROUPS);
+    assert!(v.groups.len() <= MAX_GROUPS && v.groups.len() > 90);
     assert_eq!(v.groups.last().unwrap().title, "Other");
 }
 

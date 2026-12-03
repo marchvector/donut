@@ -20,6 +20,18 @@ struct Srv {
     sftp: std::collections::HashMap<ChannelId, std::sync::Arc<tokio::sync::Mutex<tokio::process::ChildStdin>>>,
     /// Port-forward channels: their bytes belong to the Channel stream, not the fake shell.
     tunnels: std::collections::HashSet<ChannelId>,
+    /// Fake `GIT_ROOTS_COMMAND` channels: partial stdin line and the next output index.
+    fake_git: std::collections::HashMap<ChannelId, (Vec<u8>, usize)>,
+}
+
+/// What the fake git lookup says about a cwd: everything under /home/fake/acme is one repo on
+/// branch `main`; nothing else is a repo. Never runs git or touches the real filesystem.
+fn fake_git_line(i: usize, dir: &str) -> String {
+    if dir == "/home/fake/acme" || dir.starts_with("/home/fake/acme/") {
+        format!("{i}\t/home/fake/acme\tmain\n")
+    } else {
+        format!("{i}\t\t\n")
+    }
 }
 
 /// Sandbox the dev sftp subsystem serves (never the real home directory).
@@ -138,6 +150,10 @@ impl server::Handler for Srv {
             self.fake_hc.insert(ch, Vec::new());
             return Ok(());
         }
+        if cmd == donut_layout::GIT_ROOTS_COMMAND {
+            self.fake_git.insert(ch, (Vec::new(), 0));
+            return Ok(());
+        }
         if cmd.contains("mosh-server new") {
             // Fixed command on loopback: the client's requested command is deliberately ignored.
             let out = std::process::Command::new("mosh-server")
@@ -171,6 +187,16 @@ impl server::Handler for Srv {
             let _ = stdin.lock().await.write_all(data).await;
             return Ok(());
         }
+        if let Some((buf, next)) = self.fake_git.get_mut(&ch) {
+            buf.extend_from_slice(data);
+            while let Some(i) = buf.iter().position(|&b| b == b'\n') {
+                let line: Vec<u8> = buf.drain(..=i).collect();
+                let dir = String::from_utf8_lossy(&line[..line.len() - 1]).into_owned();
+                s.data(ch, fake_git_line(*next, &dir).into_bytes())?;
+                *next += 1;
+            }
+            return Ok(());
+        }
         if let Some(buf) = self.fake_hc.get_mut(&ch) {
             buf.extend_from_slice(data);
             while let Some(i) = buf.iter().position(|&b| b == b'\n') {
@@ -181,6 +207,16 @@ impl server::Handler for Srv {
         }
         let echo: Vec<u8> = data.iter().flat_map(|&b| if b == b'\r' { b"\r\n$ ".to_vec() } else { vec![b] }).collect();
         s.data(ch, echo)?;
+        Ok(())
+    }
+
+    /// End of the fake git lookup's stdin: it exits like the real script would.
+    async fn channel_eof(&mut self, ch: ChannelId, s: &mut Session) -> Result<(), Self::Error> {
+        if self.fake_git.remove(&ch).is_some() {
+            s.exit_status_request(ch, 0)?;
+            s.eof(ch)?;
+            s.close(ch)?;
+        }
         Ok(())
     }
 
