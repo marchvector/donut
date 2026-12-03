@@ -81,7 +81,17 @@ struct HostsScreen: View {
                 }
             }
         }
-        .onOpenURL { url in if let r = parseRoute(url, hosts: store.hosts) { go(r) } }
+        .onOpenURL { url in
+            #if DEBUG
+            // UI tests (#23): a test can't ask the simulator for a memory warning, so post the
+            // one UIKit posts. Debug builds only, and nothing is read from the link.
+            if url.absoluteString == "donut://debug/memory-warning" {
+                NotificationCenter.default.post(name: UIApplication.didReceiveMemoryWarningNotification, object: UIApplication.shared)
+                return
+            }
+            #endif
+            if let r = parseRoute(url, hosts: store.hosts) { go(r) }
+        }
         .onReceive(NotificationCenter.default.publisher(for: PushDelegate.tapped)) { n in
             // One window answers a tap: the one last in front (any, if that one is gone).
             guard WindowModel.lastActive == nil || WindowModel.lastActive === window else { return }

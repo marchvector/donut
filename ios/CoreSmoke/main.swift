@@ -23,8 +23,18 @@ func waitFor(_ term: TerminalSession, _ obs: Observer, _ needle: String) {
 
 final class HubObs: HubObserver, @unchecked Sendable {
     let changed = DispatchSemaphore(value: 0)
+    /// Asked at each status callback: is the SSH session under the hub closed? (The app's
+    /// HubController reconnects on a problem reported with its session closed.)
+    var sessionClosed: () -> Bool = { false }
+    private let lock = NSLock()
+    private var _closedProblems: [String] = []
+    var closedProblems: [String] { lock.lock(); defer { lock.unlock() }; return _closedProblems }
     func onAgentsChanged() { changed.signal() }
-    func onHubStatus(problem: String?) { if let problem { print("hub status:", problem) } }
+    func onHubStatus(problem: String?) {
+        guard let problem else { return }
+        print("hub status:", problem)
+        if sessionClosed() { lock.lock(); _closedProblems.append(problem); lock.unlock() }
+    }
 }
 
 let args = CommandLine.arguments
@@ -195,6 +205,38 @@ Task {
         precondition(mobs.exited, "mosh session did not shut down")
         print("mosh: output, typing, roam, shutdown ok")
         await s.close()
+
+        // #23 background -> resume: a host whose TCP connections die (testsshd --drop-after). The
+        // hub reports a problem while its session reads closed (what HubController keys its
+        // reconnect on), a mosh session bootstrapped over that connection lives on, and a new
+        // connection gets a working hub.
+        if args.count > 4, let dport = UInt16(args[3]) {
+            let target = HostTarget(host: "127.0.0.1", port: dport, user: "smoke", hostKeyPin: args[4])
+            let ds = try await SshSession.connect(target: target, signer: key)
+            let dobs = HubObs()
+            dobs.sessionClosed = { ds.isClosed() }
+            let dhub = try await ds.openHub(observer: dobs)
+            let dmobs = Observer()
+            let dmosh = try await ds.openMosh(cols: 60, rows: 10, command: nil, observer: dmobs)
+            waitFor(dmosh, dmobs, "donut mosh ok")
+            let until = Date().addingTimeInterval(15)
+            while dobs.closedProblems.isEmpty && Date() < until { try await Task.sleep(for: .milliseconds(100)) }
+            precondition(ds.isClosed(), "the dropped connection doesn't read closed")
+            precondition(!dobs.closedProblems.isEmpty, "the hub never reported a problem with its session closed")
+            try dmosh.sendText(text: "after-drop\r")
+            waitFor(dmosh, dmobs, "after-drop")
+            let again = try await SshSession.connect(target: target, signer: key)
+            let aobs = HubObs()
+            let ahub = try await again.openHub(observer: aobs)
+            let deadline1 = Date().addingTimeInterval(5)
+            while ahub.needsYou() < 2 && Date() < deadline1 { _ = aobs.changed.wait(timeout: .now() + 0.2) }
+            precondition(ahub.needsYou() == 2, "the new hub isn't live")
+            let apeek = try await ahub.readScreen(address: "t1", lines: 5)
+            precondition(apeek.contains("fake screen of t1"), apeek)
+            dhub.close(); ahub.close(); dmosh.close()
+            await again.close()
+            print("drop: hub reports its closed session (\(dobs.closedProblems.first!)), mosh lives on, a new hub works")
+        }
         print("SMOKE OK")
     } catch {
         print("SMOKE FAIL:", error)

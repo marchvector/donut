@@ -51,7 +51,9 @@ targets:
     type: bundle.ui-testing
     platform: iOS
     sources:
-      - DonutUITests
+      # The screenshot goldens are read from the Mac's disk, not bundled into the runner.
+      - path: DonutUITests
+        excludes: ["Goldens/**"]
     dependencies:
       - target: Donut
     settings:

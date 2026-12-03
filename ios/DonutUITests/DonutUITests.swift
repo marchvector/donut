@@ -33,6 +33,8 @@ final class DonutUITests: XCTestCase {
     func runsInThisScenario() -> Bool {
         let method = name.split(separator: " ").last.map { String($0.dropLast()) } ?? name
         if method.hasPrefix("testIn") { return method.hasPrefix("testIn" + Self.camel(scenario)) }
+        // Screenshot goldens (#27) are taken on every scenario but `live`, whose timeline moves.
+        if method.hasPrefix("testSnapshot") { return scenario != "live" }
         return scenario == "default"
     }
 
@@ -44,9 +46,22 @@ final class DonutUITests: XCTestCase {
             XCTFail("run via scripts/ios-ui-tests.sh (needs DONUT_TEST_PORT / DONUT_TEST_PIN)")
             return
         }
-        let seed = #"[{"id":"\#(hostId)","name":"testsshd (dev)","host":"127.0.0.1","port":\#(port),"user":"tyler","pin":"\#(pin)","useMosh":true}]"#
         app = XCUIApplication()
-        app.launchEnvironment = ["DONUT_SEED_HOSTS": seed, "DONUT_NO_LOCK": "1", "DONUT_NO_PUSH": "1"]
+        app.launchEnvironment = ["DONUT_SEED_HOSTS": seed(port: Int(port) ?? 0, pin: pin), "DONUT_NO_LOCK": "1", "DONUT_NO_PUSH": "1"]
+        app.launch()
+    }
+
+    /// The one saved host the app starts with ("testsshd (dev)", so `openHost` finds it).
+    func seed(port: Int, pin: String, useMosh: Bool = true) -> String {
+        #"[{"id":"\#(hostId)","name":"testsshd (dev)","host":"127.0.0.1","port":\#(port),"user":"tyler","pin":"\#(pin)","useMosh":\#(useMosh)}]"#
+    }
+
+    /// Quit and launch again with these launch arguments (`-UIPreferredContentSizeCategoryName …`)
+    /// and extra environment (another seed host). The base environment stays.
+    func relaunch(arguments: [String] = [], environment extra: [String: String] = [:]) {
+        app.terminate()
+        app.launchArguments = arguments
+        for (k, v) in extra { app.launchEnvironment[k] = v }
         app.launch()
     }
 
