@@ -34,6 +34,9 @@ func parseRoute(_ url: URL, hosts: [Host]) -> [Route]? {
 struct HostsScreen: View {
     @Environment(HostStore.self) private var store
     @Environment(SessionStore.self) private var sessions
+    @Environment(AppLock.self) private var lock
+    /// A link or notification tap that arrived while locked; applied after unlock.
+    @State private var pending: [Route]?
     @State private var showSessions = false
     @State private var path: [Route] = []
     @State private var editing: Host?
@@ -83,12 +86,17 @@ struct HostsScreen: View {
                     if let h = store.hosts.first(where: { $0.id == id }) { ChatRoot(host: h, address: address) }
                 }
             }
-            .onOpenURL { url in if let r = parseRoute(url, hosts: store.hosts) { path = r } }
+            .onOpenURL { url in if let r = parseRoute(url, hosts: store.hosts) { go(r) } }
             .onReceive(NotificationCenter.default.publisher(for: PushDelegate.tapped)) { n in
                 guard let core = n.userInfo?["core"] as? String, let address = n.userInfo?["address"] as? String,
-                      isValidAddress(address: address),
-                      let h = store.hosts.first(where: { $0.coreId == core }) else { return }
-                path = [.host(h.id), .chat(h.id, address: address)]
+                      isValidAddress(address: address) else { return }
+                // A core id two hosts claim is ambiguous (or spoofed): don't guess.
+                let matches = store.hosts.filter { $0.coreId == core }
+                guard matches.count == 1, let h = matches.first else { return }
+                go([.host(h.id), .chat(h.id, address: address)])
+            }
+            .onChange(of: lock.locked) { _, locked in
+                if !locked, let r = pending { pending = nil; path = r }
             }
             #if DEBUG
             // Simulator automation: `simctl launch <dev> dev.donut.app --open-url donut://…`
@@ -99,7 +107,7 @@ struct HostsScreen: View {
                     _ = sessions.open(host: h, command: attachCommand(address: args[i + 1])) { _ in }
                 }
                 if let i = args.firstIndex(of: "--open-url"), i + 1 < args.count,
-                   let url = URL(string: args[i + 1]), let r = parseRoute(url, hosts: store.hosts) { path = r }
+                   let url = URL(string: args[i + 1]), let r = parseRoute(url, hosts: store.hosts) { go(r) }
                 // `--push-tap '{"donut":{"core":…,"address":…}}'` simulates tapping a notification.
                 if let i = args.firstIndex(of: "--push-tap"), i + 1 < args.count,
                    let data = args[i + 1].data(using: .utf8),
@@ -142,6 +150,13 @@ struct HostsScreen: View {
                 SessionsSheet { s in path = [.host(s.hostId), .terminal(s.hostId, command: s.command)] }
             }
         }
+    }
+}
+
+extension HostsScreen {
+    /// Navigate now, or after unlock: nothing a link or push asks for opens behind the lock.
+    func go(_ r: [Route]) {
+        if lock.locked && lock.enabled { pending = r } else { path = r }
     }
 }
 

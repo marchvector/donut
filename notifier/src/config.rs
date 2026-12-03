@@ -46,8 +46,9 @@ impl Config {
         toml::from_str(text)
     }
 
+    /// Fails closed: only exactly "detailed" puts agent names on the lock screen.
     pub fn private(&self) -> bool {
-        self.detail == "private"
+        self.detail != "detailed"
     }
 }
 
@@ -62,8 +63,11 @@ mod tests {
     #[test]
     fn defaults() {
         let c = super::Config::parse("[apns]\nkey_path = \"/k.p8\"\nkey_id = \"ABC\"\nteam_id = \"T\"\n").unwrap();
-        let a = c.apns.unwrap();
+        let a = c.apns.clone().unwrap();
         assert_eq!((a.topic.as_str(), a.sandbox), ("co.tyev.donut", true));
         assert_eq!((c.detail.as_str(), c.quiet_seconds), ("detailed", 60));
+        assert!(!c.private());
+        let typo = super::Config::parse("detail = \"privte\"\n").unwrap();
+        assert!(typo.private(), "a typo must not leak names");
     }
 }

@@ -171,10 +171,16 @@ impl LineChannel {
     }
 
     async fn next_line(&mut self) -> Option<String> {
+        // A snapshot of a few hundred terminals is well under a megabyte; refuse runaway lines.
+        const MAX_LINE: usize = 16 << 20;
         loop {
             if let Some(i) = self.buf.iter().position(|&b| b == b'\n') {
                 let line: Vec<u8> = self.buf.drain(..=i).collect();
                 return Some(String::from_utf8_lossy(&line).into_owned());
+            }
+            if self.buf.len() > MAX_LINE {
+                self.buf.clear();
+                return None; // treated as a dead channel: the caller reconnects
             }
             match self.pty.recv().await {
                 PtyEvent::Data(d) => self.buf.extend_from_slice(&d),
@@ -392,9 +398,13 @@ impl HcHub {
             let sftp = donut_sftp::Sftp::over_ssh(&session).await?;
             let _ = sftp.mkdir(".config/donut").await;
             let path = ".config/donut/devices.json";
+            // Only "no such file" means an empty list; any other failure must not wipe other
+            // phones' registrations.
             let mut list: Vec<serde_json::Value> = match sftp.read(path, 1024 * 1024).await {
-                Ok(b) => serde_json::from_slice(&b).unwrap_or_default(),
-                Err(_) => vec![],
+                Ok(b) => serde_json::from_slice(&b)
+                    .map_err(|_| DonutError::Network { message: "devices.json on the host isn't valid; not touching it".into() })?,
+                Err(_) if sftp.stat(path).await.is_err() => vec![],
+                Err(e) => return Err(e.into()),
             };
             list.retain(|d| d["token"] != token.as_str() && !(d["label"] == label.as_str() && d["platform"] == platform.as_str()));
             list.push(json!({"platform": platform, "token": token, "label": label, "env": env}));

@@ -191,20 +191,20 @@ impl TeamsDoc {
         out
     }
 
-    /// The team and all descendants, pre-order, siblings sorted.
+    /// The team and all descendants, pre-order, siblings sorted. Iterative, so a hostile
+    /// thousand-deep teams.json can't overflow the stack.
     pub fn subtree_of(&self, team: &str) -> Vec<&str> {
-        fn walk<'a>(d: &'a TeamsDoc, t: &'a str, out: &mut Vec<&'a str>) {
-            if out.contains(&t) {
-                return;
+        let mut out: Vec<&str> = vec![];
+        let Some(t) = self.team(team) else { return out };
+        let mut stack = vec![t.id.as_str()];
+        let mut seen = HashSet::new();
+        while let Some(t) = stack.pop() {
+            if !seen.insert(t) {
+                continue;
             }
             out.push(t);
-            for c in d.children(t) {
-                walk(d, c, out);
-            }
-        }
-        let mut out = vec![];
-        if let Some(t) = self.team(team) {
-            walk(self, t.id.as_str(), &mut out);
+            let kids = self.children(t);
+            stack.extend(kids.into_iter().rev());
         }
         out
     }

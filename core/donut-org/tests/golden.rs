@@ -96,3 +96,14 @@ fn live_teams_json_parses() {
         println!("  {} ({} departments, ceo {:?})", c.name, d.departments_of(&c.id).len(), d.ceo_of(&c.id).and_then(|m| d.member(m)).map(|m| m.display_name().to_string()));
     }
 }
+
+#[test]
+fn deep_tree_does_not_overflow() {
+    let mut teams = serde_json::Map::new();
+    for i in 0..20_000 {
+        let parent = if i == 0 { Value::Null } else { json!(format!("t{}", i - 1)) };
+        teams.insert(format!("t{i}"), json!({"parent": parent}));
+    }
+    let doc = TeamsDoc::parse(&json!({"members": {}, "teams": teams}).to_string()).unwrap();
+    assert_eq!(doc.subtree_of("t0").len(), 20_000);
+}

@@ -23,7 +23,8 @@ struct TerminalScreen: View {
             }
         }
         .background(Color(TerminalGridView.background))
-        .navigationTitle(current.map { $0.label } ?? host.name)
+        // The host's name is ours; the remote title (set by whatever runs) only goes in the chips.
+        .navigationTitle(host.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Color(TerminalGridView.background), for: .navigationBar)
         .toolbar {

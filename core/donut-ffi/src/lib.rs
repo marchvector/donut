@@ -558,6 +558,11 @@ impl TerminalSession {
         self.term.lock().unwrap().text()
     }
 
+    /// Whether the remote enabled bracketed paste (multi-line pastes arrive as one block).
+    pub fn bracketed_paste(&self) -> bool {
+        self.term.lock().unwrap().input_mode().bracketed_paste
+    }
+
     /// True when this session runs over mosh (UDP, roams, survives sleep).
     pub fn is_mosh(&self) -> bool {
         matches!(self.transport, Transport::Mosh(_))

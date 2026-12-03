@@ -71,6 +71,20 @@ async fn browse_edit_and_organise() {
     let (all, truncated) = sftp.read_tail(&format!("{home}/log.txt"), 1000).await.unwrap();
     assert_eq!((all.len(), truncated), (18, false));
 
+    // Saving keeps 0600 files private and writes through symlinks without replacing them.
+    std::fs::write(root.join("secret.env"), "A=1\n").unwrap();
+    std::fs::set_permissions(root.join("secret.env"), std::fs::Permissions::from_mode(0o600)).unwrap();
+    std::os::unix::fs::symlink(root.join("secret.env"), root.join("link.env")).unwrap();
+    sftp.write_atomic(&format!("{home}/link.env"), b"A=2\n").await.unwrap();
+    assert!(std::fs::symlink_metadata(root.join("link.env")).unwrap().file_type().is_symlink(), "link kept");
+    assert_eq!(std::fs::read_to_string(root.join("secret.env")).unwrap(), "A=2\n");
+    assert_eq!(std::fs::metadata(root.join("secret.env")).unwrap().permissions().mode() & 0o777, 0o600);
+    sftp.write_atomic(&format!("{home}/fresh.txt"), b"x").await.unwrap();
+    assert_eq!(std::fs::metadata(root.join("fresh.txt")).unwrap().permissions().mode() & 0o777, 0o600, "new files are private");
+
+    // Non-regular files are refused rather than read without bound.
+    assert!(sftp.read(&format!("{home}/src"), 1024).await.is_err());
+
     let st = sftp.stat(&format!("{home}/src")).await.unwrap();
     assert!(st.is_dir);
     std::fs::remove_dir_all(&root).ok();

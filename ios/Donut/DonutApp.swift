@@ -15,15 +15,14 @@ struct DonutApp: App {
                     .environment(hosts)
                     .environment(lock)
                     .environment(sessions)
-                // Covers content in the app switcher too, not just when locked.
-                if lock.locked || phase != .active && lock.enabled { LockOverlay(lock: lock) }
             }
             .preferredColorScheme(.dark)
             .tint(Theme.accent)
             .onChange(of: phase) { _, p in lock.phaseChanged(p) }
             #if DEBUG
-            .task { if ProcessInfo.processInfo.arguments.contains("--no-lock") { lock.enabled = false; await lock.unlock() } }
+            .task { if ProcessInfo.processInfo.arguments.contains("--no-lock") { lock.bypass = true; await lock.unlock() } }
             #endif
+            .task { lock.start() }
         }
     }
 }

@@ -137,6 +137,7 @@ struct Loop {
     last_heard: Instant,
     stale_reported: bool,
     stale_secs: u64,
+    expected_rx_seq: u64,
     closing: bool,
 }
 
@@ -163,6 +164,7 @@ impl Loop {
             last_heard: now,
             stale_reported: false,
             stale_secs: 0,
+            expected_rx_seq: 0,
             closing: false,
         }
     }
@@ -220,15 +222,21 @@ impl Loop {
     }
 
     fn receive(&mut self, dgram: &[u8]) -> bool {
-        let Ok((_seq, plain)) = self.crypto.open(dgram) else { return false };
+        let Ok((seq, plain)) = self.crypto.open(dgram) else { return false };
         let Ok((ts, ts_reply, payload)) = decode_packet(&plain) else { return false };
-        self.last_heard = Instant::now();
-        if self.stale_reported {
-            self.stale_reported = false;
-            let _ = self.events.send(MoshEvent::Stale(None));
+        // Only a newer datagram proves the server is alive: a replayed or reordered one must not
+        // refresh liveness or timing (an on-path attacker could otherwise hide an outage).
+        let fresh = seq >= self.expected_rx_seq;
+        if fresh {
+            self.expected_rx_seq = seq + 1;
+            self.last_heard = Instant::now();
+            if self.stale_reported {
+                self.stale_reported = false;
+                let _ = self.events.send(MoshEvent::Stale(None));
+            }
+            self.saved_ts = Some((ts, Instant::now()));
         }
-        self.saved_ts = Some((ts, Instant::now()));
-        if ts_reply != NO_TIMESTAMP {
+        if fresh && ts_reply != NO_TIMESTAMP {
             let rtt = Duration::from_millis(now16().wrapping_sub(ts_reply) as u64);
             if rtt < Duration::from_secs(5) {
                 self.srtt = Some(match self.srtt {

@@ -50,6 +50,9 @@ struct ComposeSheet: View {
                     .font(.callout).padding(.horizontal, 16).padding(.vertical, 8)
                     .background(.thinMaterial)
                 }
+                if text.contains("\n") && !(controller.terminal?.bracketedPaste() ?? true) {
+                    note("This terminal runs each line as you send it. Insert will run them too.")
+                }
                 if case .denied(let why) = dictation.state { note(why) }
                 if case .failed(let why) = dictation.state { note(why) }
                 snippetBar

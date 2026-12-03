@@ -53,7 +53,8 @@ impl EventListener for Listener {
         let mut out = self.0.lock().unwrap();
         match event {
             Event::PtyWrite(s) => out.reply.extend_from_slice(s.as_bytes()),
-            Event::Title(t) => out.title = Some(t),
+            // Remote-controlled: keep it short and printable.
+            Event::Title(t) => out.title = Some(t.chars().filter(|c| !c.is_control()).take(120).collect()),
             Event::ResetTitle => out.title = Some(String::new()),
             Event::Bell => out.bell = true,
             _ => {}
@@ -110,8 +111,8 @@ pub struct Terminal {
 impl Terminal {
     pub fn new(cols: u16, rows: u16, scrollback: usize) -> Self {
         let outbox = Arc::new(Mutex::new(Outbox::default()));
-        let config = Config { scrolling_history: scrollback, ..Config::default() };
-        let size = Size { cols: cols.max(1) as usize, rows: rows.max(1) as usize };
+        let config = Config { scrolling_history: scrollback.min(100_000), ..Config::default() };
+        let size = Size { cols: cols.clamp(1, Self::MAX_COLS) as usize, rows: rows.clamp(1, Self::MAX_ROWS) as usize };
         Terminal {
             term: Term::new(config, &size, Listener(outbox.clone())),
             parser: Processor::new(),
@@ -130,8 +131,15 @@ impl Terminal {
         }
     }
 
+    /// Largest grid we will build, whatever a remote asks for (a 65535x65535 request would try
+    /// to allocate ~100 GB).
+    pub const MAX_COLS: u16 = 1000;
+    pub const MAX_ROWS: u16 = 500;
+
     pub fn resize(&mut self, cols: u16, rows: u16) {
-        self.term.resize(Size { cols: cols.max(1) as usize, rows: rows.max(1) as usize });
+        let cols = cols.clamp(1, Self::MAX_COLS) as usize;
+        let rows = rows.clamp(1, Self::MAX_ROWS) as usize;
+        self.term.resize(Size { cols, rows });
     }
 
     /// Scroll the viewport into history; positive = up (older), negative = down.
@@ -340,6 +348,14 @@ mod tests {
         t.feed(b"\x1b[?1h\x1b[?2004h");
         assert_eq!(t.input_mode(), InputMode { app_cursor: true, bracketed_paste: true });
         assert_eq!(t.encode_paste("hi\x1b[201~x"), b"\x1b[200~hi[201~x\x1b[201~".to_vec());
+    }
+
+    #[test]
+    fn hostile_resize_is_clamped() {
+        let mut t = Terminal::new(10, 2, 10);
+        t.resize(u16::MAX, u16::MAX);
+        let s = t.snapshot();
+        assert_eq!((s.cols, s.rows.len()), (Terminal::MAX_COLS, Terminal::MAX_ROWS as usize));
     }
 
     #[test]

@@ -49,6 +49,16 @@ struct ChatView: View {
 private struct BubbleView: View {
     let bubble: Bubble
 
+    /// Markdown for readability, but transcript text is untrusted: links are rendered as plain
+    /// text so nothing in it can be tapped.
+    static func inert(_ s: String) -> AttributedString {
+        guard var a = try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) else {
+            return AttributedString(s)
+        }
+        for run in a.runs where run.link != nil { a[run.range].link = nil }
+        return a
+    }
+
     var body: some View {
         switch bubble.kind {
         case .tool:
@@ -63,7 +73,7 @@ private struct BubbleView: View {
             }
         case .assistant:
             HStack {
-                Text(LocalizedStringKey(bubble.text)).padding(10)
+                Text(Self.inert(bubble.text)).padding(10)
                     .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 16)).textSelection(.enabled)
                 Spacer(minLength: 40)
             }

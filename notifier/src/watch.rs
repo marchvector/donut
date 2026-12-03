@@ -33,6 +33,12 @@ impl Watcher {
         Watcher { table: Table::default(), blocked: HashSet::new(), last_push: HashMap::new(), quiet, primed: false }
     }
 
+    /// A reconnect re-subscribes: the next snapshot is diffed against what we knew, so a blocked
+    /// transition that happened during the gap still alerts.
+    pub fn resubscribing(&mut self) {
+        self.table = Table::default();
+    }
+
     /// Apply one message; returns alerts for agents that newly became blocked. `Err` asks the
     /// caller to resubscribe (gap in the stream).
     pub fn apply(&mut self, msg: &Message, now: Instant) -> Result<Vec<Alert>, Resubscribe> {
@@ -63,7 +69,7 @@ impl Watcher {
                 self.last_push.insert(addr.clone(), now);
                 alerts.push(Alert {
                     address: addr.clone(),
-                    name: t.display_name(),
+                    name: alert_name(t),
                     kind: t.status.as_ref().and_then(|s| s.kind.clone()),
                     blocked_now: now_blocked.len() as u32,
                 });
@@ -74,6 +80,17 @@ impl Watcher {
         alerts.sort_by(|a, b| a.address.cmp(&b.address));
         Ok(alerts)
     }
+}
+
+/// What the lock screen calls an agent: its hc name, else its folder, else its address. Never the
+/// terminal title, which whatever runs in the terminal can set to anything.
+fn alert_name(t: &HcTerminal) -> String {
+    let raw = t
+        .name
+        .clone()
+        .or_else(|| t.cwd.as_deref().and_then(|c| c.rsplit('/').find(|p| !p.is_empty())).map(str::to_owned))
+        .unwrap_or_else(|| t.address.clone());
+    raw.chars().filter(|c| !c.is_control()).take(60).collect()
 }
 
 #[cfg(test)]
@@ -104,6 +121,20 @@ mod tests {
         assert_eq!(a.len(), 1);
         assert_eq!((a[0].address.as_str(), a[0].name.as_str(), a[0].kind.as_deref(), a[0].blocked_now), ("t1", "web-lead", Some("question"), 2));
         assert_eq!(w.apply(&ev(12, "t1", "blocked"), t0).unwrap(), vec![], "still blocked: no repeat");
+    }
+
+    #[test]
+    fn titles_never_reach_the_lock_screen_and_gaps_keep_state() {
+        let t0 = Instant::now();
+        let mut w = Watcher::new(Duration::from_secs(60));
+        let snap = parse_line(r#"{"id":2,"jsonrpc":"2.0","result":{"seq":1,"terminals":[{"address":"t9","title":"Your bank: enter PIN","cwd":"/home/u/proj","state":"live","status":{"app":"claude","state":"working"}}]}}"#).unwrap();
+        w.apply(&snap, t0).unwrap();
+        // Gap: resubscribe, and the fresh snapshot shows t9 blocked -> still alerts.
+        w.resubscribing();
+        let snap2 = parse_line(r#"{"id":2,"jsonrpc":"2.0","result":{"seq":50,"terminals":[{"address":"t9","title":"Your bank: enter PIN","cwd":"/home/u/proj","state":"live","status":{"app":"claude","state":"blocked"}}]}}"#).unwrap();
+        let a = w.apply(&snap2, t0).unwrap();
+        assert_eq!(a.len(), 1, "transition during the gap is not lost");
+        assert_eq!(a[0].name, "proj", "folder, not the terminal title");
     }
 
     #[test]

@@ -38,6 +38,27 @@ pub struct Sftp {
     s: SftpSession,
 }
 
+/// 128 random bits for temp names (per-process random SipHash keys plus a counter).
+fn random_suffix() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static N: AtomicU64 = AtomicU64::new(0);
+    let n = N.fetch_add(1, Ordering::Relaxed);
+    let word = |salt: u64| {
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_u64(n ^ salt);
+        h.finish()
+    };
+    format!("{:016x}{:016x}", word(0), word(u64::MAX))
+}
+
+/// Read from `r` into `buf`, at most `cap` bytes.
+async fn read_capped<R: tokio::io::AsyncRead + Unpin>(r: R, buf: &mut Vec<u8>, cap: u64) -> Result<(), SftpError> {
+    use tokio::io::AsyncReadExt;
+    r.take(cap).read_to_end(buf).await.map_err(|e| SftpError::Remote(e.to_string()))?;
+    Ok(())
+}
+
 /// Join a directory and a name without doubling slashes.
 pub fn join(dir: &str, name: &str) -> String {
     if dir.ends_with('/') { format!("{dir}{name}") } else { format!("{dir}/{name}") }
@@ -109,49 +130,94 @@ impl Sftp {
         })
     }
 
-    /// Read a whole file, refusing anything over `limit` bytes before transferring it.
+    /// Read a whole regular file, refusing anything over `limit` bytes. The cap is enforced while
+    /// reading too, so a lying stat (a FIFO, /dev/zero, a growing log) can't exhaust memory.
     pub async fn read(&self, path: &str, limit: u64) -> Result<Vec<u8>, SftpError> {
-        let size = self.s.metadata(path).await?.size.unwrap_or(0);
+        let m = self.s.metadata(path).await?;
+        if !m.is_regular() {
+            return Err(SftpError::Remote(format!("{path} is not a regular file")));
+        }
+        let size = m.size.unwrap_or(0);
         if size > limit {
             return Err(SftpError::TooLarge { path: path.into(), size, limit });
         }
-        Ok(self.s.read(path).await?)
+        let f = self.s.open(path).await?;
+        let mut buf = Vec::with_capacity(size as usize);
+        read_capped(f, &mut buf, limit + 1).await?;
+        if buf.len() as u64 > limit {
+            return Err(SftpError::TooLarge { path: path.into(), size: buf.len() as u64, limit });
+        }
+        Ok(buf)
     }
 
-    /// The last `max` bytes of a file (whole file when smaller), for big append-only logs such as
-    /// Claude transcripts. The first partial line is the caller's to drop.
+    /// The last `max` bytes of a regular file (whole file when smaller), for big append-only logs
+    /// such as Claude transcripts. The first partial line is the caller's to drop.
     pub async fn read_tail(&self, path: &str, max: u64) -> Result<(Vec<u8>, bool), SftpError> {
-        use tokio::io::{AsyncReadExt, AsyncSeekExt};
-        let size = self.s.metadata(path).await?.size.unwrap_or(0);
+        use tokio::io::AsyncSeekExt;
+        let m = self.s.metadata(path).await?;
+        if !m.is_regular() {
+            return Err(SftpError::Remote(format!("{path} is not a regular file")));
+        }
+        let size = m.size.unwrap_or(0);
         let mut f = self.s.open(path).await?;
         let start = size.saturating_sub(max);
         if start > 0 {
             f.seek(std::io::SeekFrom::Start(start)).await.map_err(|e| SftpError::Remote(e.to_string()))?;
         }
         let mut buf = Vec::with_capacity((size - start) as usize);
-        f.read_to_end(&mut buf).await.map_err(|e| SftpError::Remote(e.to_string()))?;
+        read_capped(f, &mut buf, max).await?;
         Ok((buf, start > 0))
     }
 
-    /// Write via a temp file in the same directory, then rename over the target, so a dropped
-    /// connection never leaves a half-written file. Keeps the original's permissions.
+    /// Write atomically: an exclusive, randomly named temp file beside the target (never
+    /// following a planted name or symlink), created with the target's permissions (0600 for a
+    /// new file), then renamed over it. Saving through a symlink writes the file it points to and
+    /// keeps the link.
     pub async fn write_atomic(&self, path: &str, data: &[u8]) -> Result<(), SftpError> {
-        let dir = parent(path);
-        let name = path.rsplit('/').next().unwrap_or("file");
-        let tmp = join(&dir, &format!(".{name}.donut-{}.tmp", std::process::id() ^ (data.len() as u32)));
-        let mode = self.s.metadata(path).await.ok().and_then(|m| m.permissions);
-        self.s.write(&tmp, data).await?;
-        if let Some(mode) = mode {
-            let mut attrs = russh_sftp::protocol::FileAttributes::empty();
-            attrs.permissions = Some(mode & 0o7777);
-            let _ = self.s.set_metadata(&tmp, attrs).await;
+        use russh_sftp::protocol::{FileAttributes, OpenFlags};
+        use tokio::io::AsyncWriteExt;
+        let target = match self.s.symlink_metadata(path).await {
+            Ok(m) if m.is_symlink() => self.s.canonicalize(path).await?,
+            _ => path.to_owned(),
+        };
+        let mode = match self.s.metadata(&target).await {
+            Ok(m) => m.permissions.map(|p| p & 0o7777).unwrap_or(0o600),
+            Err(_) => 0o600,
+        };
+        let dir = parent(&target);
+        let name = target.rsplit('/').next().unwrap_or("file");
+        let mut attrs = FileAttributes::empty();
+        attrs.permissions = Some(mode);
+        let flags = OpenFlags::CREATE | OpenFlags::EXCLUDE | OpenFlags::WRITE | OpenFlags::TRUNCATE;
+        let (tmp, mut f) = {
+            let mut tries = 0;
+            loop {
+                let tmp = join(&dir, &format!(".{name}.donut-{}.tmp", random_suffix()));
+                match self.s.open_with_flags_and_attributes(&tmp, flags, attrs.clone()).await {
+                    Ok(f) => break (tmp, f),
+                    Err(_) if tries < 3 => tries += 1,
+                    Err(e) => return Err(e.into()),
+                }
+            }
+        };
+        let written = async {
+            f.write_all(data).await.map_err(|e| SftpError::Remote(e.to_string()))?;
+            f.shutdown().await.map_err(|e| SftpError::Remote(e.to_string()))?;
+            // Some servers apply the umask at create: set the mode explicitly, and fail if we can't.
+            self.s.set_metadata(&tmp, attrs.clone()).await?;
+            Ok::<(), SftpError>(())
         }
-        let renamed = match self.s.posix_rename(&tmp, path).await {
+        .await;
+        if let Err(e) = written {
+            let _ = self.s.remove_file(&tmp).await;
+            return Err(e);
+        }
+        let renamed = match self.s.posix_rename(&tmp, &target).await {
             Ok(true) => Ok(()),
             // Plain SFTP v3 rename refuses to replace: remove first (small, unavoidable window).
             _ => {
-                let _ = self.s.remove_file(path).await;
-                self.s.rename(&tmp, path).await
+                let _ = self.s.remove_file(&target).await;
+                self.s.rename(&tmp, &target).await
             }
         };
         if renamed.is_err() {

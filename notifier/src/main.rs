@@ -48,17 +48,24 @@ async fn main() {
     }
 
     let mut backoff = Duration::from_secs(1);
+    // One watcher for the daemon's lifetime: a reconnect diffs against what we already knew.
+    let mut watcher = Watcher::new(Duration::from_secs(cfg.quiet_seconds));
     loop {
-        match run_once(&cfg, &mut apns, &devices_path).await {
-            Ok(()) => backoff = Duration::from_secs(1),
-            Err(e) => eprintln!("donut-notifier: {e}; reconnecting in {backoff:?}"),
+        let started = Instant::now();
+        if let Err(e) = run_once(&cfg, &mut apns, &devices_path, &mut watcher).await {
+            eprintln!("donut-notifier: {e}; reconnecting in {backoff:?}");
+        }
+        // A connection that stayed up a while was healthy: start backing off from scratch.
+        if started.elapsed() > Duration::from_secs(60) {
+            backoff = Duration::from_secs(1);
         }
         tokio::time::sleep(backoff).await;
         backoff = (backoff * 2).min(Duration::from_secs(30));
+        watcher.resubscribing();
     }
 }
 
-async fn run_once(cfg: &Config, apns: &mut Apns, devices_path: &std::path::Path) -> Result<(), String> {
+async fn run_once(cfg: &Config, apns: &mut Apns, devices_path: &std::path::Path, watcher: &mut Watcher) -> Result<(), String> {
     let mut child = tokio::process::Command::new("sh")
         .args(["-c", &format!("{}exec hc connect", donut_hc::PATH_PREFIX)])
         .stdin(std::process::Stdio::piped())
@@ -75,7 +82,6 @@ async fn run_once(cfg: &Config, apns: &mut Apns, devices_path: &std::path::Path)
         .map_err(|e| e.to_string())?;
 
     let mut core = String::new();
-    let mut watcher = Watcher::new(Duration::from_secs(cfg.quiet_seconds));
     loop {
         let line = tokio::time::timeout(Duration::from_secs(45), lines.next_line())
             .await
@@ -100,7 +106,7 @@ async fn push(apns: &mut Apns, devices_path: &std::path::Path, alert: &Alert, co
     let mut sent = 0;
     let mut dead = vec![];
     for d in devices::load(devices_path).into_iter().filter(|d| d.platform == "ios") {
-        match apns.send(&d.token, &body, &alert.address).await {
+        match apns.send(&d.token, &d.env, &body, &alert.address).await {
             Outcome::Sent => sent += 1,
             Outcome::Unregistered => dead.push(d.token),
             Outcome::Failed(why) => eprintln!("donut-notifier: push to {} failed: {why}", d.label),

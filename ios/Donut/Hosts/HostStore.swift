@@ -67,8 +67,11 @@ final class HostStore {
         hosts[i].pin = pin
     }
 
+    /// Remember a host's hc core id (push taps find the host by it). A host can't take an id
+    /// another saved host already has.
     func setCoreId(_ core: String, for id: UUID) {
-        guard !core.isEmpty, let i = hosts.firstIndex(where: { $0.id == id }), hosts[i].coreId != core else { return }
+        guard !core.isEmpty, core.count <= 128, let i = hosts.firstIndex(where: { $0.id == id }), hosts[i].coreId != core,
+              !hosts.contains(where: { $0.id != id && $0.coreId == core }) else { return }
         hosts[i].coreId = core
     }
 

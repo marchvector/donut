@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// Draws the core's snapshot and turns touches/keys into terminal input. The grid lives in Rust;
 /// this view only paints style runs at cell positions.
@@ -134,7 +135,10 @@ final class TerminalGridView: UIView, UIKeyInput, UITextInputTraits {
     }
 
     override func copy(_ sender: Any?) {
-        UIPasteboard.general.string = controller?.terminal?.text().joined(separator: "\n")
+        // Terminal screens can hold secrets: keep the copy on this device and let it expire.
+        guard let text = controller?.terminal?.text().joined(separator: "\n") else { return }
+        UIPasteboard.general.setItems([[UTType.plainText.identifier: text]],
+                                      options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
     }
 
     // MARK: keyboard
