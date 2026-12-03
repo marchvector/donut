@@ -201,6 +201,14 @@ fn check(spec: &str) {
             }
             let msg = match &step.what {
                 StepKind::Heartbeat => Some(Message::Heartbeat { seq: server.seq }),
+                // Unknown notifications don't parse as anything the table models.
+                StepKind::Raw(v) => donut_hc::parse_line(&v.to_string()).ok(),
+                StepKind::Restart { seq, renumber } => {
+                    // hc's channels end; the client subscribes to the new core afresh.
+                    server.restart(*seq, renumber);
+                    client.snapshot(server.seq, &server.table);
+                    None
+                }
                 StepKind::Event { terminal, kind, data, drop, .. } => {
                     server.apply(terminal, kind, data);
                     let seq = server.next_seq();
@@ -345,5 +353,102 @@ fn a_fresh_start_only_wipes_its_own_sandboxes() {
     sc.materialise(&root).unwrap();
     assert!(!root.join("stale.txt").exists(), "a fresh start wipes the last run");
     assert_eq!(std::fs::read_to_string(root.join("a.txt")).unwrap(), "a");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn ships_the_skew_restart_and_scale_scenarios() {
+    let names = scenario::builtin_names();
+    for want in ["older-hc", "newer-hc", "future-hc", "restart", "removed", "scale"] {
+        assert!(names.iter().any(|n| n == want), "missing scenario {want}: {names:?}");
+    }
+}
+
+/// The #22 schema: hello generations and extras, raw lines, restarts, future event types, and
+/// the fleet / churn generators. Mistakes are refused like the rest of the schema.
+#[test]
+fn skew_schema_is_strict() {
+    refused(r#"{"hc": {"generations": []}}"#, "at least one generation");
+    refused(r#"{"hc": {"hello": [1]}}"#, "extra hello result fields");
+    refused(r#"{"hc": {"terminals": [{"address": "t1"}], "timeline": [{"at_ms": 1, "raw": "line"}]}}"#, "raw: a JSON object");
+    refused(r#"{"hc": {"terminals": [{"address": "t1"}], "timeline": [{"at_ms": 1, "hc_restart": true}]}}"#, "hc_restart: an object");
+    refused(r#"{"hc": {"terminals": [{"address": "t1"}], "timeline": [{"at_ms": 1, "hc_restart": {"when": 1}}]}}"#, "unknown key \"when\"");
+    refused(r#"{"hc": {"terminals": [{"address": "t1"}], "timeline": [{"at_ms": 1, "hc_restart": {"renumber": {"t9": "t1"}}}]}}"#, "\"t9\" isn't a terminal");
+    refused(r#"{"hc": {"terminals": [{"address": "t1"}], "timeline": [{"at_ms": 1, "hc_restart": {"renumber": {"t1": "t1; id"}}}]}}"#, "an hc address");
+    refused(r#"{"hc": {"terminals": {"$gen": "fleet", "terminals": 10, "agents": 11, "blocked": 0}}}"#, "over the cap 10");
+    refused(r#"{"hc": {"terminals": {"$gen": "fleet", "terminals": 20000, "agents": 1, "blocked": 0}}}"#, "over the cap");
+    // A future type is allowed only when marked (the unmarked one is refused above).
+    let root = tmp("future-ok");
+    let sc = load_str(
+        "x",
+        r#"{"description": "d", "hc": {"terminals": [{"address": "t1"}], "timeline": [
+            {"at_ms": 1, "terminal": "t1", "type": "progress", "future": true},
+            {"at_ms": 2, "raw": {"jsonrpc": "2.0", "method": "omens"}},
+            {"at_ms": 3, "hc_restart": {"seq": 7, "renumber": {"t1": "t4"}}},
+            {"at_ms": 4, "terminal": "t4", "type": "turn", "data": {"turn": 1}}]}}"#,
+        Path::new(BUILTIN_DIR),
+        None,
+        &root,
+    )
+    .unwrap();
+    let tl = &sc.hc.as_ref().unwrap().timeline;
+    assert!(matches!(&tl[0].what, StepKind::Event { kind, .. } if kind == "progress"));
+    assert!(matches!(&tl[1].what, StepKind::Raw(v) if v["method"] == "omens"));
+    assert!(matches!(&tl[2].what, StepKind::Restart { seq: 7, renumber } if renumber["t1"] == "t4"));
+}
+
+#[test]
+fn hello_answers_by_generation() {
+    use donut_testsshd::scenario::Hello;
+    let root = tmp("hello");
+    let hc = |spec: &str| load(spec, &root).unwrap().hc.unwrap();
+    // Today's hc (every scenario that doesn't say otherwise) speaks 1 only.
+    let today = hc("default");
+    assert!(matches!(today.hello(Some(1)), Hello::Ok(r) if r["generation"] == 1));
+    assert_eq!(today.hello(Some(2)), Hello::Refused("unsupported_generation"));
+    // Older: predates the parameter, so it answers with its own generation.
+    let old = hc("older-hc");
+    assert!(matches!(old.hello(Some(1)), Hello::Ok(r) if r["generation"] == 0 && r["version"] == "0.0.9"));
+    // Newer: refuses generation 1.
+    assert_eq!(hc("newer-hc").hello(Some(1)), Hello::Refused("unsupported_generation"));
+    // A newer hc that still speaks 1 answers 1, with fields today's hc doesn't send.
+    let future = hc("future-hc");
+    let Hello::Ok(r) = future.hello(Some(1)) else { panic!("future-hc refused generation 1") };
+    assert_eq!((r["generation"].as_u64(), r["omens"]["flag"].as_bool()), (Some(1), Some(true)));
+    assert!(matches!(future.hello(None), Hello::Ok(r) if r["generation"] == 2), "no generation asked: its newest");
+}
+
+#[test]
+fn scale_and_restart_scenarios_hold_what_they_promise() {
+    let root = tmp("scale-restart");
+    let scale = load("scale", &root).unwrap();
+    let h = scale.hc.as_ref().unwrap();
+    assert_eq!(h.terminals.len() as u64, scale.expect["terminals"].as_u64().unwrap());
+    assert_eq!(h.timeline.len() as u64, scale.expect["churn_events"].as_u64().unwrap());
+    let snapshot = json!({"jsonrpc": "2.0", "id": 2, "result": {"seq": h.seq, "channel": null, "terminals": h.terminals}}).to_string();
+    assert!(snapshot.len() < 4 << 20, "the scale snapshot fits the hub's 4 MiB line cap: {}", snapshot.len());
+    // The restart renumbers: after it, the client's table has builder at t2.
+    let restart = load("restart", &root).unwrap();
+    let h = restart.hc.as_ref().unwrap();
+    let mut server: FakeHc<u8> = FakeHc { table: h.terminals.clone(), seq: h.seq, channels: vec![1, 2], ..Default::default() };
+    for step in &h.timeline {
+        match &step.what {
+            StepKind::Restart { seq, renumber } => {
+                assert_eq!(server.restart(*seq, renumber), vec![1, 2], "a restart ends every hc channel");
+                assert_eq!(server.seq + 1, *seq, "the new core's first event is seq {seq}");
+            }
+            StepKind::Event { terminal, kind, data, .. } => {
+                server.apply(terminal, kind, data);
+                server.next_seq();
+            }
+            _ => {}
+        }
+    }
+    let mut client = Table::default();
+    client.snapshot(server.seq, &server.table);
+    for (name, addr) in restart.expect["renumbered"].as_object().unwrap() {
+        assert_eq!(client.terminals[addr.as_str().unwrap()].display_name(), *name);
+    }
+    assert_eq!(client.terminals["t3"].state, "live", "the lost shell came back with restarted");
     let _ = std::fs::remove_dir_all(&root);
 }

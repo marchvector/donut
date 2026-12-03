@@ -5,6 +5,7 @@
 //! Usage: donut-testsshd [PORT] [--port N] [--scenario NAME|PATH[#host]] [--sandbox DIR]
 //!          [--host-key PATH|generate] [--reject-keys] [--no-hc] [--no-mosh]
 //!          [--drop-after SECONDS] [--mosh-chaos PROFILE[:k=v,...]] [--chaos-seed N]
+//!          [--timeline-speed X]
 //! Port 0 picks a free port. Prints `scenario …`, `listening 127.0.0.1:PORT`, then `pin …` once
 //! it accepts connections.
 
@@ -14,7 +15,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use donut_testsshd::fake_run;
-use donut_testsshd::scenario::{self, Scenario, StepKind, DEFAULT_MOSH_SHELL};
+use donut_testsshd::scenario::{self, Hello, Scenario, StepKind, DEFAULT_MOSH_SHELL};
 use russh::keys::PrivateKey;
 use russh::server::{self, Auth, Msg, Session, VerifiedPublicKey};
 use russh::{Channel, ChannelId};
@@ -35,13 +36,15 @@ struct Opts {
     drop_after: Option<Duration>,
     mosh_chaos: Option<udp_chaos::Profile>,
     chaos_seed: u64,
+    /// Timelines run this many times faster (tests use it to keep scenario timings short).
+    timeline_speed: f64,
 }
 
 fn usage(msg: &str) -> ! {
     eprintln!(
         "donut-testsshd: {msg}\nusage: donut-testsshd [PORT] [--port N] [--scenario NAME|PATH[#host]] [--sandbox DIR] \
          [--host-key PATH|generate] [--reject-keys] [--no-hc] [--no-mosh] [--drop-after SECONDS] \
-         [--mosh-chaos PROFILE] [--chaos-seed N]\nscenarios: {}\nchaos profiles: {}",
+         [--mosh-chaos PROFILE] [--chaos-seed N] [--timeline-speed X]\nscenarios: {}\nchaos profiles: {}",
         scenario::builtin_names().join(", "),
         udp_chaos::PROFILES.join(", ")
     );
@@ -49,7 +52,7 @@ fn usage(msg: &str) -> ! {
 }
 
 fn parse_opts() -> Opts {
-    let mut o = Opts { port: 2222, scenario: "default".into(), chaos_seed: 1, ..Default::default() };
+    let mut o = Opts { port: 2222, scenario: "default".into(), chaos_seed: 1, timeline_speed: 1.0, ..Default::default() };
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         // --flag=value works too.
@@ -72,6 +75,9 @@ fn parse_opts() -> Opts {
             }
             "--mosh-chaos" => o.mosh_chaos = Some(udp_chaos::Profile::parse(&val()).unwrap_or_else(|e| usage(&e))),
             "--chaos-seed" => o.chaos_seed = val().parse().unwrap_or_else(|_| usage("--chaos-seed needs a number")),
+            "--timeline-speed" => {
+                o.timeline_speed = val().parse().ok().filter(|x: &f64| *x > 0.0 && x.is_finite()).unwrap_or_else(|| usage("--timeline-speed needs a positive number"))
+            }
             "-h" | "--help" => usage("help"),
             p if !p.starts_with('-') => o.port = p.parse().unwrap_or_else(|_| usage(&format!("not a port: {p}"))),
             _ => usage(&format!("unknown flag {a}")),
@@ -129,6 +135,56 @@ struct Ctx {
     diff_commands: HashSet<String>,
     /// Chaos relays in front of mosh-servers (kept alive for the server's lifetime).
     relays: Mutex<Vec<udp_chaos::Relay>>,
+    /// What the newest timeline says about each terminal: live, finished or removed. Shared by
+    /// every connection, so `hc attach` on a terminal connection sees what the dashboard's
+    /// connection played (#22). Reset whenever a connection starts its timeline.
+    states: Mutex<BTreeMap<String, String>>,
+}
+
+impl Ctx {
+    /// Where a `hc attach` shell under mosh looks for "your terminal has gone" (a file per
+    /// address, holding the message). Inside the sandbox, wiped when a timeline starts.
+    fn marks(&self) -> PathBuf {
+        self.root.join(".donut-testsshd-hc")
+    }
+
+    fn mark_path(&self, address: &str) -> PathBuf {
+        self.marks().join(format!("gone-{}", address.replace('/', "_")))
+    }
+
+    /// Back to the scenario's table: what a client session starts from.
+    fn reset_states(&self) {
+        let mut st = self.states.lock().unwrap();
+        st.clear();
+        for t in self.scenario.hc.iter().flat_map(|h| &h.terminals) {
+            if let Some(a) = t["address"].as_str() {
+                st.insert(a.to_owned(), t["state"].as_str().unwrap_or("live").to_owned());
+            }
+        }
+        let _ = std::fs::remove_dir_all(self.marks());
+        let _ = std::fs::create_dir_all(self.marks());
+    }
+
+    /// A timeline event changed a terminal's lifetime: record it, and tell attach shells.
+    fn set_state(&self, address: &str, state: &str) {
+        self.states.lock().unwrap().insert(address.to_owned(), state.to_owned());
+        let mark = self.mark_path(address);
+        match state {
+            "live" => {
+                let _ = std::fs::remove_file(mark);
+            }
+            "removed" => {
+                let _ = std::fs::write(mark, format!("{address} was removed"));
+            }
+            _ => {
+                let _ = std::fs::write(mark, format!("{address} has {state}"));
+            }
+        }
+    }
+
+    fn state_of(&self, address: &str) -> Option<String> {
+        self.states.lock().unwrap().get(address).cloned()
+    }
 }
 
 /// Per-connection state: which channels are a fake `hc connect`, with their partial input line.
@@ -200,6 +256,8 @@ fn rpc_error(id: &Value, kind: &str) -> String {
 /// Play the scenario timeline on this connection, from its first `events.subscribe`.
 fn start_timeline(ctx: Arc<Ctx>, hc: fake_run::Shared<ChannelId>, handle: server::Handle) {
     let Some(h) = &ctx.scenario.hc else { return };
+    // A new client session: terminals are back where the scenario starts them.
+    ctx.reset_states();
     if h.timeline.is_empty() {
         return;
     }
@@ -207,22 +265,47 @@ fn start_timeline(ctx: Arc<Ctx>, hc: fake_run::Shared<ChannelId>, handle: server
         let t0 = tokio::time::Instant::now();
         let steps = ctx.scenario.hc.as_ref().unwrap().timeline.clone();
         for step in steps {
-            tokio::time::sleep_until(t0 + Duration::from_millis(step.at_ms)).await;
-            let line = {
+            tokio::time::sleep_until(t0 + Duration::from_secs_f64(step.at_ms as f64 / 1000.0 / ctx.opts.timeline_speed)).await;
+            let (line, ended) = {
                 let mut g = hc.lock().unwrap();
-                match &step.what {
-                    StepKind::Heartbeat => Some(json!({"jsonrpc": "2.0", "method": "heartbeat", "params": {"seq": g.seq}})),
+                let (ev, ended) = match &step.what {
+                    StepKind::Heartbeat => (Some(json!({"jsonrpc": "2.0", "method": "heartbeat", "params": {"seq": g.seq}})), vec![]),
+                    StepKind::Raw(v) => (Some(v.clone()), vec![]),
+                    StepKind::Restart { seq, renumber } => {
+                        // All at once (a renumbering may swap two addresses).
+                        let moved: Vec<(String, String)> = {
+                            let mut st = ctx.states.lock().unwrap();
+                            renumber.iter().filter_map(|(old, new)| Some((new.clone(), st.remove(old)?))).collect()
+                        };
+                        for (new, state) in moved {
+                            ctx.set_state(&new, &state);
+                        }
+                        (None, g.restart(*seq, renumber))
+                    }
                     StepKind::Event { terminal, kind, data, drop, screen } => {
                         g.apply(terminal, kind, data);
+                        match kind.as_str() {
+                            "created" | "restarted" => ctx.set_state(terminal, "live"),
+                            "removed" | "finished" => ctx.set_state(terminal, kind),
+                            _ => {}
+                        }
                         if let Some(s) = screen {
                             g.screens.insert(terminal.clone(), s.clone());
                         }
                         let seq = g.next_seq();
-                        (!drop).then(|| json!({"jsonrpc": "2.0", "method": "event", "params": {"seq": seq, "terminal": terminal, "type": kind, "data": data}}))
+                        let ev = json!({"jsonrpc": "2.0", "method": "event", "params": {"seq": seq, "terminal": terminal, "type": kind, "data": data}});
+                        ((!drop).then_some(ev), vec![])
                     }
-                }
-                .and_then(|ev| g.events.map(|ch| (ch, format!("{ev}\n"))))
+                };
+                (ev.and_then(|ev| g.events.map(|ch| (ch, format!("{ev}\n")))), ended)
             };
+            // A restart: hc's process is gone, so every `hc connect` it served ends.
+            for ch in ended {
+                let _ = handle.extended_data(ch, 1, b"hc: the core restarted\n".to_vec()).await;
+                let _ = handle.exit_status_request(ch, 1).await;
+                let _ = handle.eof(ch).await;
+                let _ = handle.close(ch).await;
+            }
             if let Some((ch, line)) = line {
                 if handle.data(ch, line.into_bytes()).await.is_err() {
                     return;
@@ -230,6 +313,14 @@ fn start_timeline(ctx: Arc<Ctx>, hc: fake_run::Shared<ChannelId>, handle: server
             }
         }
     });
+}
+
+/// The terminal a `hc attach` command (as the app builds it, over SSH or under mosh) is for.
+fn attach_target(cmd: &str) -> Option<String> {
+    let rest = &cmd[cmd.find("exec hc attach ")? + "exec hc attach ".len()..];
+    let a = &rest[..rest.find('\'')?];
+    let plain = donut_hc::attach_command(Some(a));
+    (donut_hc::is_address(a) && (cmd == plain || cmd == donut_mosh::server_command(Some(&plain)))).then(|| a.to_owned())
 }
 
 /// Stream `bytes` bytes with no newline (a hostile hc that never ends its line).
@@ -258,7 +349,10 @@ fn fake_hc_reply(line: &str, ch: ChannelId, s: &mut Session, srv: &Srv) -> Resul
     let id = req["id"].clone();
     let method = req["method"].as_str().unwrap_or("").to_owned();
     match method.as_str() {
-        "hello" => s.data(ch, rpc_reply(&id, json!({"generation": 1, "version": "fake", "framed": false})).into_bytes())?,
+        "hello" => match h.hello(req["params"]["generation"].as_u64()) {
+            Hello::Ok(r) => s.data(ch, rpc_reply(&id, r).into_bytes())?,
+            Hello::Refused(kind) => s.data(ch, rpc_error(&id, kind).into_bytes())?,
+        },
         "events.subscribe" => {
             let (snapshot, start) = {
                 let mut g = hc.lock().unwrap();
@@ -278,9 +372,17 @@ fn fake_hc_reply(line: &str, ch: ChannelId, s: &mut Session, srv: &Srv) -> Resul
         }
         "terminal.read" => {
             let who = req["params"]["terminal"].as_str().unwrap_or("?");
-            let screen = hc.lock().unwrap().screens.get(who).cloned().unwrap_or_else(|| "> ".into());
-            let text = format!("fake screen of {who}\n{screen}");
-            s.data(ch, rpc_reply(&id, json!({"complete": true, "how": "screen", "text": text})).into_bytes())?
+            let (known, screen) = {
+                let g = hc.lock().unwrap();
+                (g.table.iter().any(|t| t["address"] == who), g.screens.get(who).cloned().unwrap_or_else(|| "> ".into()))
+            };
+            if known {
+                let text = format!("fake screen of {who}\n{screen}");
+                s.data(ch, rpc_reply(&id, json!({"complete": true, "how": "screen", "text": text})).into_bytes())?
+            } else {
+                // Like hc: a removed (or never seen) terminal can't be read.
+                s.data(ch, rpc_error(&id, "not_found").into_bytes())?
+            }
         }
         // Quick replies: like hc, a blocked terminal refuses a send unless forced. Nothing is typed.
         "terminal.send" | "terminal.keys" => {
@@ -307,6 +409,9 @@ fn fake_hc_reply(line: &str, ch: ChannelId, s: &mut Session, srv: &Srv) -> Resul
             let taken: Vec<String> = h.terminals.iter().filter_map(|t| t["name"].as_str().map(str::to_owned)).collect();
             match fake_run::run(hc, &req["params"], &taken, srv.ctx.root.to_str().unwrap(), &h.templates) {
                 Ok((result, event)) => {
+                    if let Some(a) = result["address"].as_str() {
+                        srv.ctx.set_state(a, "live");
+                    }
                     s.data(ch, rpc_reply(&id, result).into_bytes())?;
                     if let Some((events, line)) = event {
                         s.data(events, line.into_bytes())?;
@@ -324,6 +429,44 @@ fn fake_hc_reply(line: &str, ch: ChannelId, s: &mut Session, srv: &Srv) -> Resul
         }
     }
     Ok(())
+}
+
+/// `hc attach <address>` over SSH: a live terminal is "attached" (typing echoes) until the
+/// timeline removes or finishes it, then the stream ends with hc's note and exit status 1; a
+/// finished or unknown terminal is refused at once.
+fn fake_attach(ctx: Arc<Ctx>, address: &str, ch: ChannelId, s: &mut Session) -> Result<(), russh::Error> {
+    match ctx.state_of(address).as_deref() {
+        Some("live") => {
+            s.data(ch, format!("[hc] attached to {address}\r\n").into_bytes())?;
+            let (handle, address) = (s.handle(), address.to_owned());
+            tokio::spawn(async move {
+                loop {
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                    let gone = match ctx.state_of(&address).as_deref() {
+                        Some("live") => continue,
+                        Some("removed") | None => format!("{address} was removed"),
+                        Some(st) => format!("{address} has {st}"),
+                    };
+                    let _ = handle.data(ch, format!("\r\n[hc] {gone}\r\n").into_bytes()).await;
+                    let _ = handle.exit_status_request(ch, 1).await;
+                    let _ = handle.eof(ch).await;
+                    let _ = handle.close(ch).await;
+                    return;
+                }
+            });
+            Ok(())
+        }
+        state => {
+            let why = match state {
+                Some("removed") | None => format!("no terminal {address} (not_found)"),
+                Some(st) => format!("{address} has {st}; nothing to attach"),
+            };
+            s.data(ch, format!("[hc] {why}\r\n").into_bytes())?;
+            s.exit_status_request(ch, 1)?;
+            s.eof(ch)?;
+            s.close(ch)
+        }
+    }
 }
 
 /// Like a shell that lacks the program: stderr, exit 127.
@@ -344,11 +487,34 @@ fn mosh_script(sc: &Scenario) -> String {
     }
 }
 
-/// `mosh-server new` on loopback (the client's requested command is deliberately ignored); with
+/// The shell a fake `hc attach <address>` runs under mosh: for a live terminal the scenario's
+/// shell, ended with a note once the timeline removes or finishes the terminal; otherwise hc's
+/// refusal, kept on screen until a key is pressed. Only a validated address and our own sandbox
+/// path are put in the script.
+fn attach_script(ctx: &Ctx, address: &str) -> String {
+    let mark = ctx.mark_path(address);
+    let mark = mark.to_str().filter(|m| !m.contains('\'')).unwrap_or("/nonexistent");
+    match ctx.state_of(address).as_deref() {
+        Some("live") => format!(
+            "( {} ) <&0 & s=$!; while kill -0 $s 2>/dev/null && [ ! -e '{mark}' ]; do sleep 0.2; done; \
+             if [ -e '{mark}' ]; then kill $s 2>/dev/null; printf '\\r\\n[hc] '; cat '{mark}'; printf '\\r\\n'; sleep 1; exit 1; fi",
+            mosh_script(&ctx.scenario)
+        ),
+        Some("removed") | None => format!("printf '[hc] no terminal {address} (not_found)\\r\\n'; head -c 1 >/dev/null; exit 1"),
+        Some(st) => format!("printf '[hc] {address} has {st}; nothing to attach\\r\\n'; head -c 1 >/dev/null; exit 1"),
+    }
+}
+
+/// `mosh-server new` on loopback. The client's requested command is ignored, except for the
+/// app's own `hc attach <address>`, which gets a fake attach (`attach_script`). With
 /// --mosh-chaos the MOSH CONNECT line names a chaos relay's port instead of the server's.
-async fn mosh_bootstrap(ctx: &Ctx) -> Vec<u8> {
+async fn mosh_bootstrap(ctx: &Ctx, attach: Option<&str>) -> Vec<u8> {
+    let script = match attach {
+        Some(a) => attach_script(ctx, a),
+        None => mosh_script(&ctx.scenario),
+    };
     let out = tokio::process::Command::new("mosh-server")
-        .args(["new", "-i", "127.0.0.1", "-l", "LANG=en_US.UTF-8", "--", "/bin/sh", "-c", &mosh_script(&ctx.scenario)])
+        .args(["new", "-i", "127.0.0.1", "-l", "LANG=en_US.UTF-8", "--", "/bin/sh", "-c", &script])
         .env("LANG", "en_US.UTF-8")
         // A session nobody talks to (the app or test went away) ends after 2 minutes instead of
         // lingering forever.
@@ -416,6 +582,7 @@ impl server::Handler for Srv {
                 return missing_command(ch, s, "hc");
             }
             self.fake_hc.insert(ch, Vec::new());
+            self.hc.lock().unwrap().channels.push(ch);
             return Ok(());
         }
         if cmd == donut_layout::GIT_ROOTS_COMMAND {
@@ -439,12 +606,16 @@ impl server::Handler for Srv {
             if self.ctx.opts.no_mosh {
                 return missing_command(ch, s, "mosh-server");
             }
-            let text = mosh_bootstrap(&self.ctx).await;
+            let attach = attach_target(&cmd).filter(|_| self.ctx.scenario.hc.is_some() && !self.ctx.opts.no_hc);
+            let text = mosh_bootstrap(&self.ctx, attach.as_deref()).await;
             s.data(ch, text)?;
             s.exit_status_request(ch, 0)?;
             s.eof(ch)?;
             s.close(ch)?;
             return Ok(());
+        }
+        if let Some(a) = attach_target(&cmd).filter(|_| self.ctx.scenario.hc.is_some() && !self.ctx.opts.no_hc) {
+            return fake_attach(self.ctx.clone(), &a, ch, s);
         }
         s.data(ch, format!("exec: {cmd}\n").into_bytes())?;
         s.exit_status_request(ch, 0)?;
@@ -573,6 +744,7 @@ async fn main() {
         ("no-mosh", opts.no_mosh.then(String::new)),
         ("drop-after", opts.drop_after.map(|d| format!("{}s", d.as_secs_f64()))),
         ("mosh-chaos", opts.mosh_chaos.as_ref().map(|p| p.to_string())),
+        ("timeline-speed", (opts.timeline_speed != 1.0).then(|| opts.timeline_speed.to_string())),
     ]
     .into_iter()
     .filter_map(|(k, v)| Some((k, v?)))
@@ -584,7 +756,8 @@ async fn main() {
     println!("listening 127.0.0.1:{port}");
     println!("pin {pin}");
     let config = Arc::new(server::Config { keys: vec![key], ..Default::default() });
-    let ctx = Arc::new(Ctx { opts, scenario: sc, root, diff_commands, relays: Mutex::new(Vec::new()) });
+    let ctx = Arc::new(Ctx { opts, scenario: sc, root, diff_commands, relays: Mutex::new(Vec::new()), states: Mutex::new(BTreeMap::new()) });
+    ctx.reset_states();
     loop {
         let Ok((stream, _)) = listener.accept().await else { continue };
         let (config, ctx) = (config.clone(), ctx.clone());

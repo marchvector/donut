@@ -96,6 +96,20 @@ struct RawHc {
     refuse_send_when_blocked: bool,
     #[serde(default)]
     endless_line: Option<EndlessLine>,
+    /// Protocol generations this hc speaks (default `[1]`): a `hello` asking for another is
+    /// refused with `unsupported_generation` (or, without `refuse_generation`, answered with the
+    /// newest one it has, like an hc that predates the parameter).
+    #[serde(default = "gen_one")]
+    generations: Vec<u64>,
+    #[serde(default = "yes")]
+    refuse_generation: bool,
+    /// Extra fields merged into the `hello` result (what a newer hc adds).
+    #[serde(default)]
+    hello: Option<Value>,
+}
+
+fn gen_one() -> Vec<u64> {
+    vec![1]
 }
 
 fn default_seq() -> u64 {
@@ -179,6 +193,12 @@ pub enum StepKind {
     Event { terminal: String, kind: String, data: Value, drop: bool, screen: Option<String> },
     /// A heartbeat carrying the current seq (reveals a gap at the end of a timeline).
     Heartbeat,
+    /// A line sent exactly as given (an hc notification this client has never heard of).
+    Raw(Value),
+    /// hc restarts (issue #22): every `hc connect` channel of the connection ends, and the new
+    /// core numbers its events from `seq`. `renumber` gives terminals new addresses (a core whose
+    /// state was wiped).
+    Restart { seq: u64, renumber: BTreeMap<String, String> },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -195,6 +215,35 @@ pub struct Hc {
     pub templates: Value,
     pub refuse_send_when_blocked: bool,
     pub endless_line: Option<EndlessLine>,
+    pub generations: Vec<u64>,
+    pub refuse_generation: bool,
+    /// Extra `hello` result fields.
+    pub hello: Map<String, Value>,
+}
+
+/// What hc answers a `hello`.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Hello {
+    Ok(Value),
+    /// The hc error kind (`unsupported_generation`).
+    Refused(&'static str),
+}
+
+impl Hc {
+    /// The answer to a `hello` asking for generation `asked` (None: the client named none).
+    pub fn hello(&self, asked: Option<u64>) -> Hello {
+        let newest = self.generations.iter().copied().max().unwrap_or(1);
+        let generation = match asked {
+            Some(g) if self.generations.contains(&g) => g,
+            Some(_) if self.refuse_generation => return Hello::Refused("unsupported_generation"),
+            _ => newest,
+        };
+        let mut r = json!({"generation": generation, "version": "fake", "framed": false});
+        for (k, v) in &self.hello {
+            r[k] = v.clone();
+        }
+        Hello::Ok(r)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -368,7 +417,49 @@ fn directive(o: &Map<String, Value>, dir: &Path, sandbox: &str, at: &str) -> Res
             Ok(json!({"version": 3, "teams": teams, "members": members,
                 "companies": {"deep": {"name": "Deep Co", "root": "deep-0", "partners": []}}}))
         }
-        _ => err(format!("{at}: unknown generator {gen:?} (repeat, now_ms, spend, deep-org)")),
+        "fleet" => {
+            only(&["$gen", "terminals", "agents", "blocked"])?;
+            let n = num("terminals", 10_000)?;
+            let agents = num("agents", n)?;
+            let blocked = num("blocked", agents)?;
+            Ok(Value::Array((1..=n).map(|i| fleet_terminal(i, agents, blocked)).collect()))
+        }
+        "churn" => {
+            only(&["$gen", "agents", "events", "start_ms", "every_ms"])?;
+            let agents = num("agents", 10_000)?.max(1);
+            let events = num("events", 100_000)?;
+            let (start, every) = (num("start_ms", 3_600_000)?, num("every_ms", 60_000)?);
+            Ok(Value::Array((0..events).map(|k| churn_step(k, agents, start + k * every)).collect()))
+        }
+        _ => err(format!("{at}: unknown generator {gen:?} (repeat, now_ms, spend, deep-org, fleet, churn)")),
+    }
+}
+
+/// Terminal `i` (1-based, address `t<i>`) of a generated fleet: the first `agents` are Claude
+/// agents (the first `blocked` of them blocked on a question), the rest plain shells.
+fn fleet_terminal(i: u64, agents: u64, blocked: u64) -> Value {
+    let cwd = format!("/home/fake/proj-{:02}", i % 25);
+    if i > agents {
+        return json!({"address": format!("t{i}"), "cwd": cwd, "screen_text": format!("shell {i}\n$ ")});
+    }
+    let status = if i <= blocked {
+        json!({"state": "blocked", "app": "claude", "kind": "question", "msg": format!("Question {i}")})
+    } else {
+        let state = ["working", "idle", "done"][(i % 3) as usize];
+        json!({"state": state, "app": "claude"})
+    };
+    json!({"address": format!("t{i}"), "name": format!("agent-{i:04}"), "agent": true, "cwd": cwd, "status": status,
+           "status_ms": 1763800000000u64 + i * 1000, "turn": i % 17, "labels": {"fleet.index": i.to_string()},
+           "screen_text": format!("agent {i} at work\n> ")})
+}
+
+/// Step `k` of a churn timeline: agents cycle working, idle, blocked on a question, …
+fn churn_step(k: u64, agents: u64, at_ms: u64) -> Value {
+    let t = format!("t{}", 1 + (k * 7) % agents);
+    match k % 3 {
+        0 => json!({"at_ms": at_ms, "terminal": t, "status": "working"}),
+        1 => json!({"at_ms": at_ms, "terminal": t, "status": "idle"}),
+        _ => json!({"at_ms": at_ms, "terminal": t, "status": "blocked", "kind": "question", "msg": format!("churn {k}")}),
     }
 }
 
@@ -439,13 +530,37 @@ const EVENT_KINDS: &[&str] = &["status", "turn", "title", "labels", "finished", 
 
 fn parse_step(v: &Value, at: &str, known: &mut Vec<String>) -> Result<Step, Error> {
     let o = v.as_object().ok_or_else(|| Error(format!("{at}: a timeline step is an object")))?;
-    const KEYS: &[&str] = &["at_ms", "terminal", "type", "data", "drop", "status", "kind", "msg", "screen_text", "heartbeat", "note"];
+    const KEYS: &[&str] =
+        &["at_ms", "terminal", "type", "data", "drop", "status", "kind", "msg", "screen_text", "heartbeat", "note", "future", "raw", "hc_restart"];
     if let Some(k) = o.keys().find(|k| !KEYS.contains(&k.as_str())) {
         return err(format!("{at}: unknown key {k:?}"));
     }
     let at_ms = o.get("at_ms").and_then(Value::as_u64).ok_or_else(|| Error(format!("{at}.at_ms: required, milliseconds after subscribe")))?;
     if o.get("heartbeat").and_then(Value::as_bool) == Some(true) {
         return Ok(Step { at_ms, what: StepKind::Heartbeat });
+    }
+    if let Some(r) = o.get("raw") {
+        if !r.is_object() {
+            return err(format!("{at}.raw: a JSON object (sent as one line)"));
+        }
+        return Ok(Step { at_ms, what: StepKind::Raw(r.clone()) });
+    }
+    if let Some(r) = o.get("hc_restart") {
+        let r = r.as_object().ok_or_else(|| Error(format!("{at}.hc_restart: an object {{seq, renumber}}")))?;
+        if let Some(k) = r.keys().find(|k| !["seq", "renumber"].contains(&k.as_str())) {
+            return err(format!("{at}.hc_restart: unknown key {k:?}"));
+        }
+        let seq = r.get("seq").map(|s| s.as_u64().ok_or_else(|| Error(format!("{at}.hc_restart.seq: a whole number")))).transpose()?.unwrap_or(1);
+        let mut renumber = BTreeMap::new();
+        for (old, new) in r.get("renumber").and_then(Value::as_object).into_iter().flatten() {
+            let new = new.as_str().filter(|n| donut_hc::is_address(n)).ok_or_else(|| Error(format!("{at}.hc_restart.renumber.{old}: an hc address")))?;
+            if !known.iter().any(|k| k == old) {
+                return err(format!("{at}.hc_restart.renumber: {old:?} isn't a terminal of this scenario (yet)"));
+            }
+            renumber.insert(old.clone(), new.to_owned());
+        }
+        known.extend(renumber.values().cloned());
+        return Ok(Step { at_ms, what: StepKind::Restart { seq, renumber } });
     }
     let screen = match o.get("screen_text") {
         None => None,
@@ -464,8 +579,9 @@ fn parse_step(v: &Value, at: &str, known: &mut Vec<String>) -> Result<Step, Erro
         ("status".to_owned(), json!({"status": st}))
     } else {
         let kind = o.get("type").and_then(Value::as_str).ok_or_else(|| Error(format!("{at}: needs type (or the status shorthand, or heartbeat)")))?;
-        if !EVENT_KINDS.contains(&kind) {
-            return err(format!("{at}.type: unknown event type {kind:?}"));
+        // `future: true` marks a type deliberately unknown to today's hc (a newer hc's event).
+        if !EVENT_KINDS.contains(&kind) && o.get("future").and_then(Value::as_bool) != Some(true) {
+            return err(format!("{at}.type: unknown event type {kind:?} (mark a deliberate one \"future\": true)"));
         }
         (kind.to_owned(), o.get("data").cloned().unwrap_or(Value::Null))
     };
@@ -526,6 +642,14 @@ fn build(name: &str, raw: Raw) -> Result<Scenario, Error> {
                 }
                 None => json!({"templates": []}),
             };
+            if h.generations.is_empty() {
+                return err(format!("{name}.hc.generations: at least one generation"));
+            }
+            let hello = match h.hello {
+                None => Map::new(),
+                Some(Value::Object(m)) => m,
+                Some(_) => return err(format!("{name}.hc.hello: an object of extra hello result fields")),
+            };
             for k in h.docs.keys() {
                 if k.is_empty() || k.len() > 128 {
                     return err(format!("{name}.hc.docs: bad doc name {k:?}"));
@@ -541,6 +665,9 @@ fn build(name: &str, raw: Raw) -> Result<Scenario, Error> {
                 templates,
                 refuse_send_when_blocked: h.refuse_send_when_blocked,
                 endless_line: h.endless_line,
+                generations: h.generations,
+                refuse_generation: h.refuse_generation,
+                hello,
             })
         }
     };

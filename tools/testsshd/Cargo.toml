@@ -15,10 +15,11 @@ donut-org = { path = "../../core/donut-org" }
 serde_json.workspace = true
 serde.workspace = true
 donut-ffi = { path = "../../core/donut-ffi" }
+donut-mosh = { path = "../../core/donut-mosh" }
 udp-chaos = { path = "../udp-chaos" }
 serde_path_to_error = "0.1.20"
 
 [dev-dependencies]
 p256 = { version = "0.13", features = ["ecdsa"] }
-donut-mosh = { path = "../../core/donut-mosh" }
 donut-term = { path = "../../core/donut-term" }
+libc = "0.2"

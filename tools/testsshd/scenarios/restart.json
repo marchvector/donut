@@ -1,0 +1,133 @@
+{
+ "description": "hc restarts mid-session (#22). Two missed-event gaps first (at 0.7 s and 2.7 s: the client resubscribes twice), then at 6.1 s a restart: every hc connect channel ends, the new core numbers events from seq 1 (far below the old 500s) and renumbers its terminals, so builder and reviewer swap addresses (builder is t2 now, reviewer t1). The shell t3 was lost just before and comes back with a restarted event; builder turns blocked on a question at 6.7 s. The dashboard must be back, with builder in Needs you, within a couple of seconds of the restart; Peek and pins must follow builder to its new address.",
+ "hc": {
+  "seq": 500,
+  "terminals": [
+   {
+    "address": "t1",
+    "name": "builder",
+    "agent": true,
+    "cwd": "/home/fake/acme",
+    "status": "working",
+    "turn": 1,
+    "screen_text": "Building…\n> "
+   },
+   {
+    "address": "t2",
+    "name": "reviewer",
+    "agent": true,
+    "cwd": "/home/fake/acme",
+    "status": "working",
+    "turn": 4,
+    "screen_text": "Reviewing…\n> "
+   },
+   {
+    "address": "t3",
+    "name": "build-shell",
+    "cwd": "/home/fake/acme",
+    "keep": true,
+    "screen_text": "$ make\n"
+   }
+  ],
+  "timeline": [
+   {
+    "at_ms": 500,
+    "terminal": "t1",
+    "type": "turn",
+    "data": {
+     "turn": 2
+    },
+    "drop": true,
+    "note": "gap 1: never sent"
+   },
+   {
+    "at_ms": 700,
+    "terminal": "t1",
+    "type": "title",
+    "data": {
+     "title": "after gap 1"
+    }
+   },
+   {
+    "at_ms": 2500,
+    "terminal": "t2",
+    "type": "turn",
+    "data": {
+     "turn": 5
+    },
+    "drop": true,
+    "note": "gap 2: never sent"
+   },
+   {
+    "at_ms": 2700,
+    "terminal": "t2",
+    "type": "title",
+    "data": {
+     "title": "after gap 2"
+    }
+   },
+   {
+    "at_ms": 6000,
+    "terminal": "t3",
+    "type": "lost",
+    "data": {
+     "reason": "stopped_by_restart"
+    }
+   },
+   {
+    "at_ms": 6100,
+    "hc_restart": {
+     "seq": 1,
+     "renumber": {
+      "t1": "t2",
+      "t2": "t1"
+     }
+    },
+    "note": "the core restarts: channels end, seq starts again at 1, builder and reviewer swap addresses"
+   },
+   {
+    "at_ms": 6400,
+    "terminal": "t3",
+    "type": "restarted",
+    "data": {
+     "pid": 2001
+    }
+   },
+   {
+    "at_ms": 6700,
+    "terminal": "t2",
+    "status": "blocked",
+    "kind": "question",
+    "msg": "After the restart: which colour?",
+    "screen_text": {
+     "$file": "../../../core/donut-hc/tests/fixtures/prompts/question-colour.handbuilt.txt"
+    }
+   },
+   {
+    "at_ms": 7000,
+    "terminal": "t1",
+    "status": "idle"
+   }
+  ]
+ },
+ "expect": {
+  "hc": true,
+  "agents": 2,
+  "blocked": 0,
+  "restart_at_ms": 6100,
+  "blocked_at_ms": {
+   "6000": [],
+   "7500": [
+    "t2"
+   ]
+  },
+  "gaps_at_ms": [
+   700,
+   2700
+  ],
+  "renumbered": {
+   "builder": "t2",
+   "reviewer": "t1"
+  }
+ }
+}

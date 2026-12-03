@@ -1,0 +1,72 @@
+{
+ "description": "A newer hc that still speaks generation 1 (#22): unknown fields everywhere (hello, terminals, statuses, event data), unknown status words (dreaming), an unknown blocked kind (consent), an unknown terminal state (hibernating), a turn that is a string, event types today's hc doesn't have (progress, attention), and a notification method nobody has heard of. None of it may crash, blank the dashboard or make the client resubscribe; the known events around it still land.",
+ "hc": {
+  "generations": [1, 2],
+  "hello": {
+   "version": "0.3.0",
+   "features": ["quantum-attach", "teleport"],
+   "omens": {"nested": [1, 2, {"x": null}], "flag": true}
+  },
+  "seq": 40,
+  "terminals": [
+   {
+    "address": "t1",
+    "name": "navigator",
+    "agent": true,
+    "cwd": "/home/fake/acme",
+    "status": {"state": "working", "app": "claude", "confidence": 0.9, "phase": {"step": 3, "of": 7}},
+    "sandbox": {"kind": "vm", "limits": {"cpu": 4}},
+    "gpu": "A100",
+    "children": [{"address": "t1.1", "why": "subagent"}],
+    "screen_text": "Navigating…\n> "
+   },
+   {
+    "address": "t2",
+    "name": "dreamer",
+    "agent": true,
+    "status": {"state": "dreaming", "app": "claude"},
+    "screen_text": "zzz\n> "
+   },
+   {
+    "address": "t3",
+    "name": "asker",
+    "agent": true,
+    "status": {"state": "blocked", "app": "claude", "kind": "consent", "msg": "Sign the waiver?", "deadline_ms": 1763800099000},
+    "screen_text": "Sign the waiver? (consent)\n> "
+   },
+   {
+    "address": "t4",
+    "name": "odd-shell",
+    "turn": "seven",
+    "cols": 80,
+    "status_ms": "yesterday"
+   },
+   {
+    "address": "t5",
+    "name": "sleeper",
+    "agent": true,
+    "state": "hibernating",
+    "status": "idle"
+   }
+  ],
+  "timeline": [
+   {"at_ms": 300, "terminal": "t1", "type": "progress", "future": true, "data": {"percent": 10, "eta_ms": 9000}},
+   {"at_ms": 600, "raw": {"jsonrpc": "2.0", "method": "omens", "params": {"seq": 999999, "terminals": "not a list"}}},
+   {"at_ms": 900, "terminal": "t2", "type": "status", "data": {"status": {"state": "working", "app": "claude", "mood": "awake"}, "why": "woke up", "extra": [1, 2]}},
+   {"at_ms": 1200, "terminal": "t1", "type": "attention", "future": true, "data": {"level": "high"}},
+   {"at_ms": 1500, "type": "created", "data": {"address": "t6", "name": "newcomer", "agent": true, "status": "working", "quirks": ["new", {"deep": true}]}},
+   {"at_ms": 1800, "terminal": "t1", "type": "progress", "future": true, "data": {"percent": 60}},
+   {"at_ms": 2100, "terminal": "t3", "status": "working"},
+   {"at_ms": 2400, "raw": {"jsonrpc": "2.0", "method": "event", "params": {"type": "weather", "data": {"sky": "clear"}}}, "note": "an event with no seq and no terminal: never applied"},
+   {"at_ms": 2700, "terminal": "t1", "status": "blocked", "kind": "question", "msg": "Which future?",
+    "screen_text": {"$file": "../../../core/donut-hc/tests/fixtures/prompts/question-colour.handbuilt.txt"}}
+  ]
+ },
+ "expect": {
+  "hc": true,
+  "agents": 3,
+  "blocked": 1,
+  "blocked_at_ms": {"1000": ["t3"], "2500": [], "3000": ["t1"]},
+  "gaps_at_ms": []
+ }
+}

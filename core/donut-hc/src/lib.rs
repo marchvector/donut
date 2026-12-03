@@ -252,7 +252,10 @@ impl Table {
             self.terminals.remove(address);
             return Applied::Changed;
         }
-        if kind == "doc" {
+        // A newer hc's event type (or `doc`) changes nothing the table models. Its seq was still
+        // taken, so later events stay in order; resubscribing would only lose them (#22).
+        const TERMINAL_EVENTS: &[&str] = &["status", "turn", "title", "labels", "finished", "lost", "restarted", "size", "keep"];
+        if !TERMINAL_EVENTS.contains(&kind) {
             return Applied::Unchanged;
         }
         let Some(t) = self.terminals.get_mut(address) else { return Applied::NeedsSnapshot };
@@ -274,7 +277,7 @@ impl Table {
             "lost" => t.state = "lost".into(),
             "restarted" => t.state = "live".into(),
             "size" | "keep" => {}
-            _ => return Applied::NeedsSnapshot,
+            _ => return Applied::Unchanged,
         }
         Applied::Changed
     }
