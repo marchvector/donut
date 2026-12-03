@@ -85,8 +85,8 @@ Task {
         // focus leg: pin resolves, blocked t1 offers its menu, answers and quick replies go to hc.
         precondition(hub.pinned(address: "t1", name: "whatever")?.address == "t1")
         let picks = try await hub.choices(address: "t1")
-        precondition(picks.map(\.label) == ["Red", "Blue"] && picks[0].selected, "\(picks)")
-        try await hub.answer(address: "t1", key: "2", label: "Blue")
+        precondition(picks.map(\.label).prefix(2) == ["Redis", "SQLite"] && picks[0].selected, "\(picks)")
+        try await hub.answer(address: "t1", key: "2", label: "SQLite")
         do { try await hub.answer(address: "t1", key: "2", label: "Green"); fatalError("stale answer sent") } catch DonutError.Network {}
         do { _ = try await hub.sendReply(address: "t1", text: "go", force: false); fatalError("blocked send went through") }
         catch DonutError.Network(let why) { precondition(why.contains("send anyway"), why) }
@@ -95,6 +95,19 @@ Task {
         do { try await hub.pressKey(address: "t1", key: "ctrl+d"); fatalError("unsafe key pressed") } catch DonutError.Network {}
         try await hub.pressKey(address: "t1", key: "esc")
         precondition(hub.attachCommand(address: "t1").hasSuffix("exec hc attach t1'"))
+        // one-tap answers (#8): t1 shows an AskUserQuestion list, lab-box/t9 a Bash permission.
+        guard let q = try await hub.readPrompt(address: "t1") else { fatalError("t1 prompt didn't parse") }
+        precondition(q.kind == "question" && q.options.map(\.label).first == "Redis" && q.options.last?.answerable == false, "\(q)")
+        try await hub.answerPrompt(address: "t1", fingerprint: q.fingerprint, n: 1, confirmedLasting: false)
+        guard let perm = try await hub.readPrompt(address: "lab-box/t9") else { fatalError("t9 prompt didn't parse") }
+        precondition(perm.kind == "permission" && perm.options.map(\.lasting) == [false, true, true, false], "\(perm)")
+        do { try await hub.answerPrompt(address: "lab-box/t9", fingerprint: perm.fingerprint, n: 2, confirmedLasting: false); fatalError("lasting sent unconfirmed") }
+        catch DonutError.Network {}
+        do { try await hub.answerPrompt(address: "lab-box/t9", fingerprint: "fnv1a64:0", n: 1, confirmedLasting: false); fatalError("stale prompt answered") }
+        catch DonutError.Network {}
+        try await hub.answerPrompt(address: "lab-box/t9", fingerprint: perm.fingerprint, n: 4, confirmedLasting: false)
+        let none = try await hub.readPrompt(address: "t3")
+        precondition(none == nil, "t3 isn't blocked")
         try await hub.registerDevice(platform: "ios", token: "abcd1234", label: "smoke", env: "sandbox", route: "r1")
         try await hub.registerDevice(platform: "ios", token: "beef5678", label: "smoke", env: "sandbox", route: "r1")
         let devs = String(decoding: try await files.read(path: pathJoin(dir: home, name: ".config/donut/devices.json")), as: UTF8.self)
@@ -108,7 +121,7 @@ Task {
         let kanban = try await hub.render(layoutId: "kanban")
         precondition(kanban.style == .board && kanban.groups.map(\.title) == ["Blocked", "Working", "Idle / Done", "Error"]
             && kanban.groups[0].attention && kanban.groups[0].items.count == 2, "\(kanban.groups.map { ($0.title, $0.items.count) })")
-        let line = try await hub.screenTail(address: "t1", lines: kanban.tailLines)
+        let line = try await hub.screenTail(address: "t3", lines: kanban.tailLines)
         precondition(line == ">", "the last non-blank screen line: \(line)")
         let acme = try await hub.render(layoutId: "acme")
         precondition(acme.card == .tail && acme.tailLines == 3 && acme.groups.flatMap(\.items).map(\.address) == ["t1"], "\(acme)")
@@ -125,11 +138,11 @@ Task {
         let wall = try await hub.render(layoutId: "wall")
         precondition(wall.style == .grid && wall.card == .tail && wall.tailLines == 8, "\(wall)")
         precondition(wallColumns(width: 390) == 2 && wallColumns(width: 700) == 3 && wallColumns(width: 1024) == 4)
-        let w1 = try await hub.wallTail(address: "t1", lines: 8)
-        precondition(w1.fresh && w1.lines == ["fake screen of t1", ">"], "\(w1)")
-        let w2 = try await hub.wallTail(address: "t1", lines: 8)
+        let w1 = try await hub.wallTail(address: "t3", lines: 8)
+        precondition(w1.fresh && w1.lines == ["fake screen of t3", ">"], "\(w1)")
+        let w2 = try await hub.wallTail(address: "t3", lines: 8)
         precondition(!w2.fresh && w2.lines == w1.lines, "an unchanged card is served from the cache: \(w2)")
-        let w3 = try await hub.wallTail(address: "t1", lines: 3)
+        let w3 = try await hub.wallTail(address: "t3", lines: 3)
         precondition(!w3.fresh && (w3.retryAfterMs ?? 0) > 0, "a change inside 2 s is held back: \(w3)")
         do { _ = try await hub.wallTail(address: "-rf", lines: 8); fatalError("bad address read") } catch DonutError.Network {}
         do { _ = try await hub.render(layoutId: "nope"); fatalError("unknown layout rendered") } catch DonutError.Network {}

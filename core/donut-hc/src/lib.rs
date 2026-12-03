@@ -5,6 +5,8 @@
 //! Plain (non-framed) mode carries only notifications once a connection subscribes, so callers
 //! use two `hc connect` channels: one subscribed for events, one for requests.
 
+pub mod prompt;
+
 use std::collections::BTreeMap;
 
 use serde_json::{json, Map, Value};

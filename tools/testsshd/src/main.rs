@@ -11,6 +11,8 @@ use russh::{Channel, ChannelId};
 const HOST_KEY: &str = include_str!("../../../core/donut-ssh/tests/fixtures/host_ed25519");
 
 const LIST: &str = include_str!("../../../core/donut-hc/tests/fixtures/list.json");
+const QUESTION_SCREEN: &str = include_str!("../../../core/donut-hc/tests/fixtures/prompts/question-described.handbuilt.txt");
+const PERMISSION_SCREEN: &str = include_str!("../../../core/donut-hc/tests/fixtures/prompts/permission-bash-mkdir.v2.1.321.recorded.txt");
 
 /// Per-connection state: which channels are a fake `hc connect`, with their partial input line.
 #[derive(Clone, Default)]
@@ -71,7 +73,8 @@ impl server::Server for Srv {
 }
 
 /// A fake hc: answers hello / events.subscribe (snapshot from the fixture, then one status
-/// event making t1 blocked) / terminal.read / terminal.send / terminal.keys / doc.get. Never runs or reaches the real hc.
+/// event making t1 blocked) / terminal.read (prompt screens for t1 and lab-box/t9) /
+/// terminal.send / terminal.keys (logged only, never typed) / doc.get. Never runs or reaches the real hc.
 fn fake_hc_reply(line: &str, ch: ChannelId, s: &mut Session) -> Result<(), russh::Error> {
     let Ok(req) = serde_json::from_str::<serde_json::Value>(line) else { return Ok(()) };
     let id = req["id"].clone();
@@ -97,20 +100,25 @@ fn fake_hc_reply(line: &str, ch: ChannelId, s: &mut Session) -> Result<(), russh
             });
         }
         "terminal.read" => {
-            let t = req["params"]["terminal"].as_str().unwrap_or("?");
-            // t1 turns blocked on a question (focus mode answers it with one tap).
-            let menu = if t == "t1" { "Pick one\n❯ 1. Red\n  2. Blue\n" } else { "" };
-            let text = format!("fake screen of {t}\n{menu}> ");
+            // Blocked agents show a Claude Code prompt (one-tap answers, issue #8).
+            let who = req["params"]["terminal"].as_str().unwrap_or("?");
+            let prompt = match who {
+                "t1" => QUESTION_SCREEN,
+                "lab-box/t9" => PERMISSION_SCREEN,
+                _ => "> ",
+            };
+            let text = format!("fake screen of {who}\n{prompt}");
             s.data(ch, reply(serde_json::json!({"complete": true, "how": "screen", "text": text})).into_bytes())?
         }
         // Quick replies: like hc, a blocked terminal refuses a send unless forced. Nothing is typed.
         "terminal.send" | "terminal.keys" => {
             let p = &req["params"];
+            eprintln!("{} {} {}", req["method"], p["terminal"], p["keys"]);
             let refuse = req["method"] == "terminal.send" && p["terminal"] == "t1" && p["force"] != true;
             let out = if refuse {
                 serde_json::json!({"id": id, "jsonrpc": "2.0", "error": {"code": -32000, "message": "blocked", "data": {"kind": "blocked"}}})
             } else {
-                serde_json::json!({"id": id, "jsonrpc": "2.0", "result": {"turn": 5, "status": "idle", "started": true}})
+                serde_json::json!({"id": id, "jsonrpc": "2.0", "result": {"turn": 5, "status": "idle", "started": true, "sent": true}})
             };
             s.data(ch, format!("{out}\n").into_bytes())?
         }

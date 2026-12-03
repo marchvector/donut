@@ -8,6 +8,7 @@ uniffi::setup_scaffolding!();
 
 mod board;
 mod enrol;
+mod answers;
 mod files;
 mod fleet;
 mod focus;
@@ -19,6 +20,7 @@ mod repos;
 mod transcript;
 mod wall;
 pub use transcript::{Bubble, BubbleKind};
+pub use answers::{BlockedPrompt, PromptChoice};
 pub use hub::{AgentRow, HcHub, HubObserver};
 pub use enrol::{parse_enrolment, Enrolment};
 

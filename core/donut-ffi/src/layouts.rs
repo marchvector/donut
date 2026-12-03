@@ -206,7 +206,7 @@ pub(crate) fn team_map(doc: &donut_org::TeamsDoc, terms: &[donut_hc::HcTerminal]
 
 impl HcHub {
     /// One request on the shared requests channel (reopened if it died).
-    async fn hc_request(&self, method: &'static str, params: serde_json::Value) -> Result<serde_json::Value, DonutError> {
+    pub(crate) async fn hc_request(&self, method: &'static str, params: serde_json::Value) -> Result<serde_json::Value, DonutError> {
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
         let (session, requests) = (self.session.clone(), self.requests.clone());
         on_runtime(async move {

@@ -73,6 +73,12 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
     suspend fun screenTail(address: String, lines: UInt): String? = runCatching { hub?.screenTail(address, lines) }.getOrNull()
     /** A wall card's screen tail, throttled in the core to one read per terminal per 2 s. */
     suspend fun wallTail(address: String, lines: UInt) = hub?.wallTail(address, lines) ?: throw IllegalStateException("not connected")
+    /** The prompt a blocked agent shows (#8); null = unsure, open the terminal. */
+    suspend fun readPrompt(address: String) = runCatching { hub?.readPrompt(address) }.getOrNull()
+
+    /** Throws DonutException with why nothing was sent (prompt changed, needs confirm…). */
+    suspend fun answerPrompt(address: String, fingerprint: String, n: UByte, confirmed: Boolean) =
+        hub?.answerPrompt(address, fingerprint, n, confirmed) ?: throw IllegalStateException("not connected")
 
     fun attachCommand(address: String?): String = hub?.attachCommand(address) ?: "hc"
 
