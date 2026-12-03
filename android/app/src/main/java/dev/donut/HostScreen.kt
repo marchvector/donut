@@ -35,6 +35,8 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
         CompanyScreen(hub, onAttach = { onOpen(hub.attachCommand(it)) }, onBack = { showCompany = false })
         return
     }
+    var changesOf by remember { mutableStateOf<AgentRow?>(null) }
+    changesOf?.let { a -> ChangesScreen(hub, a.address, a.name, onBack = { changesOf = null }); return }
     if (showLayouts) {
         LayoutsScreen(hub, onAttach = { onOpen(hub.attachCommand(it)) }, onBack = { showLayouts = false })
         return
@@ -96,6 +98,8 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
                     FilterChip(selected = chat, onClick = { chat = true }, label = { Text("Chat") })
                     Spacer(Modifier.width(6.dp))
                     FilterChip(selected = !chat, onClick = { chat = false }, label = { Text("Screen") })
+                    Spacer(Modifier.width(6.dp))
+                    AssistChip(onClick = { peeking = null; changesOf = a }, label = { Text("Changes") })
                 }
             }
             if (chat) Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState())) {

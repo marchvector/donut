@@ -26,6 +26,9 @@ struct ChatView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink { ChangesView(hub: hub, agent: agent) } label: { Label("Changes", systemImage: "plusminus") }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink { TerminalScreen(host: host, command: hub.attachCommand(agent.address)) } label: {
                     Label("Terminal", systemImage: "terminal")
                 }

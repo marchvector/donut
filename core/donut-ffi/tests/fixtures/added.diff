@@ -1,0 +1,8 @@
+diff --git a/notes.py b/notes.py
+new file mode 100644
+index 0000000..e69de29
+--- /dev/null
++++ b/notes.py
+@@ -0,0 +1,2 @@
++import os
++print(os.getcwd())
