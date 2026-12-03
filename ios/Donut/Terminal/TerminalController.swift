@@ -56,7 +56,7 @@ final class TerminalController {
                     terminal = try await ssh.openMosh(cols: size.cols, rows: size.rows, command: host.startCommand, observer: observer)
                     isMosh = true
                     // mosh carries the session from here; drop the TCP connection.
-                    await ssh.close()
+                    await ssh.disconnect()
                     self.ssh = nil
                 } catch DonutError.Network(let why) {
                     notice = "mosh unavailable, using SSH: \(why)"
@@ -84,8 +84,8 @@ final class TerminalController {
     }
 
     func disconnect() async {
-        terminal?.close()
-        await ssh?.close()
+        terminal?.end()
+        await ssh?.disconnect()
         terminal = nil; ssh = nil; staleSeconds = nil
     }
 

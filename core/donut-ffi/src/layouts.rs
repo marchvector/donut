@@ -264,11 +264,10 @@ impl HcHub {
         let session = self.session.clone();
         on_runtime(async move {
             let sftp = donut_sftp::Sftp::over_ssh(&session).await?;
-            let bytes = sftp.read(crate::hub::TEAMS_JSON, 16 * 1024 * 1024).await.map_err(|_| DonutError::Network {
-                message: "No herdr-teams org on this host (teams.json not found)".into(),
+            let bytes = sftp.read(crate::hub::TEAMS_JSON, 16 * 1024 * 1024).await.map_err(|_| DonutError::Network { detail: "No herdr-teams org on this host (teams.json not found)".into(),
             })?;
             let doc = donut_org::TeamsDoc::parse(&String::from_utf8_lossy(&bytes))
-                .ok_or_else(|| DonutError::Network { message: "teams.json isn't in the expected shape".into() })?;
+                .ok_or_else(|| DonutError::Network { detail: "teams.json isn't in the expected shape".into() })?;
             Ok(team_map(&doc, &terms))
         })
         .await
@@ -287,7 +286,7 @@ impl HcHub {
     /// Evaluate a layout against the live table. Call again on `on_agents_changed`.
     pub async fn render(&self, layout_id: String) -> Result<LayoutView, DonutError> {
         if !donut_layout::is_id(&layout_id) {
-            return Err(DonutError::Network { message: "bad layout id".into() });
+            return Err(DonutError::Network { detail: "bad layout id".into() });
         }
         if self.layouts.user.lock().unwrap().is_none() && !donut_layout::is_builtin(&layout_id) {
             self.load_user().await;
@@ -296,7 +295,7 @@ impl HcHub {
             let user = self.layouts.user.lock().unwrap();
             donut_layout::find(&layout_id, user.as_deref().unwrap_or_default()).cloned()
         }
-        .ok_or_else(|| DonutError::Network { message: format!("no layout {layout_id:?}") })?;
+        .ok_or_else(|| DonutError::Network { detail: format!("no layout {layout_id:?}") })?;
         let terms: Vec<donut_hc::HcTerminal> = self.table.lock().unwrap().terminals.values().cloned().collect();
         let mut ctx = Context::default();
         let mut problem = None;

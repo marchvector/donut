@@ -118,7 +118,7 @@ final class DeviceKey: DeviceSigner, @unchecked Sendable {
             case .software(let k): return try k.signature(for: data).derRepresentation
             }
         } catch {
-            throw DonutError.Key(message: "sign failed: \(error)")
+            throw DonutError.Key(detail: "sign failed: \(error)")
         }
     }
 }
@@ -152,7 +152,7 @@ enum Keychain {
         var out: CFTypeRef?
         let status = SecItemCopyMatching(q as CFDictionary, &out)
         if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess else { throw DonutError.Key(message: "Keychain error \(status) reading this phone's key") }
+        guard status == errSecSuccess else { throw DonutError.Key(detail: "Keychain error \(status) reading this phone's key") }
         return (out as? Data) ?? Data()
     }
 
@@ -176,7 +176,7 @@ enum Keychain {
             status = SecItemAdd(q as CFDictionary, nil)
         }
         guard status == errSecSuccess else {
-            throw DonutError.Key(message: status == errSecMissingEntitlement
+            throw DonutError.Key(detail: status == errSecMissingEntitlement
                 ? "Keychain unavailable: this build isn't signed with keychain access (error -34018)"
                 : "Keychain error \(status)")
         }

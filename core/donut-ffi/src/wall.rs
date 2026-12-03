@@ -48,7 +48,7 @@ impl HcHub {
     /// `terminal.read` per terminal per 2 s.
     pub async fn wall_tail(self: Arc<Self>, address: String, lines: u32) -> Result<WallTail, DonutError> {
         if !donut_hc::is_address(&address) {
-            return Err(DonutError::Network { message: "bad terminal address".into() });
+            return Err(DonutError::Network { detail: "bad terminal address".into() });
         }
         let lines = lines.clamp(1, donut_layout::MAX_TAIL_LINES);
         let revision = {
@@ -58,7 +58,7 @@ impl HcHub {
             self.wall.lock().unwrap().retain(|a| table.terminals.contains_key(a));
             rev
         }
-        .ok_or_else(|| DonutError::Network { message: "no such terminal".into() })?;
+        .ok_or_else(|| DonutError::Network { detail: "no such terminal".into() })?;
         let decision = self.wall.lock().unwrap().decide(&address, &revision, lines, Instant::now());
         match decision {
             Decision::Cached { lines, problem, age, retry_in } => Ok(cached(lines, problem, age, retry_in)),

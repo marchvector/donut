@@ -42,7 +42,7 @@ impl donut_ffi::DeviceSigner for FfiSigner {
         donut_ssh::DeviceSigner::public_key_openssh(&self.0)
     }
     fn sign_der(&self, data: Vec<u8>) -> Result<Vec<u8>, donut_ffi::DonutError> {
-        donut_ssh::DeviceSigner::sign_der(&self.0, data).map_err(|m| donut_ffi::DonutError::Key { message: m })
+        donut_ssh::DeviceSigner::sign_der(&self.0, data).map_err(|m| donut_ffi::DonutError::Key { detail: m })
     }
 }
 
@@ -54,12 +54,12 @@ async fn mosh_banner_via_ffi(host: &str, port: u16, pin: &str) -> Result<String,
     while Instant::now() < end {
         let text = term.text().join("\n");
         if text.contains("donut mosh ok") {
-            term.close();
+            term.end();
             return Ok(text);
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    term.close();
+    term.end();
     Err(format!("no mosh banner from {host}; screen: {:?}", term.text().join("\n")))
 }
 

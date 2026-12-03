@@ -27,7 +27,7 @@ final class FilesController {
     }
 
     func stop() async {
-        await ssh?.close()
+        await ssh?.disconnect()
         ssh = nil; files = nil
     }
 }

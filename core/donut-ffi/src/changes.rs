@@ -36,7 +36,7 @@ pub(crate) async fn exec_bounded(session: &Session, command: &str, max: usize, t
     loop {
         let ev = tokio::time::timeout_at(deadline, stream.recv())
             .await
-            .map_err(|_| DonutError::Network { message: "the host took too long to answer".into() })?;
+            .map_err(|_| DonutError::Network { detail: "the host took too long to answer".into() })?;
         match ev {
             PtyEvent::Data(d) => {
                 out.extend_from_slice(&d);
@@ -57,16 +57,16 @@ impl HcHub {
     /// transcript), most recent first. Errors when hc doesn't know the agent's Claude session.
     pub async fn changes(&self, address: String) -> Result<AgentChanges, DonutError> {
         if !donut_hc::is_address(&address) {
-            return Err(DonutError::Network { message: "bad terminal address".into() });
+            return Err(DonutError::Network { detail: "bad terminal address".into() });
         }
         let t = self.table.lock().unwrap().terminals.get(&address).cloned();
-        let t = t.ok_or_else(|| DonutError::Network { message: "no such terminal".into() })?;
+        let t = t.ok_or_else(|| DonutError::Network { detail: "no such terminal".into() })?;
         let cwd = t.labels.get("claude.cwd").cloned().or(t.cwd.clone());
         let path = match (t.labels.get("claude.session"), cwd.as_deref()) {
             (Some(s), Some(c)) => crate::transcript::transcript_path(c, s),
             _ => None,
         }
-        .ok_or_else(|| DonutError::Network { message: "hc doesn't know this terminal's Claude session".into() })?;
+        .ok_or_else(|| DonutError::Network { detail: "hc doesn't know this terminal's Claude session".into() })?;
         let session = self.session.clone();
         on_runtime(async move {
             let sftp = donut_sftp::Sftp::over_ssh(&session).await?;
@@ -80,9 +80,9 @@ impl HcHub {
     /// The uncommitted `git diff` of one file (absolute path on the host) against HEAD, or the
     /// whole file when git doesn't track it yet. Read-only.
     pub async fn file_diff(&self, path: String) -> Result<FileDiff, DonutError> {
-        let path = crate::edits::normal_path(&path, None).ok_or_else(|| DonutError::Network { message: "bad file path".into() })?;
+        let path = crate::edits::normal_path(&path, None).ok_or_else(|| DonutError::Network { detail: "bad file path".into() })?;
         let command = crate::diff::diff_command(&path)
-            .ok_or_else(|| DonutError::Network { message: "donut can't diff a path with quotes or backslashes".into() })?;
+            .ok_or_else(|| DonutError::Network { detail: "donut can't diff a path with quotes or backslashes".into() })?;
         let session = self.session.clone();
         on_runtime(async move {
             let (bytes, cut) = exec_bounded(&session, &command, MAX_DIFF_BYTES, DIFF_TIMEOUT).await?;

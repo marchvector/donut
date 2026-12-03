@@ -55,9 +55,9 @@ class TerminalController(private var host: Host, private val onPin: (String) -> 
                 try {
                     terminal = s.openMosh(cols, rows, host.startCommand, observer)
                     isMosh = true
-                    s.close(); ssh = null // mosh carries the session from here
+                    s.disconnect(); ssh = null // mosh carries the session from here
                 } catch (e: DonutException.Network) {
-                    notice = "mosh unavailable, using SSH: ${e.message}"
+                    notice = "mosh unavailable, using SSH: ${e.detail}"
                 }
             }
             if (terminal == null) {
@@ -83,7 +83,7 @@ class TerminalController(private var host: Host, private val onPin: (String) -> 
     }
 
     suspend fun disconnect() {
-        terminal?.close(); ssh?.close()
+        terminal?.end(); ssh?.disconnect()
         terminal = null; ssh = null; staleSeconds = null
     }
 

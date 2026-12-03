@@ -127,16 +127,15 @@ impl HcHub {
         let session = self.session.clone();
         on_runtime(async move {
             let sftp = donut_sftp::Sftp::over_ssh(&session).await?;
-            let bytes = sftp.read(TEAMS_JSON, 16 * 1024 * 1024).await.map_err(|_| DonutError::Network {
-                message: "No herdr-teams org on this host (teams.json not found)".into(),
+            let bytes = sftp.read(TEAMS_JSON, 16 * 1024 * 1024).await.map_err(|_| DonutError::Network { detail: "No herdr-teams org on this host (teams.json not found)".into(),
             })?;
             let doc = TeamsDoc::parse(&String::from_utf8_lossy(&bytes))
-                .ok_or_else(|| DonutError::Network { message: "teams.json isn't in the expected shape".into() })?;
+                .ok_or_else(|| DonutError::Network { detail: "teams.json isn't in the expected shape".into() })?;
             // Only "no such file" means no spend yet; any other failure is reported.
             let (spend, found) = match sftp.read(SPEND_JSON, donut_org::MAX_SPEND_BYTES as u64).await {
                 Ok(b) => {
                     let doc = SpendDoc::parse(&String::from_utf8_lossy(&b))
-                        .ok_or_else(|| DonutError::Network { message: "spend.json isn't in the expected shape".into() })?;
+                        .ok_or_else(|| DonutError::Network { detail: "spend.json isn't in the expected shape".into() })?;
                     (doc, true)
                 }
                 Err(_) if sftp.stat(SPEND_JSON).await.is_err() => (SpendDoc::default(), false),

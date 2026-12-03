@@ -244,12 +244,12 @@ impl LineChannel {
         loop {
             let line = tokio::time::timeout_at(deadline, self.next_line())
                 .await
-                .map_err(|_| DonutError::Network { message: format!("hc {method} timed out") })?
+                .map_err(|_| DonutError::Network { detail: format!("hc {method} timed out") })?
                 .ok_or(DonutError::Closed)?;
             match donut_hc::parse_line(&line) {
                 Ok(Message::Response { id: got, result }) if got == id => return Ok(result),
                 Ok(Message::Error { id: Some(got), message, kind, .. }) if got == id => {
-                    return Err(DonutError::Network { message: kind.unwrap_or(message) })
+                    return Err(DonutError::Network { detail: kind.unwrap_or(message) })
                 }
                 _ => continue,
             }
@@ -262,15 +262,14 @@ impl HcHub {
         let mut req = LineChannel::open(&session).await?;
         // An older hc answers with its own generation; a newer one refuses ours (#22). Either way
         // say which side to update, not hc's error kind.
-        let skew = || DonutError::Network {
-            message: format!(
+        let skew = || DonutError::Network { detail: format!(
                 "this host's hc speaks a different protocol generation than donut ({}); update donut or hc",
                 donut_hc::GENERATION
             ),
         };
         let hello = req.call(1, "hello", json!({"generation": donut_hc::GENERATION})).await.map_err(|e| match e {
-            DonutError::Closed => DonutError::Network { message: "hc is not installed or not on PATH on this host".into() },
-            DonutError::Network { message } if message == "unsupported_generation" => skew(),
+            DonutError::Closed => DonutError::Network { detail: "hc is not installed or not on PATH on this host".into() },
+            DonutError::Network { detail: message } if message == "unsupported_generation" => skew(),
             other => other,
         })?;
         if hello.get("generation").and_then(|g| g.as_u64()) != Some(donut_hc::GENERATION) {
@@ -341,8 +340,8 @@ impl HcHub {
             let line = tokio::select! {
                 l = tokio::time::timeout(DEAD_AFTER, ch.next_line()) => match l {
                     Ok(Some(l)) => l,
-                    Ok(None) => return Err(DonutError::Network { message: "hc events channel closed".into() }),
-                    Err(_) => return Err(DonutError::Network { message: "no heartbeat from hc".into() }),
+                    Ok(None) => return Err(DonutError::Network { detail: "hc events channel closed".into() }),
+                    Err(_) => return Err(DonutError::Network { detail: "no heartbeat from hc".into() }),
                 },
                 _ = stop.changed() => return Ok(()),
             };
@@ -354,7 +353,7 @@ impl HcHub {
                     Applied::Changed
                 }
                 Message::Error { id: Some(2), message, .. } => {
-                    return Err(DonutError::Network { message: format!("subscribe failed: {message}") })
+                    return Err(DonutError::Network { detail: format!("subscribe failed: {message}") })
                 }
                 m => table.lock().unwrap().apply(m),
             };
@@ -368,7 +367,7 @@ impl HcHub {
                 }
                 Applied::Unchanged => {}
                 Applied::NeedsSnapshot => {
-                    return Err(DonutError::Network { message: "hc event gap; resubscribing".into() })
+                    return Err(DonutError::Network { detail: "hc event gap; resubscribing".into() })
                 }
             }
         }
@@ -409,7 +408,7 @@ impl HcHub {
     /// Last `lines` of an agent's screen as text (read-only Peek).
     pub async fn read_screen(&self, address: String, lines: u32) -> Result<String, DonutError> {
         if !donut_hc::is_address(&address) {
-            return Err(DonutError::Network { message: "bad terminal address".into() });
+            return Err(DonutError::Network { detail: "bad terminal address".into() });
         }
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
         let (session, requests) = (self.session.clone(), self.requests.clone());
@@ -438,14 +437,14 @@ impl HcHub {
     /// only the transcript's tail over SFTP.
     pub async fn transcript(&self, address: String, limit: u32) -> Result<Vec<crate::Bubble>, DonutError> {
         let t = self.table.lock().unwrap().terminals.get(&address).cloned();
-        let t = t.ok_or_else(|| DonutError::Network { message: "no such terminal".into() })?;
+        let t = t.ok_or_else(|| DonutError::Network { detail: "no such terminal".into() })?;
         let session = t.labels.get("claude.session").cloned();
         let cwd = t.labels.get("claude.cwd").cloned().or(t.cwd.clone());
         let path = match (session, cwd) {
             (Some(s), Some(c)) => crate::transcript::transcript_path(&c, &s),
             _ => None,
         }
-        .ok_or_else(|| DonutError::Network { message: "hc doesn't know this terminal's Claude session".into() })?;
+        .ok_or_else(|| DonutError::Network { detail: "hc doesn't know this terminal's Claude session".into() })?;
         let session = self.session.clone();
         on_runtime(async move {
             let sftp = donut_sftp::Sftp::over_ssh(&session).await?;
@@ -473,7 +472,7 @@ impl HcHub {
             // phones' registrations.
             let mut list: Vec<serde_json::Value> = match sftp.read(path, 1024 * 1024).await {
                 Ok(b) => serde_json::from_slice(&b)
-                    .map_err(|_| DonutError::Network { message: "devices.json on the host isn't valid; not touching it".into() })?,
+                    .map_err(|_| DonutError::Network { detail: "devices.json on the host isn't valid; not touching it".into() })?,
                 Err(_) if sftp.stat(path).await.is_err() => vec![],
                 Err(e) => return Err(e.into()),
             };
@@ -491,11 +490,10 @@ impl HcHub {
         let (session, table) = (self.session.clone(), self.table.clone());
         on_runtime(async move {
             let sftp = donut_sftp::Sftp::over_ssh(&session).await?;
-            let bytes = sftp.read(TEAMS_JSON, 16 * 1024 * 1024).await.map_err(|_| DonutError::Network {
-                message: "No herdr-teams org on this host (teams.json not found)".into(),
+            let bytes = sftp.read(TEAMS_JSON, 16 * 1024 * 1024).await.map_err(|_| DonutError::Network { detail: "No herdr-teams org on this host (teams.json not found)".into(),
             })?;
             let doc = donut_org::TeamsDoc::parse(&String::from_utf8_lossy(&bytes))
-                .ok_or_else(|| DonutError::Network { message: "teams.json isn't in the expected shape".into() })?;
+                .ok_or_else(|| DonutError::Network { detail: "teams.json isn't in the expected shape".into() })?;
             let terms: Vec<donut_hc::HcTerminal> = table.lock().unwrap().terminals.values().cloned().collect();
             Ok(org_snapshot(&doc, &terms))
         })
@@ -507,7 +505,8 @@ impl HcHub {
         donut_hc::attach_command(address.as_deref())
     }
 
-    pub fn close(&self) {
+    /// Stop the events feed (named `stop`: `close` collides with Kotlin's AutoCloseable).
+    pub fn stop(&self) {
         let _ = self.stop.send(true);
     }
 }

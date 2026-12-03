@@ -43,7 +43,7 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
                 agents = hub?.agents() ?: emptyList()
                 phase = HubPhase.Live
             } catch (e: DonutException.Network) {
-                phase = HubPhase.NoHc(e.message ?: "hc unavailable")
+                phase = HubPhase.NoHc(e.detail)
             }
         } catch (e: DonutException.HostKeyUnpinned) {
             phase = HubPhase.ConfirmPin(e.fingerprint)
@@ -54,7 +54,7 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
 
     suspend fun trust(fp: String) { host = host.copy(pin = fp); onPin(fp); start() }
 
-    suspend fun stop() { hub?.close(); ssh?.close(); hub = null; ssh = null }
+    suspend fun stop() { hub?.stop(); ssh?.disconnect(); hub = null; ssh = null }
 
     suspend fun peek(address: String): String =
         runCatching { hub?.readScreen(address, 60u) }.getOrNull() ?: "Couldn't read the screen."

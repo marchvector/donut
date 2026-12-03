@@ -37,14 +37,14 @@ pub struct SendReceipt {
 }
 
 fn bad(e: ReplyError) -> DonutError {
-    DonutError::Network { message: e.to_string() }
+    DonutError::Network { detail: e.to_string() }
 }
 
 /// hc error kinds (`blocked`, `finished` …) become words; transport errors pass through.
 fn words(e: DonutError) -> DonutError {
     match e {
-        DonutError::Network { message } if !message.is_empty() && message.chars().all(|c| c.is_ascii_lowercase() || c == '_') => {
-            DonutError::Network { message: focus::send_error(&message) }
+        DonutError::Network { detail: message } if !message.is_empty() && message.chars().all(|c| c.is_ascii_lowercase() || c == '_') => {
+            DonutError::Network { detail: focus::send_error(&message) }
         }
         other => other,
     }
@@ -174,7 +174,7 @@ impl HcHub {
     pub async fn answer(&self, address: String, key: String, label: String) -> Result<(), DonutError> {
         let now = self.current_choices(&address).await?;
         if !now.iter().any(|c| c.key == key && c.label == label) {
-            return Err(DonutError::Network { message: "The question changed; look again.".into() });
+            return Err(DonutError::Network { detail: "The question changed; look again.".into() });
         }
         let params = focus::keys_params(&address, &key).map_err(bad)?;
         self.focus_request("terminal.keys", params, KEYS_WAIT).await.map_err(words)?;
@@ -188,8 +188,8 @@ mod tests {
 
     #[test]
     fn kinds_become_words_and_transport_errors_pass() {
-        let w = |m: &str| match words(DonutError::Network { message: m.into() }) {
-            DonutError::Network { message } => message,
+        let w = |m: &str| match words(DonutError::Network { detail: m.into() }) {
+            DonutError::Network { detail: message } => message,
             _ => unreachable!(),
         };
         assert_eq!(w("finished"), "That terminal has ended.");

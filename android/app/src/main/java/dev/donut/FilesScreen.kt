@@ -58,7 +58,7 @@ fun FilesScreen(host: Host, onClose: () -> Unit) {
             home = f.home(); path = home; load()
         } catch (e: Exception) { error = e.message }
     }
-    DisposableEffect(Unit) { onDispose { scope.launch { ssh?.close() } } }
+    DisposableEffect(Unit) { onDispose { scope.launch { ssh?.disconnect() } } }
     LaunchedEffect(path) { load() }
 
     val upload = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris: List<Uri> ->

@@ -88,10 +88,10 @@ pub enum DonutError {
     HostKeyMismatch { expected: String, got: String },
     #[error("authentication rejected for {user}")]
     AuthRejected { user: String },
-    #[error("{message}")]
-    Key { message: String },
-    #[error("{message}")]
-    Network { message: String },
+    #[error("{detail}")]
+    Key { detail: String },
+    #[error("{detail}")]
+    Network { detail: String },
     #[error("session closed")]
     Closed,
 }
@@ -102,13 +102,13 @@ impl From<SshError> for DonutError {
             SshError::HostKeyUnpinned { fingerprint } => DonutError::HostKeyUnpinned { fingerprint },
             SshError::HostKeyMismatch { expected, got } => DonutError::HostKeyMismatch { expected, got },
             SshError::AuthRejected { user } => DonutError::AuthRejected { user },
-            SshError::BadKey(m) | SshError::Signer(m) => DonutError::Key { message: m },
-            SshError::Protocol(m) => DonutError::Network { message: m },
+            SshError::BadKey(m) | SshError::Signer(m) => DonutError::Key { detail: m },
+            SshError::Protocol(m) => DonutError::Network { detail: m },
             e @ (SshError::Unresolvable { .. }
             | SshError::ConnectTimeout { .. }
             | SshError::Unreachable { .. }
             | SshError::NotSsh { .. }
-            | SshError::HandshakeTimeout { .. }) => DonutError::Network { message: e.to_string() },
+            | SshError::HandshakeTimeout { .. }) => DonutError::Network { detail: e.to_string() },
             SshError::Closed => DonutError::Closed,
         }
     }
@@ -359,8 +359,7 @@ impl SshSession {
         on_runtime(async move {
             let out = s.exec(&donut_mosh::server_command(command.as_deref())).await?;
             let text = String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
-            let info = donut_mosh::parse_connect(&text).ok_or_else(|| DonutError::Network {
-                message: if text.contains("not found") {
+            let info = donut_mosh::parse_connect(&text).ok_or_else(|| DonutError::Network { detail: if text.contains("not found") {
                     "mosh-server is not installed on the host (brew install mosh / apt install mosh)".into()
                 } else {
                     format!("mosh-server did not start: {}", text.trim())
@@ -372,7 +371,7 @@ impl SshSession {
             let addr = std::net::SocketAddr::new(s.peer_addr().ip(), info.port);
             let client = donut_mosh::MoshClient::connect(addr, &info.key, cols, rows)
                 .await
-                .map_err(|e| DonutError::Network { message: e.to_string() })?;
+                .map_err(|e| DonutError::Network { detail: e.to_string() })?;
             Ok(TerminalSession::start_mosh(Arc::new(client), cols, rows, observer))
         })
         .await
@@ -406,7 +405,8 @@ impl SshSession {
         self.inner.is_closed()
     }
 
-    pub async fn close(&self) {
+    /// Named `disconnect`, not `close`: that collides with Kotlin's AutoCloseable.close().
+    pub async fn disconnect(&self) {
         let s = self.inner.clone();
         on_runtime(async move { s.close().await }).await
     }
@@ -641,7 +641,8 @@ impl TerminalSession {
         self.term.lock().unwrap().scroll(lines);
     }
 
-    pub fn close(&self) {
+    /// End the session (not `close`: that collides with Kotlin's AutoCloseable.close()).
+    pub fn end(&self) {
         match &self.transport {
             Transport::Ssh(p) => {
                 let _ = p.eof();

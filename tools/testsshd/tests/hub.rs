@@ -147,7 +147,7 @@ fn row<'a>(agents: &'a [AgentRow], name: &str) -> Option<&'a AgentRow> {
 
 fn message(e: DonutError) -> String {
     match e {
-        DonutError::Network { message } => message,
+        DonutError::Network { detail } => detail,
         other => other.to_string(),
     }
 }
@@ -173,7 +173,7 @@ async fn a_newer_hc_that_still_speaks_generation_one_is_used() {
     let s = start("future-gen", &["--scenario", "future-hc"]);
     let (_ssh, hub, _) = open_hub(&s).await;
     assert!(until(5.0, || hub.agents().len() == 3).await, "agents: {:?}", hub.agents().iter().map(|a| &a.name).collect::<Vec<_>>());
-    hub.close();
+    hub.stop();
 }
 
 /// A newer hc sends unknown fields, words, event types and notifications. The dashboard never
@@ -209,7 +209,7 @@ async fn unknown_data_never_blanks_the_dashboard_or_resubscribes() {
     // The question was sent at 2.7 s; seen promptly, not after a resubscribe's backoff.
     let by = blocked_by.expect("navigator never turned blocked");
     assert!(by < Duration::from_millis(3500), "navigator's question showed only after {by:?}");
-    hub.close();
+    hub.stop();
 }
 
 // ------------------------------------------------------------------ restart
@@ -242,7 +242,7 @@ async fn a_restart_mid_session_recovers_quickly_with_the_new_addresses() {
     assert!(screen.starts_with("fake screen of t2"), "{screen}");
     let prompt = hub.read_prompt("t2".into()).await.expect("read_prompt after a restart");
     assert!(prompt.is_some(), "builder's question offers its answers");
-    hub.close();
+    hub.stop();
 }
 
 // ------------------------------------------------------------------ removed / finished
@@ -299,7 +299,7 @@ async fn a_terminal_removed_while_viewed_ends_cleanly() {
     // A removal is a normal event: no trouble reported, the rest of the list intact.
     assert_eq!(watch.problems(), Vec::<String>::new());
     assert!(row(&hub.agents(), "survivor").is_some());
-    hub.close();
+    hub.stop();
 }
 
 /// wrapped-up (t6) finishes at 2.33 s (14 s at speed 6) while attached under mosh.
@@ -318,8 +318,8 @@ async fn a_terminal_finished_while_viewed_over_mosh_says_so() {
     assert!(until(2.0, || row(&hub.agents(), "wrapped-up").is_none()).await, "a finished agent left the list");
     let pin = hub.pinned("t6".into(), "wrapped-up".into()).expect("a pin of a finished agent shows it as ended");
     assert_eq!(pin.state, "finished");
-    term.close();
-    hub.close();
+    term.end();
+    hub.stop();
 }
 
 /// Attaching to a terminal that has already finished (t5), or was removed, is refused with hc's
@@ -346,9 +346,9 @@ async fn attaching_to_a_finished_or_removed_terminal_is_refused() {
         let obs = Arc::new(Term::default());
         let term = ssh.open_mosh(80, 24, Some(hub.attach_command(Some("t5".into()))), obs).await.unwrap();
         assert!(until(5.0, || screen(&term).contains("[hc] t5 has finished; nothing to attach")).await, "{}", screen(&term));
-        term.close();
+        term.end();
     }
-    hub.close();
+    hub.stop();
 }
 
 // ------------------------------------------------------------------ scale
@@ -400,5 +400,5 @@ async fn scale_stays_responsive_under_churn() {
         let a = agents.iter().find(|a| a.address == t["address"]).unwrap();
         assert_eq!(json!(a.state), t["status"]["state"], "{}", a.address);
     }
-    hub.close();
+    hub.stop();
 }

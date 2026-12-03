@@ -186,7 +186,7 @@ Task {
         do { _ = try await hub.startAgent(spec: StartAgentSpec(template: nil, cwd: "projects", prompt: "", name: nil)); fatalError("relative cwd sent") }
         catch DonutError.Network {}
         print("start: \(tpl.templates.count) templates, started \(started.address) in \(started.cwd ?? "?")")
-        hub.close()
+        hub.stop()
         print("hub: \(agents.count) agents, needs-you \(hub.needsYou()), peek + focus ok, \(cat.layouts.count) layouts")
 
         // mosh leg: testsshd launches a loopback mosh-server; we switch to UDP and type through it.
@@ -204,7 +204,7 @@ Task {
         while !mobs.exited && Date() < deadline { _ = mobs.updates.wait(timeout: .now() + 0.2) }
         precondition(mobs.exited, "mosh session did not shut down")
         print("mosh: output, typing, roam, shutdown ok")
-        await s.close()
+        await s.disconnect()
 
         // #23 background -> resume: a host whose TCP connections die (testsshd --drop-after). The
         // hub reports a problem while its session reads closed (what HubController keys its
@@ -233,8 +233,8 @@ Task {
             precondition(ahub.needsYou() == 2, "the new hub isn't live")
             let apeek = try await ahub.readScreen(address: "t1", lines: 5)
             precondition(apeek.contains("fake screen of t1"), apeek)
-            dhub.close(); ahub.close(); dmosh.close()
-            await again.close()
+            dhub.stop(); ahub.stop(); dmosh.end()
+            await again.disconnect()
             print("drop: hub reports its closed session (\(dobs.closedProblems.first!)), mosh lives on, a new hub works")
         }
         print("SMOKE OK")

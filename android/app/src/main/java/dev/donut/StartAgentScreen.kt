@@ -158,7 +158,7 @@ private fun FolderPicker(host: Host, onPick: (String) -> Unit, onBack: () -> Uni
             path = f.home()
         } catch (e: Exception) { error = e.message }
     }
-    DisposableEffect(Unit) { onDispose { scope.launch { ssh?.close() } } }
+    DisposableEffect(Unit) { onDispose { scope.launch { ssh?.disconnect() } } }
     LaunchedEffect(path) {
         val f = files ?: return@LaunchedEffect; val p = path ?: return@LaunchedEffect
         try { folders = f.list(p).filter { it.isDir && !it.name.startsWith(".") }; error = null } catch (e: Exception) { error = e.message }

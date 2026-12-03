@@ -137,7 +137,7 @@ fn hold(skip: &mut BTreeMap<String, Instant>, dir: &str, until: Instant) {
 /// `MAX_GIT_OUTPUT` or `TIMEOUT` is cut off: cwds it didn't cover stay unresolved.
 pub(crate) async fn resolve(session: &Session, dirs: &[String]) -> Result<Resolved, DonutError> {
     let deadline = tokio::time::Instant::now() + TIMEOUT;
-    let timed_out = || DonutError::Network { message: "git lookup timed out".into() };
+    let timed_out = || DonutError::Network { detail: "git lookup timed out".into() };
     let pty = tokio::time::timeout_at(deadline, session.open_stream(donut_layout::GIT_ROOTS_COMMAND)).await.map_err(|_| timed_out())??;
     pty.write(donut_layout::git_roots_input(dirs))?;
     pty.eof()?;
@@ -160,7 +160,7 @@ pub(crate) async fn resolve(session: &Session, dirs: &[String]) -> Result<Resolv
     }
     drop(pty); // closes the channel if the host is still going
     if exit == Some(donut_layout::GIT_MISSING_EXIT) {
-        return Err(DonutError::Network { message: "git isn't installed on this host".into() });
+        return Err(DonutError::Network { detail: "git isn't installed on this host".into() });
     }
     Ok(Resolved { found: donut_layout::parse_git_roots(dirs, &out), timed_out })
 }

@@ -49,7 +49,7 @@ pub(crate) fn record(p: &Prompt, turn: u64) -> BlockedPrompt {
 }
 
 fn refused(r: prompt::Refusal) -> DonutError {
-    DonutError::Network { message: r.to_string() }
+    DonutError::Network { detail: r.to_string() }
 }
 
 impl HcHub {
@@ -72,7 +72,7 @@ impl HcHub {
     /// parse is unsure (show "Open terminal" instead).
     pub async fn read_prompt(&self, address: String) -> Result<Option<BlockedPrompt>, DonutError> {
         if !donut_hc::is_address(&address) {
-            return Err(DonutError::Network { message: "bad terminal address".into() });
+            return Err(DonutError::Network { detail: "bad terminal address".into() });
         }
         let Some(blocked) = self.blocked_turn(&address) else { return Ok(None) };
         let screen = self.read_screen(address.clone(), prompt::SCREEN_LINES).await?;
@@ -88,7 +88,7 @@ impl HcHub {
     /// lasting options need `confirmed_lasting`. Errors say why nothing was sent.
     pub async fn answer_prompt(&self, address: String, fingerprint: String, n: u8, confirmed_lasting: bool) -> Result<(), DonutError> {
         if !donut_hc::is_address(&address) {
-            return Err(DonutError::Network { message: "bad terminal address".into() });
+            return Err(DonutError::Network { detail: "bad terminal address".into() });
         }
         let blocked = self.blocked_turn(&address).ok_or(refused(prompt::Refusal::NoPrompt))?;
         let screen = self.read_screen(address.clone(), prompt::SCREEN_LINES).await?;

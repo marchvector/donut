@@ -13,7 +13,7 @@ impl From<SftpError> for DonutError {
     fn from(e: SftpError) -> Self {
         match e {
             SftpError::Ssh(s) => s.into(),
-            other => DonutError::Network { message: other.to_string() },
+            other => DonutError::Network { detail: other.to_string() },
         }
     }
 }

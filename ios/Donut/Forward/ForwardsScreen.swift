@@ -47,7 +47,7 @@ final class ForwardsController {
     func stopAll() async {
         items.forEach { $0.forward.stop() }
         items = []
-        await ssh?.close()
+        await ssh?.disconnect()
         ssh = nil
     }
 }

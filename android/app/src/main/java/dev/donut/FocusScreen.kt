@@ -129,7 +129,7 @@ fun FocusPanel(hub: HubController, hostId: String, address: String, name: String
                 if (text == draft) draft = ""
                 note = null
             } catch (e: DonutException.Network) {
-                note = e.message
+                note = e.detail
                 if (!force && row.blocked) forceText = text
             } catch (e: Exception) {
                 note = e.message ?: e.toString()

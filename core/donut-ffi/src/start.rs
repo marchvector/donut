@@ -74,8 +74,8 @@ fn started_record(s: run::Started) -> StartedAgent {
 /// hc error kinds (`name_taken` …) as sentences; other errors pass through.
 fn readable(e: DonutError) -> DonutError {
     match e {
-        DonutError::Network { message } if !message.is_empty() && message.chars().all(|c| c.is_ascii_lowercase() || c == '_') => {
-            DonutError::Network { message: run::describe_error(&message) }
+        DonutError::Network { detail: message } if !message.is_empty() && message.chars().all(|c| c.is_ascii_lowercase() || c == '_') => {
+            DonutError::Network { detail: run::describe_error(&message) }
         }
         other => other,
     }
@@ -95,7 +95,7 @@ pub(crate) fn spec_params(spec: &StartAgentSpec) -> Result<serde_json::Value, Do
         cwd: spec.cwd.clone(),
         name: spec.name.clone(),
     })
-    .map_err(|e| DonutError::Network { message: e.to_string() })
+    .map_err(|e| DonutError::Network { detail: e.to_string() })
 }
 
 #[uniffi::export]
@@ -116,14 +116,13 @@ impl HcHub {
             let mut ch = LineChannel::open(&session).await?;
             ch.call(1, "hello", json!({"generation": donut_hc::GENERATION})).await?;
             let result = ch.call_within(id, "terminal.run", params, RUN_WAIT).await.map_err(|e| match e {
-                DonutError::Network { message } if message.ends_with("timed out") => DonutError::Network {
-                    message: "hc is still starting it; it will show on the dashboard when it's up".into(),
+                DonutError::Network { detail: message } if message.ends_with("timed out") => DonutError::Network { detail: "hc is still starting it; it will show on the dashboard when it's up".into(),
                 },
                 other => readable(other),
             })?;
             run::started(&result)
                 .map(started_record)
-                .ok_or_else(|| DonutError::Network { message: "hc started something but didn't say where".into() })
+                .ok_or_else(|| DonutError::Network { detail: "hc started something but didn't say where".into() })
         })
         .await
     }
@@ -144,7 +143,7 @@ mod tests {
         let ok = templates_from(Ok(fixture("templates.json")));
         assert!(ok.problem.is_none());
         assert_eq!(ok.templates.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(), ["broken", "fixer", "reviewer"]);
-        let old = templates_from(Err(DonutError::Network { message: "method_not_found".into() }));
+        let old = templates_from(Err(DonutError::Network { detail: "method_not_found".into() }));
         assert!(old.templates.is_empty() && old.problem.unwrap().starts_with("couldn't list templates: hc refused"));
     }
 
@@ -153,15 +152,15 @@ mod tests {
         let p = spec_params(&StartAgentSpec { template: Some("reviewer".into()), cwd: Some("/home/fake/acme".into()), prompt: "go".into(), name: None }).unwrap();
         assert_eq!(p["argv"], json!(["reviewer", "go"]));
         let e = spec_params(&StartAgentSpec { cwd: Some("acme".into()), ..Default::default() }).unwrap_err();
-        assert!(matches!(e, DonutError::Network { message } if message.contains("absolute")));
+        assert!(matches!(e, DonutError::Network { detail: message } if message.contains("absolute")));
     }
 
     #[test]
     fn hc_kinds_become_sentences() {
-        let e = readable(DonutError::Network { message: "name_taken".into() });
-        assert!(matches!(e, DonutError::Network { message } if message.contains("already has that name")));
-        let e = readable(DonutError::Network { message: "hc terminal.run timed out".into() });
-        assert!(matches!(e, DonutError::Network { message } if message == "hc terminal.run timed out"));
+        let e = readable(DonutError::Network { detail: "name_taken".into() });
+        assert!(matches!(e, DonutError::Network { detail: message } if message.contains("already has that name")));
+        let e = readable(DonutError::Network { detail: "hc terminal.run timed out".into() });
+        assert!(matches!(e, DonutError::Network { detail: message } if message == "hc terminal.run timed out"));
         let s = started_record(run::started(&fixture("run.json")).unwrap());
         assert_eq!((s.address.as_str(), s.first_message_sent), ("t42", Some(true)));
     }

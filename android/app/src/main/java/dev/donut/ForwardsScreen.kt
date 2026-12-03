@@ -29,7 +29,7 @@ fun ForwardsScreen(host: Host, onBack: () -> Unit) {
     var port by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     BackHandler(onBack = onBack)
-    DisposableEffect(Unit) { onDispose { forwards.forEach { it.stop() }; scope.launch { ssh?.close() } } }
+    DisposableEffect(Unit) { onDispose { forwards.forEach { it.stop() }; scope.launch { ssh?.disconnect() } } }
 
     suspend fun add(p: UShort) {
         try {

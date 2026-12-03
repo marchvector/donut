@@ -89,16 +89,16 @@ final class HubController {
         defer { reconnecting = false }
         try? await Task.sleep(for: .milliseconds(500))
         guard started else { return }
-        hub?.close()
-        await ssh?.close()
+        hub?.stop()
+        await ssh?.disconnect()
         hub = nil; ssh = nil
         await start()
     }
 
     func stop() async {
         started = false
-        hub?.close()
-        await ssh?.close()
+        hub?.stop()
+        await ssh?.disconnect()
         hub = nil; ssh = nil
     }
 

@@ -87,6 +87,10 @@ fn ssh_opts(sock: &Path, port: u16) -> Vec<String> {
 /// exact `hc connect` command over it.
 fn mux_and_fake_hc(dir: &Path, port: u16) -> Proc {
     let key = dir.join("id");
+    // A key left by an earlier run makes ssh-keygen stop and ask "Overwrite (y/n)?".
+    let _ = std::fs::remove_file(&key);
+    let _ = std::fs::remove_file(dir.join("id.pub"));
+    let _ = std::fs::remove_file(dir.join("cm"));
     let st = Command::new("ssh-keygen").args(["-q", "-t", "ed25519", "-N", "", "-f"]).arg(&key).status().unwrap();
     assert!(st.success(), "ssh-keygen");
     let sock = dir.join("cm");
