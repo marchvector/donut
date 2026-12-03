@@ -45,6 +45,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val store = HostStore(applicationContext)
+        val sessions = SessionStore()
         lock = AppLock(this)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Accent)) {
@@ -65,7 +66,7 @@ class MainActivity : FragmentActivity() {
                     terminal != null -> {
                         BackHandler { terminal = null }
                         val h = current.copy(startCommand = terminal!!.ifEmpty { null })
-                        TerminalScreen(h, onPin = { store.setPin(current.id, it) }, onClose = { terminal = null })
+                        TerminalScreen(sessions, h, onPin = { store.setPin(current.id, it) }, onClose = { terminal = null })
                     }
                     else -> {
                         BackHandler { openId = null }

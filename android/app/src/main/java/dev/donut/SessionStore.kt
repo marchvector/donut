@@ -1,0 +1,42 @@
+package dev.donut
+
+import androidx.compose.runtime.mutableStateListOf
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+/** Every open terminal across hosts; sessions outlive the screen that opened them. */
+class SessionStore {
+    class Session(val id: String, val host: Host, val command: String?, val controller: TerminalController) {
+        val label: String get() = controller.title.ifEmpty {
+            command?.takeIf { "hc attach" in it }?.substringAfterLast(' ')?.trim('\'') ?: host.name
+        }
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    val sessions = mutableStateListOf<Session>()
+
+    fun open(host: Host, command: String?, onPin: (String) -> Unit): Session {
+        val key = "${host.id}|${command ?: ""}"
+        sessions.firstOrNull { it.id == key }?.let { s ->
+            if (s.controller.phase is Phase.Ended || s.controller.phase is Phase.Failed) scope.launch { s.controller.connect() }
+            return s
+        }
+        val s = Session(key, host, command, TerminalController(host.copy(startCommand = command), onPin))
+        sessions += s
+        if (sessions.size > LIMIT) close(sessions.first().id)
+        scope.launch { s.controller.connect() }
+        return s
+    }
+
+    fun close(id: String) {
+        val s = sessions.firstOrNull { it.id == id } ?: return
+        sessions.remove(s)
+        scope.launch { s.controller.disconnect() }
+    }
+
+    fun networkChanged() = sessions.forEach { it.controller.networkChanged() }
+
+    companion object { const val LIMIT = 8 }
+}

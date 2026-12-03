@@ -21,26 +21,35 @@ import kotlinx.coroutines.launch
 import uniffi.donut_ffi.TermKey
 
 @Composable
-fun TerminalScreen(host: Host, onPin: (String) -> Unit, onClose: () -> Unit) {
-    val controller = remember(host.id) { TerminalController(host, onPin) }
+fun TerminalScreen(sessions: SessionStore, host: Host, onPin: (String) -> Unit, onClose: () -> Unit) {
+    var currentId by remember(host.id, host.startCommand) { mutableStateOf(sessions.open(host, host.startCommand, onPin).id) }
+    val session = sessions.sessions.firstOrNull { it.id == currentId } ?: run { onClose(); return }
+    val controller = session.controller
     val scope = rememberCoroutineScope()
-    LaunchedEffect(controller) { controller.connect() }
-    DisposableEffect(controller) { onDispose { scope.launch { controller.disconnect() } } }
     val context = LocalContext.current
-    DisposableEffect(controller) {
+    DisposableEffect(Unit) {
         val cm = context.getSystemService(ConnectivityManager::class.java)
         val cb = object : ConnectivityManager.NetworkCallback() {
             private var first = true
-            override fun onAvailable(network: Network) { if (first) first = false else controller.networkChanged() }
-            override fun onLost(network: Network) = controller.networkChanged()
+            override fun onAvailable(network: Network) { if (first) first = false else sessions.networkChanged() }
+            override fun onLost(network: Network) = sessions.networkChanged()
         }
         cm.registerDefaultNetworkCallback(cb)
         onDispose { cm.unregisterNetworkCallback(cb) }
     }
 
     Column(Modifier.fillMaxSize().background(Color(TerminalGridView.BACKGROUND)).systemBarsPadding().imePadding()) {
-        Text(controller.title.ifEmpty { host.name }, Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            style = MaterialTheme.typography.titleSmall)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            sessions.sessions.forEach { s ->
+                FilterChip(selected = s.id == currentId, onClick = { currentId = s.id }, label = { Text(s.label, maxLines = 1) })
+            }
+            TextButton(onClick = {
+                val next = sessions.sessions.firstOrNull { it.id != currentId }?.id
+                sessions.close(currentId)
+                if (next == null) onClose() else currentId = next
+            }) { Text("Close") }
+        }
         when (val p = controller.phase) {
             Phase.Connecting -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
@@ -62,11 +71,11 @@ fun TerminalScreen(host: Host, onPin: (String) -> Unit, onClose: () -> Unit) {
             }
             Phase.Live, is Phase.Ended -> {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    AndroidView(
+                    key(currentId) { AndroidView(
                         factory = { ctx -> TerminalGridView(ctx, controller).also { it.post { it.showKeyboard() } } },
                         update = { v -> controller.frame; v.refresh() },
                         modifier = Modifier.fillMaxSize(),
-                    )
+                    ) }
                     controller.staleSeconds?.let {
                         Text("No contact for ${it}s; mosh will catch up", Modifier.align(Alignment.TopCenter).padding(8.dp)
                             .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 6.dp),
