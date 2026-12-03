@@ -41,6 +41,9 @@ final class HostConnections {
         }
     }
 
+    /// The app is in front again: every hub feed whose SSH connection died reconnects.
+    func resume() { hubs.values.forEach { $0.resume() } }
+
     /// The window closed: stop every hub feed and SFTP session.
     func closeAll() { retain([]) }
 }
