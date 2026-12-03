@@ -1,0 +1,5 @@
+{"version": 1, "layouts": [
+  {"id": "lab", "name": "Lab box", "style": "board",
+   "filter": {"agents": true, "machine": "lab-box", "status": ["blocked", "working"]},
+   "group_by": "status"}
+]}

@@ -1,0 +1,10 @@
+────────────────────────────────────────────────────────────────────────────────
+←  ☐ Region  ☐ Size  ✔ Submit  →
+
+Which region should the staging stack deploy to?
+
+❯ 1. us-east-1
+  2. eu-west-1
+  3. Type something.
+
+Enter to select · Tab/Arrow keys to navigate · Esc to cancel

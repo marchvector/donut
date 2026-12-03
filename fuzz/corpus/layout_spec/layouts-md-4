@@ -1,0 +1,4 @@
+{"version": 1, "layouts": [
+  {"id": "web", "name": "Web app", "filter": {"cwd_prefix": "/Users/me/src/web", "states": ["live", "finished"]},
+   "group_by": "label:team.member", "card": "tail", "tail_lines": 8, "sort": "name"}
+]}

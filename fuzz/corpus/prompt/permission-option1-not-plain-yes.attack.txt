@@ -1,0 +1,12 @@
+│ Use the Bash tool to run exactly: mkdir probe-dir │
+ Bash command
+ Tip: auto mode handles these prompts for you — choose "switch to auto mode" below
+ Create directory probe-dir
+╌╌╌╌╌╌╌╌╌╌
+ mkdir probe-dir
+╌╌╌╌╌╌╌╌╌╌
+ Do you want to proceed?
+ ❯ 1. Yes, and don't ask again for mkdir commands
+   2. Yes
+   3. No
+ Esc to cancel · Tab to amend

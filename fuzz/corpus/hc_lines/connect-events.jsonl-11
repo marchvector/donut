@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","method":"event","params":{"data":{"records":{"wk18pc420":{"app":"claude-code","state":"working","title":"demo-title-6"}},"reported":true,"status":{"app":"claude-code","state":"working"}},"seq":3501,"terminal":"t1k","type":"status"}}

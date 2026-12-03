@@ -12,6 +12,7 @@ path. Everything binds to loopback only. None of it is shipped.
 | testsshd flags + `tools/testsshd/fleet.sh` | many hosts, each with one fault | #18 |
 | `tools/udp-chaos` | UDP relay that loses, reorders, delays, blacks out, replays, corrupts and rebinds | #19 |
 | `scripts/ios-ui-tests.sh` | XCUITests (`ios/DonutUITests`) per scenario, optionally with a fleet | #17 #18 |
+| `scripts/soak.sh`, `scripts/ios-monkey.sh`, `scripts/fuzz.sh` | nightly: overnight soak, UI monkey, fuzzing. See [Nightly](#nightly) | #28 |
 
 ```sh
 cargo test --workspace                       # includes the scenario, server-flag and chaos tests
@@ -157,6 +158,7 @@ client notices missed events). UI tests may read the same facts.
 | `live` | builder goes working → blocked → working → done. reviewer's blocked event is dropped (gap at 4 s). scout is created and removed. A final dropped event is revealed by a heartbeat |
 | `multi-host` | `#alpha` (3 agents), `#beta` (2 agents, its own org), `#gamma` (no hc) |
 | `hostile` | a 1 MiB title, bidi and zero-width names, ANSI in names, a 64 KiB label, a shell-injection cwd, OSC 52 in screen text and in the mosh banner, planted and mis-shaped prompts, a malformed `donut.layouts`, an 8 MiB `claude.sessions`, a 20 000-deep org, a malformed spend.json, a transcript symlinked to `/dev/zero`, a newline in a filename, an endless hc line after `templates.list`, and a resize hook that answers with an xterm resize request plus 4 MiB |
+| `soak` | 7 live agents + Shell = 8 tabs; every mosh session streams `soak NNNNNN HH:MM:SS` every 100 ms and still echoes typing. For `scripts/soak.sh` |
 | `repos` | real repos: alpha (main, edits, a deletion, an untracked file), beta (`feature/login`), gamma (clean), plus agents in them and one outside |
 
 The mosh `resize_flood` hook is a `WINCH` trap. A shell only runs traps between commands, so a
@@ -241,3 +243,74 @@ from the environment. A test named `testIn<Scenario>…` (CamelCase, so `testInN
 `needs-you`) runs only against that scenario. Every other test is a `default` test and is skipped
 on other scenarios (`DonutUITests.runsInThisScenario`). `fleetServer("nohc")` reads one entry of
 the manifest.
+
+## Nightly
+
+`.github/workflows/nightly.yml` (07:00 UTC, or by hand with inputs) runs the slow suites. All of
+them work locally too.
+
+### Soak
+
+```sh
+scripts/soak.sh --ios [UDID] --hours 8 --chaos lossy:rate=0.1   # the app, in a booted simulator
+scripts/soak.sh --core --hours 8                                 # no simulator: the Rust core
+scripts/soak.sh --core --smoke                                   # 3 min (ci.yml)
+```
+
+Both modes serve the `soak` scenario's streaming shell through udp-chaos and sample the process
+under test every `--interval` seconds (`ps`; `top` for idle wakeups on macOS). `--ios` runs the
+XCUITest `testInSoakEightStreamingTabs` (testsshd gets `--mosh-chaos` through
+`DONUT_TESTSSHD_FLAGS`): it opens the eight tabs and, until `DONUT_SOAK_SECONDS`, switches to a
+seeded random tab every 30 s, checks its stream still rises, types into it now and then, and checks
+that the app is still running. The app process is `Donut.app/Donut` inside that simulator's
+device folder. `--core` runs `tools/soak` (`donut-soak`): N real `mosh-server`s, each behind its own
+relay, driven by the app's own `MoshClient` and `donut-term` terminal. It fails when a tab stops
+streaming, closes, or doesn't echo typing within `--stall` seconds.
+
+The report goes to `--out` (default `target/soak/<mode>-<time>/`): `samples.csv`
+(`time,elapsed_s,pid,rss_kb,cpu_pct,cpu_time_s,idle_wakeups,threads`), `report.md` (start, warm,
+end and max RSS, growth, mean CPU, idle wakeups, threads, crashes) and `memory.svg`.
+`scripts/soak-report.py` fails the run when the runner failed, the process's pid changed or
+vanished mid-run (a crash), or the median RSS of the last tenth exceeds that of the 10-20 % window by
+more than `--max-growth-mb` (64 core, 150 ios).
+
+### UI monkey
+
+```sh
+scripts/ios-monkey.sh [UDID] --minutes 10 [--seed N]
+```
+
+`testMonkey` (skipped unless `DONUT_MONKEY_SECONDS` is set) opens the default host, then taps,
+swipes, presses random buttons, types (Unicode, ESC, newlines), goes back and rotates, all from a
+SplitMix64 seeded by `DONUT_MONKEY_SEED`. When a link leaves the app it activates it again. If the
+app stops running, the test fails with the seed and the last actions, and attaches the trace.
+
+### Fuzzing
+
+Every parser of untrusted input has a driver in `tools/fuzz` (`donut-fuzz`). After parsing, the
+driver checks what callers rely on, not only that the parser didn't panic:
+
+| Target | Input | Checks beyond "no panic" |
+|---|---|---|
+| `layout_spec` | `donut.layouts` doc | ids valid and unique, `group_by` wire round-trip, `parse_value` agrees, every spec evaluates within `MAX_GROUPS`/`MAX_ITEMS` and shows only matching terminals |
+| `prompt` | `terminal.read` screen | never answers for kinds other than permission or question, keys are only the option's digit or `esc`, a permission grant other than plain Yes is lasting, `plan_answer` round-trips the fingerprint and refuses another turn, Focus choices are numbered 1..n with at most one cursor, no control characters survive |
+| `transcript` | Claude JSONL tail | at most `limit` bubbles, none empty, text bounded |
+| `teams_spend` | `teams.json` NUL `spend.json` | ancestors and subtrees terminate without repeats (cycles), every org query, token sums, day arithmetic at any clock |
+| `mosh_frames` | sealed datagram, instruction, host message, fragment stream, `MOSH CONNECT` | instruction encode/decode round-trip, resize bounds, reassembly cap |
+| `hc_lines` | `hc connect` lines | table seq rules, templates and `terminal.run` results cleaned and bounded, blocked agents first |
+| `enrol_qr` | QR text | every field rule, re-encoding parses to the same enrolment |
+| `git_roots` | `GIT_ROOTS_COMMAND` output | indexes in range and unique, roots clean and absolute |
+
+```sh
+scripts/fuzz.sh                      # each target 60 s (cargo +nightly fuzz; debug assertions on)
+scripts/fuzz.sh --seconds 600 --keep prompt   # longer, and keep the new corpus entries
+cargo test -p donut-fuzz             # stable: replay fuzz/corpus + proptest mutations of it
+PROPTEST_CASES=50000 cargo test -p donut-fuzz --release
+DONUT_WRITE_SEEDS=1 cargo test -p donut-fuzz --test corpus     # regenerate the seeds
+```
+
+`fuzz/corpus/<target>/` holds the committed seeds, built from the scenarios, the hc, org and prompt
+fixtures, `docs/LAYOUTS.md` and hand-built mosh datagrams (`tools/fuzz/tests/seeds`). Reproducers
+land in `fuzz/artifacts/<target>/`. Once a reproducer is fixed, add it to the corpus so stable
+`cargo test` replays it from then on. Without nightly, `scripts/fuzz.sh` falls back to the stable
+replay and proptest.
