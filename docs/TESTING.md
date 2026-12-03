@@ -54,6 +54,18 @@ iPhone simulator, `mosh-server` and `xcodegen`.
 `ci.yml` runs the Rust, Swift and type-check lines plus the 3-minute soak smoke on every push.
 The UI lines run locally (one simulator at a time) and in `nightly.yml`.
 
+Known gaps (2026-12-03, Xcode beta / iOS 27.0 simulators):
+
+- **iPad (`--sizes`)**: the iPhone SE passes the whole `default` suite; the iPad Pro 13-inch still
+  fails 10 of it, mostly tests written for a phone's single stack (the detail column has no back
+  button to the host screen, a host's name is in both columns) and two that need a look:
+  `testPushTapOpensTheAgentsChat` (a push tap doesn't open the chat on iPad) and
+  `testKillWhileBackgroundedRestoresFocusPin` (the pinned focus view isn't restored on iPad). In the
+  iPad sidebar the host's address line is its own accessibility element (audit: hit area, label).
+- **`testInHostileDeepLinkWhileLockedWaitsForUnlock`** needs a simulator where only this app claims
+  `donut://`: a stale build under an older bundle id (`dev.donut.app`) takes the link instead.
+- No goldens for the iPhone SE or iPad yet; the screenshot tests skip a device with no folder.
+
 ## testsshd
 
 ```

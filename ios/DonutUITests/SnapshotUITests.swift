@@ -58,7 +58,7 @@ extension DonutUITests {
     /// Run `screen` in every variant: relaunch with its text size and appearance, `open` it (true
     /// once it's on screen and settled), then compare or record. Failures are collected so one
     /// bad variant doesn't hide the other three.
-    func snapshot(_ screen: String, open: () -> Bool) throws {
+    func snapshot(_ screen: String, variants: [SnapshotVariant] = SnapshotVariant.all, open: () -> Bool) throws {
         let fm = FileManager.default
         if !snapshotRecording {
             try XCTSkipUnless(fm.fileExists(atPath: deviceGoldens.path),
@@ -69,7 +69,7 @@ extension DonutUITests {
         XCUIDevice.shared.orientation = .portrait
         continueAfterFailure = true
         var problems: [String] = []
-        for v in SnapshotVariant.all {
+        for v in variants {
             let name = goldenName(screen, v)
             let golden = deviceGoldens.appendingPathComponent(name + ".png")
             XCUIDevice.shared.appearance = v.dark ? .dark : .light
@@ -138,7 +138,10 @@ extension DonutUITests {
         // file ages and sizes ("9 seconds ago", "156 bytes · 44 minutes ago"), agent ages ("3m ago"),
         // and the host's address, whose port testsshd picks afresh on every run.
         let volatile = NSPredicate(format: "label MATCHES %@", #"(?s).*(\bago\b|\bbytes\b|127\.0\.0\.1:[0-9]+).*"#)
-        for t in app.staticTexts.matching(volatile).allElementsBoundByIndex where t.exists && !t.frame.isEmpty { masks.append(t.frame) }
+        // The whole row, not only its text: at AX5 "9 seconds ago" and "33 seconds ago" wrap onto
+        // different lines, so the row's height (and the text's frame) moves with the clock.
+        let rows = app.descendants(matching: .any).matching(volatile).allElementsBoundByIndex
+        for t in rows where t.exists && !t.frame.isEmpty && t.frame.height < image.size.height * 0.4 { masks.append(t.frame) }
         let pixels = masks.map { CGRect(x: $0.minX * scale, y: $0.minY * scale, width: $0.width * scale, height: $0.height * scale) }
         return (image.cgImage!, pixels)
     }
@@ -161,6 +164,15 @@ extension DonutUITests {
         return true
     }
 
+    /// Straight to a screen below the host's agent list, through the DEBUG `--open-url` launch
+    /// argument (the same route a tapped link takes). Scrolling a long list to Shell / Files /
+    /// Port forwards at AX5 sometimes ran out of time, which made a screen "unreachable" on one
+    /// run and not the next.
+    func openByLink(_ route: String, until ready: XCUIElement, timeout: TimeInterval = 20) -> Bool {
+        relaunch(arguments: app.launchArguments + ["--open-url", "donut://host/\(hostId)/\(route)"])
+        return ready.waitForExistence(timeout: timeout)
+    }
+
     func openFromHost(_ cell: String, until ready: XCUIElement, timeout: TimeInterval = 15) -> Bool {
         guard openHostSettled() else { return false }
         let find = { self.app.buttons[cell].firstMatch.exists ? self.app.buttons[cell].firstMatch : self.app.staticTexts[cell].firstMatch }
@@ -179,15 +191,19 @@ extension DonutUITests {
 
     @objc func testSnapshotTerminal() throws {
         try snapshot("terminal") {
-            guard openFromHost("Shell", until: terminal) else { return false }
+            guard openByLink("shell", until: terminal) else { return false }
+            focusTerminal() // with the keyboard up, as a tap on Shell leaves it
             let p = NSPredicate { _, _ in self.terminalText().contains("donut mosh ok") }
             return XCTWaiter().wait(for: [expectation(for: p, evaluatedWith: nil)], timeout: 15) == .completed
         }
     }
 
+    /// Small text only: every Files row shows its file's age, which moves with the clock, and at
+    /// AX5 a different age wraps differently and moves every row below it. (testLargestDynamicType
+    /// covers Files at AX5.)
     @objc func testSnapshotFiles() throws {
-        try snapshot("files") {
-            guard openFromHost("Files", until: app.navigationBars.element(boundBy: 0)) else { return false }
+        try snapshot("files", variants: SnapshotVariant.all.filter { !$0.largeText }) {
+            guard openByLink("files", until: app.navigationBars.element(boundBy: 0)) else { return false }
             // Off the host screen and past "Opening files…" (the listing or its error).
             guard app.staticTexts["Port forwards"].waitForNonExistence(timeout: 10),
                   labelled("Opening files").waitForNonExistence(timeout: 15) else { return false }
@@ -205,7 +221,7 @@ extension DonutUITests {
     }
 
     @objc func testSnapshotForwards() throws {
-        try snapshot("forwards") { openFromHost("Port forwards", until: app.textFields["forward.port"]) }
+        try snapshot("forwards") { openByLink("forwards", until: app.textFields["forward.port"]) }
     }
 
     @objc func testSnapshotFleet() throws {
