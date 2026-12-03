@@ -55,8 +55,9 @@ pub enum Profile {
     /// A blackout during which earlier captured server → client packets are re-sent to the
     /// client every `interval_ms` (stale but authentic: they must not count as contact).
     Replay { after_ms: u64, for_ms: u64, every_ms: u64, interval_ms: u64 },
-    /// Flip `1..=bits` random bits in a packet with probability `rate`.
-    Corrupt { rate: f64, bits: u32 },
+    /// Flip `1..=bits` random bits in a packet with probability `up` (client → server) /
+    /// `down` (server → client).
+    Corrupt { up: f64, down: f64, bits: u32 },
     /// Every `every_ms`, client → server traffic leaves from a fresh source port (a NAT
     /// rebinding); replies to the old port are lost.
     NatRebind { every_ms: u64 },
@@ -69,7 +70,7 @@ impl Profile {
     /// `name` or `name:key=value,key=value`. Keys per profile:
     /// lossy `rate` (both ways), `up`, `down`; reorder-dup `reorder`, `dup`, `hold`;
     /// latency `min`, `max`; blackout `after`, `for`, `every`; replay `after`, `for`, `every`,
-    /// `interval`; corrupt `rate`, `bits`; nat-rebind `every`. Unknown keys are refused.
+    /// `interval`; corrupt `rate` (both ways), `up`, `down`, `bits`; nat-rebind `every`. Unknown keys are refused.
     pub fn parse(spec: &str) -> Result<Profile, String> {
         let (name, args) = spec.split_once(':').unwrap_or((spec, ""));
         let mut kv: Vec<(&str, &str)> = Vec::new();
@@ -84,7 +85,7 @@ impl Profile {
             "latency" => Profile::Latency { min_ms: 300, max_ms: 800 },
             "blackout" => Profile::Blackout { after_ms: 3000, for_ms: 10_000, every_ms: 0 },
             "replay" => Profile::Replay { after_ms: 3000, for_ms: 10_000, every_ms: 0, interval_ms: 200 },
-            "corrupt" => Profile::Corrupt { rate: 0.1, bits: 3 },
+            "corrupt" => Profile::Corrupt { up: 0.1, down: 0.1, bits: 3 },
             "nat-rebind" => Profile::NatRebind { every_ms: 5000 },
             _ => return Err(format!("unknown profile {name:?} (one of {})", PROFILES.join(", "))),
         };
@@ -107,7 +108,9 @@ impl Profile {
                 (Profile::Blackout { for_ms, .. } | Profile::Replay { for_ms, .. }, "for") => *for_ms = ms()?,
                 (Profile::Blackout { every_ms, .. } | Profile::Replay { every_ms, .. }, "every") => *every_ms = ms()?,
                 (Profile::Replay { interval_ms, .. }, "interval") => *interval_ms = ms()?.max(1),
-                (Profile::Corrupt { rate: r, .. }, "rate") => *r = rate()?,
+                (Profile::Corrupt { up, down, .. }, "rate") => (*up, *down) = (rate()?, rate()?),
+                (Profile::Corrupt { up, .. }, "up") => *up = rate()?,
+                (Profile::Corrupt { down, .. }, "down") => *down = rate()?,
                 (Profile::Corrupt { bits, .. }, "bits") => *bits = (ms()? as u32).max(1),
                 (Profile::NatRebind { every_ms }, "every") => *every_ms = ms()?.max(1),
                 _ => return Err(format!("{name}: unknown setting {k:?}")),
@@ -138,7 +141,7 @@ impl fmt::Display for Profile {
             Profile::Replay { after_ms, for_ms, every_ms, interval_ms } => {
                 write!(f, "replay:after={after_ms},for={for_ms},every={every_ms},interval={interval_ms}")
             }
-            Profile::Corrupt { rate, bits } => write!(f, "corrupt:rate={rate},bits={bits}"),
+            Profile::Corrupt { up, down, bits } => write!(f, "corrupt:up={up},down={down},bits={bits}"),
             Profile::NatRebind { every_ms } => write!(f, "nat-rebind:every={every_ms}"),
         }
     }
@@ -299,7 +302,8 @@ impl Engine {
                     self.send(dir, bytes, Duration::ZERO, &mut out);
                 }
             }
-            Profile::Corrupt { rate, bits } => {
+            Profile::Corrupt { up, down, bits } => {
+                let rate = if dir == Dir::Up { up } else { down };
                 if !bytes.is_empty() && self.rng[d].unit() < rate {
                     let n = 1 + self.rng[d].below(bits as u64);
                     let mut flipped = std::collections::BTreeSet::new();
@@ -602,7 +606,7 @@ mod tests {
 
     #[test]
     fn corrupt_flips_a_few_bits_in_some_packets() {
-        let p = Profile::Corrupt { rate: 0.5, bits: 3 };
+        let p = Profile::Corrupt { up: 0.5, down: 0.5, bits: 3 };
         let mut e = Engine::new(p.clone(), 9);
         let (mut changed, mut same) = (0, 0);
         for i in 0..1000u64 {
@@ -616,7 +620,11 @@ mod tests {
         assert!((400..=600).contains(&changed) && same > 0, "changed {changed}");
         assert_eq!(e.stats.corrupted[1], changed);
         let mut e2 = Engine::new(p, 9);
-        let mut e3 = Engine::new(Profile::Corrupt { rate: 0.5, bits: 3 }, 9);
+        let mut e3 = Engine::new(Profile::Corrupt { up: 0.5, down: 0.5, bits: 3 }, 9);
+        assert_eq!(Profile::parse("corrupt:up=0,down=1").unwrap(), Profile::Corrupt { up: 0.0, down: 1.0, bits: 3 });
+        let mut one_way = Engine::new(Profile::parse("corrupt:up=0,down=1,bits=1").unwrap(), 9);
+        assert_eq!(sent(&one_way.packet(Dir::Up, vec![0; 8], MS(0)))[0].1, vec![0; 8], "up untouched");
+        assert_ne!(sent(&one_way.packet(Dir::Down, vec![0; 8], MS(0)))[0].1, vec![0; 8], "down always flipped");
         assert_eq!(e2.packet(Dir::Up, vec![0; 64], MS(0)), e3.packet(Dir::Up, vec![0; 64], MS(0)));
     }
 

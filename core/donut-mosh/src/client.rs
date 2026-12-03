@@ -267,7 +267,13 @@ impl Loop {
             if inst.old_num == self.remote_num {
                 match decode_host_message(&inst.diff) {
                     Ok(evs) => {
-                        for e in evs {
+                        // An echo ack describes the state the whole diff produces, but mosh-server
+                        // puts it before the diff's bytes. Report it after them, or a prediction
+                        // is checked against a screen that doesn't show its echo yet (and is
+                        // wrongly dropped whenever the ack and echo share a diff, as under latency).
+                        let (acks, rest): (Vec<_>, Vec<_>) =
+                            evs.into_iter().partition(|e| matches!(e, HostEvent::EchoAck(_)));
+                        for e in rest.into_iter().chain(acks) {
                             let _ = self.events.send(MoshEvent::Host(e));
                         }
                         self.remote_num = inst.new_num;
