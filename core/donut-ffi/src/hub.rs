@@ -176,6 +176,22 @@ impl LineChannel {
         Ok(self.pty.write(line.into_bytes())?)
     }
 
+    /// The shared requests channel, unless hc has already ended it (it restarted, #22): then
+    /// None, so the caller opens a fresh one instead of failing its request on a dead channel.
+    /// Looks only at what has already arrived, so a request is never sent twice.
+    pub(crate) fn drop_if_ended(slot: &mut Option<LineChannel>) {
+        let Some(ch) = slot.as_mut() else { return };
+        while let Some(ev) = ch.pty.try_recv() {
+            match ev {
+                PtyEvent::Data(d) => ch.buf.extend_from_slice(&d),
+                PtyEvent::Exit(_) | PtyEvent::Closed => {
+                    *slot = None;
+                    return;
+                }
+            }
+        }
+    }
+
     async fn next_line(&mut self) -> Option<String> {
         // A snapshot of a few hundred terminals is well under a megabyte; refuse runaway lines.
         const MAX_LINE: usize = 4 << 20;
@@ -228,12 +244,21 @@ impl LineChannel {
 impl HcHub {
     pub(crate) async fn start(session: Arc<Session>, observer: Arc<dyn HubObserver>) -> Result<Arc<HcHub>, DonutError> {
         let mut req = LineChannel::open(&session).await?;
+        // An older hc answers with its own generation; a newer one refuses ours (#22). Either way
+        // say which side to update, not hc's error kind.
+        let skew = || DonutError::Network {
+            message: format!(
+                "this host's hc speaks a different protocol generation than donut ({}); update donut or hc",
+                donut_hc::GENERATION
+            ),
+        };
         let hello = req.call(1, "hello", json!({"generation": donut_hc::GENERATION})).await.map_err(|e| match e {
             DonutError::Closed => DonutError::Network { message: "hc is not installed or not on PATH on this host".into() },
+            DonutError::Network { message } if message == "unsupported_generation" => skew(),
             other => other,
         })?;
         if hello.get("generation").and_then(|g| g.as_u64()) != Some(donut_hc::GENERATION) {
-            return Err(DonutError::Network { message: "unsupported hc protocol generation".into() });
+            return Err(skew());
         }
         let (stop, stop_rx) = tokio::sync::watch::channel(false);
         let core_id = hello.get("core").and_then(|c| c.get("id")).and_then(|i| i.as_str()).unwrap_or("").to_owned();
@@ -257,9 +282,11 @@ impl HcHub {
         observer: Arc<dyn HubObserver>,
         mut stop: tokio::sync::watch::Receiver<bool>,
     ) {
-        let mut backoff = Duration::from_secs(1);
+        const FIRST_RETRY: Duration = Duration::from_secs(1);
+        let mut backoff = FIRST_RETRY;
         loop {
-            let problem = match Self::subscribe_once(&session, &table, &observer, &mut stop).await {
+            let mut healthy = false;
+            let problem = match Self::subscribe_once(&session, &table, &observer, &mut stop, &mut healthy).await {
                 Ok(()) => return, // stopped
                 Err(e) => e.to_string(),
             };
@@ -268,6 +295,12 @@ impl HcHub {
                 return;
             }
             observer.on_hub_status(Some(problem));
+            // Back off only while hc keeps failing: once a subscription has worked, the next
+            // trouble (a restart, a gap) is new and retries after a second, not after the
+            // backoff that earlier, already-recovered gaps built up (#22).
+            if healthy {
+                backoff = FIRST_RETRY;
+            }
             tokio::select! {
                 _ = tokio::time::sleep(backoff) => {}
                 _ = stop.changed() => return,
@@ -276,17 +309,18 @@ impl HcHub {
         }
     }
 
-    /// One subscription; returns Err to resubscribe, Ok(()) when stopped.
+    /// One subscription; returns Err to resubscribe, Ok(()) when stopped. `healthy` is set once
+    /// it has applied a snapshot or an event.
     async fn subscribe_once(
         session: &Session,
         table: &Mutex<Table>,
         observer: &Arc<dyn HubObserver>,
         stop: &mut tokio::sync::watch::Receiver<bool>,
+        healthy: &mut bool,
     ) -> Result<(), DonutError> {
         let mut ch = LineChannel::open(session).await?;
         ch.send(donut_hc::hello(1))?;
         ch.send(donut_hc::request(2, "events.subscribe", json!({})))?;
-        let mut healthy = false;
         loop {
             let line = tokio::select! {
                 l = tokio::time::timeout(DEAD_AFTER, ch.next_line()) => match l {
@@ -310,8 +344,8 @@ impl HcHub {
             };
             match applied {
                 Applied::Changed => {
-                    if !healthy {
-                        healthy = true;
+                    if !*healthy {
+                        *healthy = true;
                         observer.on_hub_status(None);
                     }
                     observer.on_agents_changed();
@@ -365,6 +399,7 @@ impl HcHub {
         let (session, requests) = (self.session.clone(), self.requests.clone());
         on_runtime(async move {
             let mut guard = requests.lock().await;
+            LineChannel::drop_if_ended(&mut guard);
             if guard.is_none() {
                 let mut ch = LineChannel::open(&session).await?;
                 ch.call(1, "hello", json!({"generation": donut_hc::GENERATION})).await?;

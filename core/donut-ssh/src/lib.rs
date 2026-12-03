@@ -361,4 +361,14 @@ impl Pty {
     pub async fn recv(&self) -> PtyEvent {
         self.rx.lock().await.recv().await.unwrap_or(PtyEvent::Closed)
     }
+
+    /// An event that has already arrived, without waiting: None when there is none yet (or
+    /// another task is reading).
+    pub fn try_recv(&self) -> Option<PtyEvent> {
+        match self.rx.try_lock().ok()?.try_recv() {
+            Ok(ev) => Some(ev),
+            Err(mpsc::error::TryRecvError::Disconnected) => Some(PtyEvent::Closed),
+            Err(mpsc::error::TryRecvError::Empty) => None,
+        }
+    }
 }

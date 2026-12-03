@@ -211,6 +211,7 @@ impl HcHub {
         let (session, requests) = (self.session.clone(), self.requests.clone());
         on_runtime(async move {
             let mut guard = requests.lock().await;
+            LineChannel::drop_if_ended(&mut guard);
             if guard.is_none() {
                 let mut ch = LineChannel::open(&session).await?;
                 ch.call(1, "hello", json!({"generation": donut_hc::GENERATION})).await?;
