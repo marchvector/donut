@@ -30,6 +30,6 @@ extension DonutUITests {
         waitTerminal("donut mosh ok")
         // … and is on the dashboard, announced by hc's created event.
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(app.staticTexts["ui-start"].waitForExistence(timeout: 15))
+        XCTAssertTrue(reveal(app.staticTexts["ui-start"], timeout: 20))
     }
 }

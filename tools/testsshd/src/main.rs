@@ -43,6 +43,20 @@ fn fake_git_line(i: usize, dir: &str) -> String {
 /// Sandbox the dev sftp subsystem serves (never the real home directory).
 const TEAMS: &str = include_str!("../../../core/donut-org/tests/fixtures/teams.json");
 
+/// A herdr-teams spend.json with tokens on yesterday, today and tomorrow (UTC), so the local
+/// "today" of any phone has some: Ada Ceo 1500 a day, Wes Zero 2000, Oz Two (offline) none.
+fn fake_spend() -> String {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
+    let days = |n: u64| -> serde_json::Value {
+        (-1..=1).map(|i| (donut_org::day_key(now + i * donut_org::DAY_MS, 0), serde_json::json!({"input": n, "output": 0, "cacheRead": 0, "cacheWrite": 0})))
+            .collect::<serde_json::Map<_, _>>().into()
+    };
+    serde_json::json!({"v": 1, "at": "2026-12-02T10:00:00.000Z", "members": {
+        "m-ceo": {"session": "00000000-0000-4000-8000-000000000001", "days": days(1500)},
+        "m-w0": {"session": "00000000-0000-4000-8000-000000000002", "days": days(2000)},
+    }, "cursors": {}}).to_string()
+}
+
 fn sftp_root() -> std::path::PathBuf {
     let d = std::env::temp_dir().join("donut-testsshd-files");
     let proj = d.join(".claude/projects/-home-fake-acme");
@@ -60,6 +74,8 @@ fn sftp_root() -> std::path::PathBuf {
         std::fs::create_dir_all(&teams).unwrap();
         std::fs::write(teams.join("teams.json"), TEAMS).unwrap();
     }
+    // Spend (#15): rewritten every start so "today" is today wherever the phone's clock is.
+    std::fs::write(teams.join("spend.json"), fake_spend()).unwrap();
     if !d.exists() {
         std::fs::create_dir_all(d.join("projects/demo")).unwrap();
         std::fs::write(d.join("README.md"), "# donut test files\n\nEdit me from the phone.\n").unwrap();

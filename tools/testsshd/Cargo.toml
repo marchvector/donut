@@ -11,4 +11,5 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time",
 donut-ssh = { path = "../../core/donut-ssh" }
 donut-hc = { path = "../../core/donut-hc" }
 donut-layout = { path = "../../core/donut-layout" }
+donut-org = { path = "../../core/donut-org" }
 serde_json.workspace = true

@@ -913,6 +913,7 @@ version = "0.1.0"
 dependencies = [
  "donut-hc",
  "donut-layout",
+ "donut-org",
  "donut-ssh",
  "russh",
  "serde_json",

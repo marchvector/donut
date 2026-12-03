@@ -41,11 +41,34 @@ final class DonutUITests: XCTestCase {
         XCTAssertTrue(ok, "terminal never showed \"\(needle)\"; had: \(terminalText())", file: file, line: line)
     }
 
-    func tapCell(_ label: String, timeout: TimeInterval = 15) {
-        let el = app.buttons[label].firstMatch.exists ? app.buttons[label].firstMatch : app.staticTexts[label].firstMatch
-        XCTAssertTrue(el.waitForExistence(timeout: timeout), "missing \(label)")
-        el.tap()
+    func tapCell(_ label: String, timeout: TimeInterval = 15, file: StaticString = #filePath, line: UInt = #line) {
+        let find = { self.app.buttons[label].firstMatch.exists ? self.app.buttons[label].firstMatch : self.app.staticTexts[label].firstMatch }
+        XCTAssertTrue(reveal(finding: find, timeout: timeout), "missing \(label)", file: file, line: line)
+        find().tap()
     }
+
+    /// Wait for an element, scrolling the screen's list when it isn't there: a lazy list only
+    /// creates the rows on screen, and the host screen's agent sections push Shell and friends
+    /// below the fold. Scrolls down a few times, then back up, until `timeout`.
+    @discardableResult
+    func reveal(finding find: () -> XCUIElement, timeout: TimeInterval = 15) -> Bool {
+        if find().waitForExistence(timeout: min(3, timeout)), find().isHittable { return true }
+        let end = Date().addingTimeInterval(timeout)
+        var swipes = 0
+        while Date() < end {
+            let el = find()
+            if el.exists && el.isHittable { return true }
+            let list = app.collectionViews.firstMatch
+            let target: XCUIElement = list.exists ? list : app!
+            if (swipes / 4) % 2 == 0 { target.swipeUp(velocity: .slow) } else { target.swipeDown(velocity: .slow) }
+            swipes += 1
+        }
+        let el = find()
+        return el.exists && el.isHittable
+    }
+
+    @discardableResult
+    func reveal(_ el: XCUIElement, timeout: TimeInterval = 15) -> Bool { reveal(finding: { el }, timeout: timeout) }
 
     func openShell() {
         openHost()
