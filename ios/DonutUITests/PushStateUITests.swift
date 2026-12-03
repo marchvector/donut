@@ -6,14 +6,6 @@ import XCTest
 /// (`corrupt` or `missing`, see DeviceKey.applyTestHook). The macOS half of these checks is
 /// scripts/swift-state-tests.sh.
 extension DonutUITests {
-    /// Launch again with these arguments and environment on top of setUp's.
-    func relaunch(arguments: [String] = [], environment: [String: String] = [:]) {
-        app.terminate()
-        app.launchArguments += arguments
-        for (k, v) in environment { app.launchEnvironment[k] = v }
-        app.launch()
-    }
-
     /// donut-notifier's payload for one agent: `{"aps": …, "donut": {"route", "address"}}`.
     func pushPayload(route: String, address: String) -> String {
         #"{"aps":{"alert":{"title":"acme-eng-lead","body":"acme-eng-lead has a question"},"badge":2},"donut":{"route":"\#(route)","address":"\#(address)"}}"#
