@@ -61,14 +61,19 @@ class MainActivity : FragmentActivity() {
                 // null = no terminal; "" = shell; else the command (e.g. hc attach t3)
                 var terminal by remember { mutableStateOf<String?>(null) }
                 var browsing by remember { mutableStateOf(false) }
+                // Every saved host at once (#6); an agent opened from it returns to it.
+                var fleet by remember { mutableStateOf(false) }
                 val current = store.hosts.firstOrNull { it.id == openId }
                 when {
-                    current == null -> HostsScreen(store) { openId = it.id }
+                    fleet && current == null -> FleetScreen(store, onAttach = { h, cmd -> openId = h.id; terminal = cmd },
+                        onBack = { fleet = false })
+                    current == null -> HostsScreen(store, onFleet = { fleet = true }) { openId = it.id }
                     browsing -> FilesScreen(current) { browsing = false }
                     terminal != null -> {
-                        BackHandler { terminal = null }
+                        BackHandler { terminal = null; if (fleet) openId = null }
                         val h = current.copy(startCommand = terminal!!.ifEmpty { null })
-                        TerminalScreen(sessions, h, onPin = { store.setPin(current.id, it) }, onClose = { terminal = null })
+                        TerminalScreen(sessions, h, onPin = { store.setPin(current.id, it) },
+                            onClose = { terminal = null; if (fleet) openId = null })
                     }
                     else -> {
                         BackHandler { openId = null }
@@ -83,7 +88,7 @@ class MainActivity : FragmentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HostsScreen(store: HostStore, onOpen: (Host) -> Unit) {
+fun HostsScreen(store: HostStore, onFleet: () -> Unit = {}, onOpen: (Host) -> Unit) {
     val context = LocalContext.current
     var editing by remember { mutableStateOf<Host?>(null) }
     var showKey by remember { mutableStateOf(false) }
@@ -106,6 +111,7 @@ fun HostsScreen(store: HostStore, onOpen: (Host) -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(title = { Text("donut") }, actions = {
+                if (store.hosts.isNotEmpty()) TextButton(onClick = onFleet) { Text("Fleet") }
                 IconButton(onClick = { showKey = true }) { Icon(Icons.Default.Key, "This phone's key") }
                 IconButton(onClick = ::scan) { Icon(Icons.Default.QrCodeScanner, "Scan QR") }
             })

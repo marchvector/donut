@@ -26,6 +26,8 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
     var problem by mutableStateOf<String?>(null); private set
     private var ssh: SshSession? = null
     private var hub: HcHub? = null
+    /** The live hub (the fleet view reads its table). */
+    val hcHub: HcHub? get() = hub
     private val main = Handler(Looper.getMainLooper())
 
     suspend fun start() {

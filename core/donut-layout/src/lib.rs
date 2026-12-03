@@ -18,12 +18,14 @@ mod board;
 mod builtin;
 mod eval;
 mod repo;
+pub mod fleet;
 mod spec;
 pub mod wall;
 
 pub use board::{lane_of, read_rows, screen_tail, Lane, MAX_LINE};
 pub use builtin::{builtins, is_builtin, user_layouts};
 pub use repo::{git_roots_input, normal_dir, parse_git_roots, RepoFact, GIT_MISSING_EXIT, GIT_ROOTS_COMMAND, MAX_GIT_DIRS, MAX_GIT_OUTPUT};
+pub use fleet::{fleet, Fleet, FleetHost, FleetItem, HostInput, HostState};
 pub use eval::{cwds, evaluate, evaluate_table, machine_of, matches, status_word, Context, Group, Item, View, MAX_GROUPS, MAX_ITEMS};
 pub use spec::{
     depth, is_id, parse_doc, parse_group_by, parse_spec, parse_value, printable, Card, Filter, GroupBy, LayoutSpec, Sort, SpecError, Style,

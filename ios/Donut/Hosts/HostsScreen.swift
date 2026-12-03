@@ -8,6 +8,8 @@ enum Route: Hashable {
     case company(UUID)
     case chat(UUID, address: String)
     case forwards(UUID)
+    /// Every saved host at once (FleetScreen).
+    case fleet
 }
 
 /// `donut://host/<uuid>` opens a host; `donut://host/<uuid>/agent/<address>` opens that agent;
@@ -50,6 +52,10 @@ struct HostsScreen: View {
     var body: some View {
         NavigationStack(path: $path) {
             List {
+                if !store.hosts.isEmpty {
+                    NavigationLink(value: Route.fleet) { Label("Fleet: all hosts", systemImage: "square.stack.3d.up") }
+                        .accessibilityIdentifier("open-fleet")
+                }
                 ForEach(store.hosts) { h in
                     NavigationLink(value: Route.host(h.id)) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -90,6 +96,8 @@ struct HostsScreen: View {
                     if let h = store.hosts.first(where: { $0.id == id }) { ForwardsScreen(host: h) }
                 case .chat(let id, let address):
                     if let h = store.hosts.first(where: { $0.id == id }) { ChatRoot(host: h, address: address) }
+                case .fleet:
+                    FleetScreen()
                 }
             }
             .onOpenURL { url in if let r = parseRoute(url, hosts: store.hosts) { go(r) } }
@@ -103,7 +111,9 @@ struct HostsScreen: View {
             }
             .onChange(of: path) { _, p in
                 // Connections stay up while their host is anywhere in the stack.
-                connections.retain(Set(p.compactMap { if case .host(let id) = $0 { id } else { nil } }))
+                // The fleet keeps every host's connection while it is in the stack.
+                connections.retain(p.contains(.fleet) ? Set(store.hosts.map(\.id))
+                                   : Set(p.compactMap { if case .host(let id) = $0 { id } else { nil } }))
             }
             .onChange(of: lock.locked) { _, locked in
                 if !locked, let r = pending { pending = nil; path = r }
