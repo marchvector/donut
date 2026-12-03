@@ -31,18 +31,19 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
     var peeking by remember { mutableStateOf<AgentRow?>(null) }
     var peekText by remember { mutableStateOf("") }
     LaunchedEffect(hub) { hub.start() }
+    // Registered before any sub-screen early return: an effect skipped by a return leaves the
+    // composition and its onDispose would stop the hub that Company/Changes/Layouts still use.
+    DisposableEffect(hub) { onDispose { scope.launch { hub.stop() } } }
+    var changesOf by remember { mutableStateOf<AgentRow?>(null) }
     if (showCompany) {
         CompanyScreen(hub, onAttach = { onOpen(hub.attachCommand(it)) }, onBack = { showCompany = false })
         return
     }
-    var changesOf by remember { mutableStateOf<AgentRow?>(null) }
     changesOf?.let { a -> ChangesScreen(hub, a.address, a.name, onBack = { changesOf = null }); return }
     if (showLayouts) {
         LayoutsScreen(hub, onAttach = { onOpen(hub.attachCommand(it)) }, onBack = { showLayouts = false })
         return
     }
-    DisposableEffect(hub) { onDispose { scope.launch { hub.stop() } } }
-
     Scaffold(topBar = { TopAppBar(title = { Text(host.name) }, navigationIcon = { TextButton(onClick = onBack) { Text("Back") } }) }) { pad ->
         LazyColumn(Modifier.padding(pad)) {
             when (val p = hub.phase) {
