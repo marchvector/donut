@@ -30,6 +30,7 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
     val scope = rememberCoroutineScope()
     var peeking by remember { mutableStateOf<AgentRow?>(null) }
     var peekText by remember { mutableStateOf("") }
+    var voicing by remember { mutableStateOf<AgentRow?>(null) }
     LaunchedEffect(hub) { hub.start() }
     if (showCompany) {
         CompanyScreen(hub, onAttach = { onOpen(hub.attachCommand(it)) }, onBack = { showCompany = false })
@@ -40,6 +41,8 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
         return
     }
     DisposableEffect(hub) { onDispose { scope.launch { hub.stop() } } }
+    // After the effect above, so the hub stays connected while voice mode polls it.
+    voicing?.let { a -> VoiceScreen(host, hub, a, onPin) { voicing = null }; return }
 
     Scaffold(topBar = { TopAppBar(title = { Text(host.name) }, navigationIcon = { TextButton(onClick = onBack) { Text("Back") } }) }) { pad ->
         LazyColumn(Modifier.padding(pad)) {
@@ -96,6 +99,8 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
                     FilterChip(selected = chat, onClick = { chat = true }, label = { Text("Chat") })
                     Spacer(Modifier.width(6.dp))
                     FilterChip(selected = !chat, onClick = { chat = false }, label = { Text("Screen") })
+                    Spacer(Modifier.width(6.dp))
+                    AssistChip(onClick = { peeking = null; voicing = a }, label = { Text("Voice") })
                 }
             }
             if (chat) Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState())) {

@@ -26,6 +26,10 @@ struct ChatView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink { VoiceScreen(hub: hub, agent: agent, host: host) } label: { Label("Voice", systemImage: "waveform") }
+                    .accessibilityIdentifier("chat.voice")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink { TerminalScreen(host: host, command: hub.attachCommand(agent.address)) } label: {
                     Label("Terminal", systemImage: "terminal")
                 }
