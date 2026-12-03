@@ -37,6 +37,7 @@ struct FolderScreen: View {
     @State private var prompt: Prompt?
     @State private var importing = false
     @State private var preview: URL?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     enum Prompt: Identifiable {
         case newFolder, rename(FileEntry)
@@ -88,7 +89,9 @@ struct FolderScreen: View {
     private func row(_ e: FileEntry) -> some View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
-                Text(e.name).lineLimit(1)
+                // One line normally; at the accessibility sizes a name wraps instead of losing
+                // its end (".donut-…"), since the end is what tells files apart.
+                Text(e.name).lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
                 if !e.detail.isEmpty { Text(e.detail).font(.caption).foregroundStyle(Theme.dim) }
             }
         } icon: { Image(systemName: e.icon).foregroundStyle(e.isDir ? Theme.accent : .secondary) }

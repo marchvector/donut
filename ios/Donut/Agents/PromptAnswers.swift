@@ -96,7 +96,10 @@ struct PromptAnswers: View {
 
     private func openTerminal(_ title: String) -> some View {
         NavigationLink { TerminalScreen(host: host, command: hub.attachCommand(agent.address)) } label: {
+            // As tall as the answer buttons above it: a bare footnote line is a 16 pt target.
             Label(title, systemImage: "terminal").font(.footnote)
+                .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                .contentShape(.rect)
         }
     }
 
