@@ -20,7 +20,11 @@ struct DonutWindow: View {
             .focusedSceneValue(\.donutWindow, window)
             // Closing the window ends its sessions, hub feeds and SFTP; nothing else would.
             .background(SceneLifetime { [window] in window.closeAll() })
-            .onChange(of: phase, initial: true) { _, p in if p == .active { WindowModel.lastActive = window } }
+            .onChange(of: phase, initial: true) { _, p in
+                guard p == .active else { return }
+                WindowModel.lastActive = window
+                window.connections.resume()
+            }
             .onAppear {
                 // A window that opens while locked gets its own lock cover.
                 window.lock.sceneConnected()

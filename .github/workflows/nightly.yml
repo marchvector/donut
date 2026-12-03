@@ -1,0 +1,23 @@
+name: nightly
+# The slow UI tests (#23): ten real minutes in the background, and the iPhone SE / iPad sizes.
+on:
+  schedule:
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+jobs:
+  ios-ui-nightly:
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+      - run: brew install xcodegen mosh
+      - name: Boot a simulator
+        run: |
+          udid=$(xcrun simctl list devices available | grep -E 'iPhone' | grep -oE '[0-9A-F-]{36}' | head -1)
+          xcrun simctl boot "$udid" || true
+          echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
+      - name: Ten minutes in the background
+        run: XCODEBUILD_EXTRA="CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Manual" scripts/ios-ui-tests.sh "$SIM_UDID" --nightly --only testNightlyBackgroundTenMinutes
+      - name: Every test on an iPhone SE and an iPad
+        run: XCODEBUILD_EXTRA="CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Manual" scripts/ios-ui-tests.sh "$SIM_UDID" --sizes

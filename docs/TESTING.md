@@ -15,6 +15,8 @@ path. Everything binds to loopback only. None of it is shipped.
 | `scripts/ios-ui-tests.sh` | XCUITests (`ios/DonutUITests`) per scenario, optionally with a fleet | #17 #18 |
 | `notifier/tests/dry_run.rs` | `donut-notifier --dry-run` against a scenario timeline: the exact pushes | #26 |
 | `scripts/swift-state-tests.sh` | the app's stored state on macOS: hosts saved by every earlier version (`ios/StateTests/fixtures`), push taps for deleted hosts, a missing or corrupted Keychain key | #26 |
+| lifecycle + accessibility UI tests | background → resume, kill → relaunch, memory warning, rotation, iPhone SE / iPad, accessibility audit, VoiceOver, largest text, right to left | #23 |
+| screenshot goldens | every screen × scenario × light/dark × small/large text, diffed with a tolerance | #27 |
 
 ```sh
 cargo test --workspace                       # includes the scenario, server-flag, hub (#22), chaos and notifier timeline tests
@@ -22,6 +24,9 @@ scripts/swift-state-tests.sh                 # host-store migration, push routin
 scripts/ios-ui-tests.sh                      # UI tests on the default scenario
 DONUT_SCENARIOS="default empty needs-you big-org" scripts/ios-ui-tests.sh   # a matrix
 scripts/ios-ui-tests.sh --scenario live --fleet --only testSomething
+scripts/ios-ui-tests.sh --sizes                                         # also on an iPhone SE and an iPad
+scripts/ios-ui-tests.sh --snapshots                                     # screenshots vs goldens
+scripts/update-goldens.sh                                               # re-record the goldens
 cargo run -p donut-testsshd -- --scenario big-org --port 2222             # by hand
 ```
 
@@ -303,7 +308,7 @@ confirmed by the server, and the no-contact callback survives replays and clears
 
 ## UI tests
 
-`scripts/ios-ui-tests.sh [udid] [--scenario NAME]... [--fleet [SPEC...]] [--only TEST]...`
+`scripts/ios-ui-tests.sh [udid] [--scenario NAME]... [--fleet [SPEC...]] [--only TEST]... [--device NAME]... [--sizes] [--nightly] [--snapshots] [--record-goldens]`
 builds once (`build-for-testing`). Then, for each scenario, it starts its own testsshd and runs
 `test-without-building` with these settings:
 
@@ -313,6 +318,9 @@ builds once (`build-for-testing`). Then, for each scenario, it starts its own te
 | `DONUT_TEST_PORT`, `DONUT_TEST_PIN` | that scenario's testsshd |
 | `DONUT_TEST_MANIFEST` | the fleet manifest JSON (empty without `--fleet`) |
 | `DONUT_TEST_SANDBOX` | that testsshd's SFTP root on this Mac; a simulator test may change it directly (the symlink swap) |
+| `DONUT_TEST_DROP_PORT`, `_PIN`, `_AFTER` | a `default` testsshd with `--drop-after DONUT_DROP_AFTER` (20 s), started on every run |
+| `DONUT_NIGHTLY` | `1` with `--nightly` |
+| `DONUT_SNAPSHOT_MODE`, `DONUT_GOLDENS_DIR`, `DONUT_SNAPSHOT_OUT` | `compare` or `record`, `ios/DonutUITests/Goldens`, `ios/build/snapshots` |
 
 Debug builds also take two app-side switches the UI tests set: `DONUT_TEST_LOCK=1` (locked at
 launch, opened only by tapping Unlock: no Face ID) and `DONUT_QR_PASTE=1` (the enrolment scan
@@ -371,3 +379,41 @@ changed `Host`'s saved format, made by compiling that commit's own `Host`
 (`ios/StateTests/make-host-fixtures.sh`). When the format changes, add the commit there and a
 check in `ios/StateTests/main.swift`. The UI half (`PushStateUITests.swift`) taps pushes with
 `--push-tap` and damages the key with `DONUT_TEST_KEYCHAIN=corrupt|missing` (DEBUG builds only).
+
+`--device NAME` (or `DONUT_DEVICES`, comma-separated) runs every scenario on that simulator too:
+an available one whose name starts with NAME, or a new one of that device type. `--sizes` is
+`--device "iPhone SE" --device "iPad Pro 13-inch"`. The script boots only the simulators that
+weren't booted, shuts those down again, and fixes their status bar at 9:41 for the run.
+
+### Lifecycle and accessibility (#23)
+
+`LifecycleUITests.swift` and `AccessibilityUITests.swift`, all `default`-scenario tests.
+
+| Test | What it proves |
+|---|---|
+| `testBackgroundResumeMoshSurvivesAndHubReconnects` | home, background past the drop server's cut, back: the mosh screen is the same session, typing still echoes, and the hc feed reconnects (Peek reads a screen through it) |
+| `testBackgroundResumeSshOffersReconnect` | a plain SSH shell can't survive the cut: it offers Reconnect, which gives a new shell |
+| `testNightlyBackgroundTenMinutes` | the honest ten minutes against the normal server. Skipped unless `--nightly` (`.github/workflows/nightly.yml`) |
+| `testKillAndRelaunchConnectsFresh` | killed with a shell and hub open, the relaunch connects afresh |
+| `testKillWhileBackgroundedRestoresFocusPin` | a pinned agent's focus view comes back after the system kills the app |
+| `testMemoryWarningKeepsSessions` | a memory warning (posted by the debug-only `donut://debug/memory-warning` link) keeps both tabs, the screen and the feed |
+| `testRotationResizesTerminal`, `testRotationSendsWindowSizeToHost` | landscape resizes the grid, and an SSH PTY hears a wider window change |
+| `testOnSmallPhoneEverythingFits`, `testOnIPadSplitViewKeepsHostsBesideDetail` | run on an SE / iPad only (`--sizes`) |
+| `testAccessibilityAudit` | `performAccessibilityAudit` on hosts, dashboard, terminal + key bar, Files, Company, Spend. One exception: the terminal grid's text size, contrast and clipping (pinch zoom, remote colours) |
+| `testVoiceOverKeyBar`, `testVoiceOverDashboard` | keys say words, sticky modifiers say Off / Next key / Locked, a row says it's blocked |
+| `testLargestDynamicType` | `AccessibilityXXXL`: nothing clips, the whole flow still works |
+| `testRightToLeftLocale` | Arabic, right to left: the chrome mirrors, names and terminal text don't |
+
+The short background tests stand in for "ten minutes" with the drop server: what a long
+background really does is kill the TCP connections, and `--drop-after` does that in 20 seconds.
+`DONUT_TEST_BACKGROUND_SECONDS` overrides the time away (default: the drop time + 10).
+`scripts/swift-smoke.sh` checks the same contract on the Mac against a `--drop-after 2` server.
+
+### Screenshot goldens (#27)
+
+`SnapshotUITests.swift`: one `testSnapshot<Screen>` per main screen. Each runs in every scenario
+but `live` and relaunches the app four times (light/dark × `XS`/`AccessibilityXXXL` text). The
+goldens live in `ios/DonutUITests/Goldens/<device>-iOS-<version>/`. See its README for names,
+tolerance and masks. `SnapshotDiff.swift` does the comparison, and `scripts/snapshot-diff-check.sh`
+tests it on the Mac (`swift-smoke.sh` runs that too). A failed screen leaves golden / actual / diff
+PNGs and `ios/build/snapshots/report.html`. `scripts/update-goldens.sh` re-records.

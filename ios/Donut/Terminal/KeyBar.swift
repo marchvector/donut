@@ -44,8 +44,19 @@ struct KeyBar: View {
                 .background(RoundedRectangle(cornerRadius: 6).fill(Color(.tertiarySystemFill)))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Self.spoken[label] ?? label)
         .accessibilityIdentifier("key.\(label)")
     }
+
+    /// What VoiceOver says for a key: a glyph alone ("↑", "^C", "`") is read as punctuation or
+    /// not at all.
+    static let spoken: [String: String] = [
+        "esc": "Escape", "tab": "Tab", "↑": "Up arrow", "↓": "Down arrow", "←": "Left arrow",
+        "→": "Right arrow", "^C": "Control C", "|": "Vertical bar", "~": "Tilde", "/": "Slash",
+        "-": "Hyphen", "_": "Underscore", "`": "Backtick", "{": "Left brace", "}": "Right brace",
+        "[": "Left bracket", "]": "Right bracket", "<": "Less than", ">": "Greater than",
+        "$": "Dollar", "&": "Ampersand", "paste": "Paste",
+    ]
 
     private func modifier(_ label: String, _ state: StickyMods.State, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -56,5 +67,10 @@ struct KeyBar: View {
                     state == .off ? Color(.tertiarySystemFill) : (state == .locked ? Theme.accent : Theme.accent.opacity(0.6))))
         }
         .buttonStyle(.plain)
+        // The armed/locked state is otherwise only a colour.
+        .accessibilityLabel(label == "ctrl" ? "Control" : "Alt")
+        .accessibilityValue(state == .off ? "Off" : state == .once ? "Next key" : "Locked")
+        .accessibilityAddTraits(state == .off ? [] : .isSelected)
+        .accessibilityIdentifier("key.\(label)")
     }
 }
