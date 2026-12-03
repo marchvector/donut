@@ -154,6 +154,8 @@ pub struct HcHub {
     stop: tokio::sync::watch::Sender<bool>,
     /// User layouts from the `donut.layouts` doc and resolved repo roots (layouts.rs).
     pub(crate) layouts: Arc<crate::layouts::LayoutCache>,
+    /// Wall cards' screen-read throttle and cache (wall.rs).
+    pub(crate) wall: Mutex<donut_layout::wall::Throttle>,
 }
 
 /// A line-oriented hc channel over an SSH exec stream.
@@ -237,6 +239,7 @@ impl HcHub {
             next_id: AtomicU64::new(10),
             stop,
             layouts: Default::default(),
+            wall: Default::default(),
         });
         RUNTIME.spawn(Self::events_loop(hub.session.clone(), hub.table.clone(), observer, stop_rx));
         Ok(hub)

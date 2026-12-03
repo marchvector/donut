@@ -14,9 +14,7 @@ struct LayoutsScreen: View {
     private var selectedInfo: LayoutInfo? { catalog?.layouts.first { $0.id == selected } }
 
     var body: some View {
-        Group {
-            if let view, view.style == .board, error == nil { board(view) } else { list }
-        }
+        content
         .navigationTitle(selectedInfo?.name ?? "Layouts")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -42,7 +40,18 @@ struct LayoutsScreen: View {
         }
     }
 
-    /// Every other style: a grouped list.
+    /// A `board` layout (Kanban) is drawn as columns, a `grid` layout as the Wall; every other
+    /// style as the grouped list.
+    @ViewBuilder private var content: some View {
+        if error == nil, let view, view.style == .board {
+            board(view)
+        } else if error == nil, let view, view.style == .grid {
+            WallView(hub: hub, host: host, view: view, catalogProblem: catalog?.problem)
+        } else {
+            list
+        }
+    }
+
     private var list: some View {
         List {
             if let p = catalog?.problem {

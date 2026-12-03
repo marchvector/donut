@@ -10,11 +10,14 @@
 //!
 //! The crate is sans IO: grouping by repo or team needs facts the table lacks, which the caller
 //! resolves and passes in a [`Context`] (see [`cwds`] for the cwds worth resolving).
+//!
+//! [`wall`] holds the Wall layout's shared logic: grid columns and the `terminal.read` throttle.
 
 mod board;
 mod builtin;
 mod eval;
 mod spec;
+pub mod wall;
 
 pub use board::{lane_of, read_rows, screen_tail, Lane, MAX_LINE};
 pub use builtin::{builtins, is_builtin, user_layouts};

@@ -67,14 +67,18 @@ fun LayoutsScreen(hub: HubController, onAttach: (String) -> Unit, onBack: () -> 
             },
         )
     }) { pad ->
+        // A `board` layout (Kanban) is drawn as columns, a `grid` layout as the Wall; every
+        // other style as the grouped list.
         val board = view
+        val wall = view?.takeIf { error == null && it.style == LayoutStyle.GRID }
         if (board != null && error == null && board.style == LayoutStyle.BOARD) {
             Column(Modifier.padding(pad)) {
                 catalog?.problem?.let { p -> Text(p, Modifier.padding(16.dp, 4.dp), color = Color(0xFFFFA500)) }
                 board.problem?.let { p -> Text(p, Modifier.padding(16.dp, 4.dp), style = MaterialTheme.typography.bodySmall) }
                 LayoutBoard(hub, board, onAttach)
             }
-        } else LazyColumn(Modifier.padding(pad)) {
+        } else if (wall != null) WallGrid(hub, wall, catalog?.problem, Modifier.padding(pad), onAttach)
+        else LazyColumn(Modifier.padding(pad)) {
             catalog?.problem?.let { p -> item { ListItem(headlineContent = { Text(p, color = Color(0xFFFFA500)) }) } }
             view?.problem?.let { p -> item { ListItem(headlineContent = { Text(p, style = MaterialTheme.typography.bodySmall) }) } }
             val v = view

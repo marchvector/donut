@@ -104,6 +104,17 @@ Task {
         precondition(teams.problem == nil && teams.groups.contains { $0.title == "acme-eng" }, "\(teams.groups.map(\.title)) \(teams.problem ?? "")")
         let repo = try await hub.render(layoutId: "repo")
         precondition(repo.groups.map(\.title) == ["No repo"], "fake cwds are not repos: \(repo.groups.map(\.title))")
+        // wall leg (#4): a grid of throttled screen tails.
+        let wall = try await hub.render(layoutId: "wall")
+        precondition(wall.style == .grid && wall.card == .tail && wall.tailLines == 8, "\(wall)")
+        precondition(wallColumns(width: 390) == 2 && wallColumns(width: 700) == 3 && wallColumns(width: 1024) == 4)
+        let w1 = try await hub.wallTail(address: "t1", lines: 8)
+        precondition(w1.fresh && w1.lines == ["fake screen of t1", ">"], "\(w1)")
+        let w2 = try await hub.wallTail(address: "t1", lines: 8)
+        precondition(!w2.fresh && w2.lines == w1.lines, "an unchanged card is served from the cache: \(w2)")
+        let w3 = try await hub.wallTail(address: "t1", lines: 3)
+        precondition(!w3.fresh && (w3.retryAfterMs ?? 0) > 0, "a change inside 2 s is held back: \(w3)")
+        do { _ = try await hub.wallTail(address: "-rf", lines: 8); fatalError("bad address read") } catch DonutError.Network {}
         do { _ = try await hub.render(layoutId: "nope"); fatalError("unknown layout rendered") } catch DonutError.Network {}
         hub.close()
         print("hub: \(agents.count) agents, needs-you \(hub.needsYou()), peek ok, \(cat.layouts.count) layouts")

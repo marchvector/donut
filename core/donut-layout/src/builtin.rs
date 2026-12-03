@@ -13,7 +13,7 @@ const BUILTIN: &str = r#"{"version": 1, "layouts": [
    "style": "board", "filter": {"agents": true}, "group_by": "lane", "empty_groups": true,
    "card": "tail", "tail_lines": 1},
   {"id": "wall", "name": "Wall", "description": "The last lines of every agent's screen",
-   "style": "grid", "filter": {"agents": true}, "card": "tail", "tail_lines": 6},
+   "style": "grid", "filter": {"agents": true}, "card": "tail", "tail_lines": 8},
   {"id": "repo", "name": "By repo", "description": "Agents grouped by the git repository they work in",
    "filter": {"agents": true}, "group_by": "repo"},
   {"id": "fleet", "name": "Fleet", "description": "Every terminal on every machine",
