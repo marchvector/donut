@@ -59,6 +59,9 @@ final class SessionStore {
         Task { await c.disconnect() }
     }
 
+    /// The window closed: disconnect every session.
+    func closeAll() { sessions.map(\.id).forEach(close) }
+
     /// Network changed or app foregrounded: every mosh session rebinds.
     func networkChanged() { sessions.forEach { $0.controller.networkChanged() } }
 }

@@ -113,6 +113,17 @@ final class WindowModel {
         terminal?.close()
     }
 
+    /// The window's scene went away: end every terminal and host connection it owns, since
+    /// nothing else holds them to account (a connecting controller keeps itself alive).
+    func closeAll() {
+        terminal = nil
+        pending = nil
+        path = []
+        sessions.closeAll()
+        connections.closeAll()
+        if WindowModel.lastActive === self { WindowModel.lastActive = nil }
+    }
+
     func openPalette() {
         guard !isLocked else { return }
         paletteOpen = true

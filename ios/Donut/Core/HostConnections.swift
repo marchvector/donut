@@ -40,4 +40,7 @@ final class HostConnections {
             Task { await f.stop() }
         }
     }
+
+    /// The window closed: stop every hub feed and SFTP session.
+    func closeAll() { retain([]) }
 }
