@@ -362,6 +362,17 @@ impl SshSession {
         on_runtime(async move { HcHub::start(s, observer).await }).await
     }
 
+    /// Forward 127.0.0.1:`local_port` on this device (0 = any free port) to
+    /// `remote_host:remote_port` as the server sees it, like `ssh -L`. Loopback only.
+    pub async fn forward_local(&self, local_port: u16, remote_host: String, remote_port: u16) -> Result<Arc<PortForward>, DonutError> {
+        let s = self.inner.clone();
+        on_runtime(async move {
+            let f = s.forward_local(local_port, remote_host.clone(), remote_port).await?;
+            Ok(Arc::new(PortForward { inner: f, remote_host, remote_port }))
+        })
+        .await
+    }
+
     /// SFTP file browser over this connection.
     pub async fn open_files(&self) -> Result<Arc<RemoteFiles>, DonutError> {
         let s = self.inner.clone();
@@ -375,6 +386,29 @@ impl SshSession {
     pub async fn close(&self) {
         let s = self.inner.clone();
         on_runtime(async move { s.close().await }).await
+    }
+}
+
+#[derive(uniffi::Object)]
+pub struct PortForward {
+    inner: donut_ssh::Forward,
+    remote_host: String,
+    remote_port: u16,
+}
+
+#[uniffi::export]
+impl PortForward {
+    pub fn local_port(&self) -> u16 {
+        self.inner.port
+    }
+    pub fn remote(&self) -> String {
+        format!("{}:{}", self.remote_host, self.remote_port)
+    }
+    pub fn active_connections(&self) -> u32 {
+        self.inner.active()
+    }
+    pub fn stop(&self) {
+        self.inner.stop()
     }
 }
 

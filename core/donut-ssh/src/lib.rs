@@ -198,6 +198,49 @@ impl Session {
         Ok(Pty::spawn(ch))
     }
 
+    /// Forward `127.0.0.1:<local_port>` on this device to `remote_host:remote_port` as seen from
+    /// the SSH server (`ssh -L`). Port 0 picks a free port; the bound port is returned. Listens on
+    /// loopback only, so nothing else on the network can use the tunnel.
+    pub async fn forward_local(
+        self: &std::sync::Arc<Self>,
+        local_port: u16,
+        remote_host: String,
+        remote_port: u16,
+    ) -> Result<Forward, SshError> {
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", local_port))
+            .await
+            .map_err(|e| SshError::Protocol(format!("can't listen on 127.0.0.1:{local_port}: {e}")))?;
+        let port = listener.local_addr().map_err(|e| SshError::Protocol(e.to_string()))?.port();
+        let session = self.clone();
+        let (stop_tx, mut stop_rx) = tokio::sync::watch::channel(false);
+        let active = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let counter = active.clone();
+        tokio::spawn(async move {
+            loop {
+                let accepted = tokio::select! {
+                    a = listener.accept() => a,
+                    _ = stop_rx.changed() => return,
+                };
+                let Ok((mut sock, peer)) = accepted else { continue };
+                let (session, host, counter) = (session.clone(), remote_host.clone(), counter.clone());
+                tokio::spawn(async move {
+                    let Ok(ch) = session
+                        .handle
+                        .channel_open_direct_tcpip(host, remote_port as u32, peer.ip().to_string(), peer.port() as u32)
+                        .await
+                    else {
+                        return;
+                    };
+                    counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    let mut stream = ch.into_stream();
+                    let _ = tokio::io::copy_bidirectional(&mut sock, &mut stream).await;
+                    counter.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+                });
+            }
+        });
+        Ok(Forward { port, stop: stop_tx, active })
+    }
+
     /// Open a subsystem channel (e.g. `sftp`) as a byte stream.
     pub async fn open_subsystem(&self, name: &str) -> Result<russh::ChannelStream<client::Msg>, SshError> {
         let ch = self.handle.channel_open_session().await?;
@@ -218,6 +261,29 @@ impl Session {
 
     pub fn is_closed(&self) -> bool {
         self.handle.is_closed()
+    }
+}
+
+/// A running local port forward; dropping it (or `stop`) closes the listener.
+pub struct Forward {
+    pub port: u16,
+    stop: tokio::sync::watch::Sender<bool>,
+    active: std::sync::Arc<std::sync::atomic::AtomicU32>,
+}
+
+impl Forward {
+    pub fn stop(&self) {
+        let _ = self.stop.send(true);
+    }
+    /// Connections currently carried.
+    pub fn active(&self) -> u32 {
+        self.active.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+impl Drop for Forward {
+    fn drop(&mut self) {
+        self.stop();
     }
 }
 
