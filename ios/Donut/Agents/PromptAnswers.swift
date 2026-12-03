@@ -8,7 +8,10 @@ struct PromptAnswers: View {
     let hub: HubController
     let agent: AgentRow
     let host: Host
-    /// Compact: Needs-you rows (no body, short labels).
+    /// Compact: Needs-you rows (short labels; a question's list without its title). A permission
+    /// prompt always shows its title and whole body, compact or not: Yes must never be one tap
+    /// away from a command or edit the user can't see. The body is capped in Rust (MAX_BODY lines,
+    /// each bounded), so it is never cut here.
     var compact = false
 
     @State private var prompt: BlockedPrompt?
@@ -19,12 +22,44 @@ struct PromptAnswers: View {
     @State private var confirming: PromptChoice?
 
     var body: some View {
+        fitted
+        .buttonStyle(.borderless)
+        .disabled(sending)
+        .task(id: "\(agent.address)|\(agent.turn)|\(agent.blocked)|\(agent.statusMs ?? 0)") { await load() }
+        .confirmationDialog(confirming.map { "\"\($0.label)\" keeps applying after this prompt." } ?? "",
+                            isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
+                            titleVisibility: .visible) {
+            if let o = confirming, let p = prompt {
+                Button("Yes, \(o.label)", role: .destructive) { Task { await send(o, p, confirmed: true) } }
+            }
+            Button("Cancel", role: .cancel) { confirming = nil }
+        }
+    }
+
+    /// In a list row (compact) the row grows to fit. Elsewhere (the chat view's bottom bar) a tall
+    /// prompt scrolls instead of being clipped; the buttons come after the body, so reaching Yes
+    /// means scrolling past the whole command.
+    @ViewBuilder private var fitted: some View {
+        if compact {
+            content
+        } else {
+            ViewThatFits(in: .vertical) {
+                content
+                ScrollView { content }
+            }
+            .frame(maxHeight: 360)
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let prompt {
-                if let t = prompt.title, !compact { Text(verbatim: t).font(.caption.bold()).foregroundStyle(Theme.dim) }
-                Text(verbatim: prompt.question).font(compact ? .footnote : .subheadline).lineLimit(compact ? 2 : nil)
-                if !compact, !prompt.body.isEmpty {
-                    Text(verbatim: prompt.body.joined(separator: "\n")).font(Theme.monoSmall).lineLimit(8)
+                let full = !compact || prompt.kind == "permission"
+                if let t = prompt.title, full { Text(verbatim: t).font(.caption.bold()).foregroundStyle(Theme.dim) }
+                Text(verbatim: prompt.question).font(compact ? .footnote : .subheadline).lineLimit(full ? nil : 2)
+                if full, !prompt.body.isEmpty {
+                    Text(verbatim: prompt.body.joined(separator: "\n")).font(Theme.monoSmall)
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(6).background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 6))
                 }
@@ -36,17 +71,6 @@ struct PromptAnswers: View {
                 ProgressView().controlSize(.small)
             }
             if let note { Text(note).font(.caption).foregroundStyle(Theme.dim) }
-        }
-        .buttonStyle(.borderless)
-        .disabled(sending)
-        .task(id: "\(agent.address)|\(agent.turn)|\(agent.blocked)|\(agent.statusMs ?? 0)") { await load() }
-        .confirmationDialog(confirming.map { "\"\($0.label)\" keeps applying after this prompt." } ?? "",
-                            isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
-                            titleVisibility: .visible) {
-            if let o = confirming, let p = prompt {
-                Button("Yes, \(o.label)", role: .destructive) { Task { await send(o, p, confirmed: true) } }
-            }
-            Button("Cancel", role: .cancel) { confirming = nil }
         }
     }
 

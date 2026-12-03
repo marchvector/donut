@@ -2,6 +2,8 @@ package dev.donut
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -20,6 +22,10 @@ import uniffi.donut_ffi.PromptChoice
  * One-tap answers for a blocked agent (issue #8; mirrors iOS PromptAnswers.swift): the prompt on
  * its screen, parsed in Rust, as buttons. Options that grant a lasting permission ask a second
  * time. When the parse is unsure there are no buttons, only "Open terminal".
+ *
+ * A permission prompt always shows its title and whole body, compact (Needs-you rows) or not: Yes
+ * must never be one tap away from a command or edit the user can't see. The body is capped in
+ * Rust (MAX_BODY lines, each bounded), so it is never cut here.
  */
 @Composable
 fun PromptAnswers(hub: HubController, agent: AgentRow, onOpenTerminal: () -> Unit, compact: Boolean = false) {
@@ -57,16 +63,20 @@ fun PromptAnswers(hub: HubController, agent: AgentRow, onOpenTerminal: () -> Uni
 
     LaunchedEffect(agent.address, agent.turn, agent.blocked, agent.statusMs) { load() }
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    // In a list row (compact) the row grows to fit. In the peek sheet a tall prompt scrolls instead
+    // of being clipped; the buttons come after the body, so reaching Yes means scrolling past it.
+    val fit = if (compact) Modifier else Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())
+    Column(Modifier.fillMaxWidth().then(fit).padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val p = prompt
         if (p != null) {
-            if (!compact) p.title?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = Color.Gray) }
+            val full = !compact || p.kind == "permission"
+            if (full) p.title?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = Color.Gray) }
             Text(p.question, style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
-                maxLines = if (compact) 2 else Int.MAX_VALUE)
-            if (!compact && p.body.isNotEmpty()) {
+                maxLines = if (full) Int.MAX_VALUE else 2)
+            if (full && p.body.isNotEmpty()) {
                 Text(p.body.joinToString("\n"), Modifier.fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(6.dp)).padding(6.dp),
-                    fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, maxLines = 8)
+                    fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
             }
             p.options.filter { it.answerable }.forEach { o ->
                 val tint = if (o.lasting) Color(0xFFFFA500) else Accent

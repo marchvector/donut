@@ -21,6 +21,9 @@
 //! - the body runs up to a known header (`HEADERS`) within `MAX_BODY` lines; a stop line, the cap,
 //!   a second question or an option-like line first: not a prompt (the head may be hidden, or
 //!   the "dialog" may be text an agent printed).
+//! - above that header, up to the dialog's top (a stop line or the top of the screen, within
+//!   `MAX_BODY` lines), no second header, question or option-like line: a command or diff that
+//!   contains its own `Bash command` line must not become the title and hide the real command.
 //!
 //! **Question** (AskUserQuestion):
 //! ```text
@@ -128,11 +131,27 @@ pub enum Refusal {
 
 impl Prompt {
     /// The prompt at the foot of `screen`, or None when there isn't one or the parse is unsure.
+    /// Either shape; what the app answers goes through [`Prompt::parse_for`], which also checks
+    /// the shape against the agent's hc status kind.
     pub fn parse(screen: &str) -> Option<Prompt> {
         let clean = strip_escapes(screen).replace('\r', "");
         let raw: Vec<String> = clean.split('\n').map(visible).collect();
         let lines: Vec<&str> = raw.iter().map(|l| l.trim()).collect();
         parse_permission(&lines).or_else(|| parse_question(&raw, &lines))
+    }
+
+    /// The prompt on `screen` only when its shape matches what hc says the agent is blocked on
+    /// (`status.kind`): a permission parse needs `permission`, a question parse `question`.
+    /// Any other kind (`auth`, unknown, none) is no prompt: a permission-style dialog drawn like a
+    /// question list must never be answered as one (its "Yes, and…" options would lose their
+    /// second confirm).
+    pub fn parse_for(screen: &str, blocked_kind: Option<&str>) -> Option<Prompt> {
+        let want = match blocked_kind? {
+            "permission" => PromptKind::Permission,
+            "question" => PromptKind::Question,
+            _ => return None,
+        };
+        Prompt::parse(screen).filter(|p| p.kind == want)
     }
 
     /// Keys for option `n`. `confirmed`: the user confirmed a lasting option a second time.
@@ -164,9 +183,17 @@ impl Prompt {
 }
 
 /// Check everything again right before sending: the screen now still shows the prompt the user
-/// saw (same fingerprint, same turn) and the option maps to keys. Returns the keys to press.
-pub fn plan_answer(screen: &str, turn: u64, fingerprint: &str, n: u8, confirmed: bool) -> Result<Vec<String>, Refusal> {
-    let p = Prompt::parse(screen).ok_or(Refusal::NoPrompt)?;
+/// saw (same fingerprint, same turn, a shape matching hc's `blocked_kind`) and the option maps to
+/// keys. Returns the keys to press.
+pub fn plan_answer(
+    screen: &str,
+    blocked_kind: Option<&str>,
+    turn: u64,
+    fingerprint: &str,
+    n: u8,
+    confirmed: bool,
+) -> Result<Vec<String>, Refusal> {
+    let p = Prompt::parse_for(screen, blocked_kind).ok_or(Refusal::NoPrompt)?;
     if p.fingerprint(turn) != fingerprint {
         return Err(Refusal::Changed);
     }
@@ -252,6 +279,14 @@ fn permission_option(n: u8, label: String) -> PromptOption {
     PromptOption { n, label, detail: None, keys: Some(keys), lasting }
 }
 
+/// Wording that grants something lasting ("Yes, and…", "always", "don't ask again", "auto…",
+/// "bypass"). A question option worded like this is treated as lasting too (defence in depth: a
+/// permission UI drawn as a list still gets its second confirm).
+fn grants(label: &str) -> bool {
+    let l = label.to_lowercase().replace('’', "'");
+    l.starts_with("yes, and") || ["always", "don't ask again", "auto", "bypass"].iter().any(|w| l.contains(w))
+}
+
 fn parse_permission(lines: &[&str]) -> Option<Prompt> {
     let q = lines.iter().rposition(|l| is_permission_question(l))?;
     let mut options = Vec::new();
@@ -291,6 +326,28 @@ fn parse_permission(lines: &[&str]) -> Option<Prompt> {
         }
     }
     title.as_ref()?;
+    // The header found is the nearest one above the question, but a command or diff can carry a
+    // line that reads like a header (`Bash command`), which would hide everything above it (the
+    // real command) from `body`. So keep going up to the dialog's top (a stop line or the top of
+    // the screen, within MAX_BODY lines) and refuse if another header, a question or an option
+    // shows up there: only the outermost header counts, and it must be the only one.
+    let mut k = j;
+    loop {
+        if k == 0 {
+            break;
+        }
+        if j - k >= MAX_BODY {
+            return None;
+        }
+        k -= 1;
+        let l = lines[k];
+        if STOP_PREFIXES.iter().any(|p| l.starts_with(p)) {
+            break;
+        }
+        if HEADERS.contains(&l) || is_permission_question(l) || option(l).is_some() {
+            return None;
+        }
+    }
     Some(Prompt { kind: PromptKind::Permission, title, question: bounded(lines[q]), body, options })
 }
 
@@ -326,7 +383,8 @@ fn parse_question(raw: &[String], lines: &[&str]) -> Option<Prompt> {
             indent = raw[i].chars().take_while(|c| matches!(c, ' ' | '❯')).count();
             let free = label.starts_with("Type something") || label == "Other";
             let keys = (!free).then(|| vec![n.to_string()]);
-            options.push(PromptOption { n, label, detail: None, keys, lasting: false });
+            let lasting = grants(&label);
+            options.push(PromptOption { n, label, detail: None, keys, lasting });
             continue;
         }
         let col = raw[i].chars().take_while(|c| *c == ' ').count();
@@ -385,5 +443,15 @@ mod tests {
         assert_eq!(p.keys_for(2, false), Err(Refusal::NeedsConfirm));
         assert_eq!(p.keys_for(2, true), Ok(vec!["2".into()]));
         assert_eq!(p.keys_for(3, true), Err(Refusal::NoSuchOption));
+    }
+
+    #[test]
+    fn grant_wording() {
+        for l in ["Yes, and bypass permissions", "Yes, and auto-accept edits", "Always use Redis", "Yes, don’t ask again", "Bypass"] {
+            assert!(grants(l), "{l}");
+        }
+        for l in ["Redis", "Yes", "No, keep planning", "Type something."] {
+            assert!(!grants(l), "{l}");
+        }
     }
 }

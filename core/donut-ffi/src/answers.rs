@@ -53,9 +53,16 @@ fn refused(r: prompt::Refusal) -> DonutError {
 }
 
 impl HcHub {
-    /// The agent's hc turn while it is blocked; None once it isn't (or is gone).
-    fn blocked_turn(&self, address: &str) -> Option<u64> {
-        self.table.lock().unwrap().terminals.get(address).filter(|t| t.is_blocked()).map(|t| t.turn)
+    /// The agent's hc turn and status kind (`permission`, `question`, `auth`…) while it is
+    /// blocked; None once it isn't (or is gone).
+    fn blocked_turn(&self, address: &str) -> Option<(u64, Option<String>)> {
+        self.table
+            .lock()
+            .unwrap()
+            .terminals
+            .get(address)
+            .filter(|t| t.is_blocked())
+            .map(|t| (t.turn, t.status.as_ref().and_then(|s| s.kind.clone())))
     }
 }
 
@@ -67,12 +74,13 @@ impl HcHub {
         if !donut_hc::is_address(&address) {
             return Err(DonutError::Network { message: "bad terminal address".into() });
         }
-        let Some(turn) = self.blocked_turn(&address) else { return Ok(None) };
+        let Some(blocked) = self.blocked_turn(&address) else { return Ok(None) };
         let screen = self.read_screen(address.clone(), prompt::SCREEN_LINES).await?;
-        if self.blocked_turn(&address) != Some(turn) {
+        if self.blocked_turn(&address).as_ref() != Some(&blocked) {
             return Ok(None);
         }
-        Ok(Prompt::parse(&screen).map(|p| record(&p, turn)))
+        let (turn, kind) = blocked;
+        Ok(Prompt::parse_for(&screen, kind.as_deref()).map(|p| record(&p, turn)))
     }
 
     /// Answer option `n` of the prompt `fingerprint` names. Right before sending, the agent must
@@ -82,12 +90,13 @@ impl HcHub {
         if !donut_hc::is_address(&address) {
             return Err(DonutError::Network { message: "bad terminal address".into() });
         }
-        let turn = self.blocked_turn(&address).ok_or(refused(prompt::Refusal::NoPrompt))?;
+        let blocked = self.blocked_turn(&address).ok_or(refused(prompt::Refusal::NoPrompt))?;
         let screen = self.read_screen(address.clone(), prompt::SCREEN_LINES).await?;
-        if self.blocked_turn(&address) != Some(turn) {
+        if self.blocked_turn(&address).as_ref() != Some(&blocked) {
             return Err(refused(prompt::Refusal::Changed));
         }
-        let keys = prompt::plan_answer(&screen, turn, &fingerprint, n, confirmed_lasting).map_err(refused)?;
+        let (turn, kind) = blocked;
+        let keys = prompt::plan_answer(&screen, kind.as_deref(), turn, &fingerprint, n, confirmed_lasting).map_err(refused)?;
         self.hc_request("terminal.keys", json!({"terminal": address, "keys": keys})).await?;
         Ok(())
     }

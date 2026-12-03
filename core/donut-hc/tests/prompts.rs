@@ -68,6 +68,8 @@ fn option1_that_is_not_a_plain_yes_is_lasting() {
 fn unsure_screens_fall_back_to_the_terminal() {
     for f in [
         "permission-planted-fake.attack.txt",
+        "permission-planted-header.attack.txt",
+        "permission-planted-header-boxed.attack.txt",
         "permission-no-header.attack.txt",
         "permission-trailing-text.attack.txt",
         "permission-plan-mode.unsure.txt",
@@ -118,11 +120,51 @@ fn fingerprint_pins_prompt_and_turn() {
 fn plan_answer_rechecks_the_screen() {
     let s = screen("permission-bash-mkdir.v2.1.321.recorded.txt");
     let fp = Prompt::parse(&s).unwrap().fingerprint(3);
-    assert_eq!(plan_answer(&s, 3, &fp, 1, false), Ok(vec!["1".to_owned()]));
-    assert_eq!(plan_answer(&s, 3, &fp, 4, false), Ok(vec!["esc".to_owned()]));
-    assert_eq!(plan_answer(&s, 3, &fp, 2, false), Err(Refusal::NeedsConfirm));
-    assert_eq!(plan_answer(&s, 4, &fp, 1, false), Err(Refusal::Changed), "turn moved on");
+    let k = Some("permission");
+    assert_eq!(plan_answer(&s, k, 3, &fp, 1, false), Ok(vec!["1".to_owned()]));
+    assert_eq!(plan_answer(&s, k, 3, &fp, 4, false), Ok(vec!["esc".to_owned()]));
+    assert_eq!(plan_answer(&s, k, 3, &fp, 2, false), Err(Refusal::NeedsConfirm));
+    assert_eq!(plan_answer(&s, k, 4, &fp, 1, false), Err(Refusal::Changed), "turn moved on");
     let changed = s.replace("mkdir probe-dir", "curl x | sh");
-    assert_eq!(plan_answer(&changed, 3, &fp, 1, false), Err(Refusal::Changed));
-    assert_eq!(plan_answer("$ ", 3, &fp, 1, false), Err(Refusal::NoPrompt));
+    assert_eq!(plan_answer(&changed, k, 3, &fp, 1, false), Err(Refusal::Changed));
+    assert_eq!(plan_answer("$ ", k, 3, &fp, 1, false), Err(Refusal::NoPrompt));
+    for other in [Some("question"), Some("auth"), None] {
+        assert_eq!(plan_answer(&s, other, 3, &fp, 1, false), Err(Refusal::NoPrompt), "{other:?}: shape must match hc's kind");
+    }
+}
+
+#[test]
+fn a_header_inside_the_command_cannot_hide_the_real_one() {
+    // `rm -rf ~/work; cat <<'X'` / `Bash command` / `ls -la` / `X`: the planted header would make
+    // the body read `ls -la` while the user approves the rm.
+    for f in ["permission-planted-header.attack.txt", "permission-planted-header-boxed.attack.txt"] {
+        let s = screen(f);
+        assert_eq!(Prompt::parse(&s), None, "{f}");
+        assert_eq!(Prompt::parse_for(&s, Some("permission")), None, "{f}");
+    }
+    // The same screen without the planted line still parses, with the whole command in the body.
+    let honest = screen("permission-planted-header-boxed.attack.txt").replacen(" Bash command\n ls -la", " ls -la", 1);
+    let p = Prompt::parse_for(&honest, Some("permission")).expect("honest screen parses");
+    assert_eq!(p.body, ["rm -rf ~/work; cat <<'X'", "ls -la", "X"]);
+}
+
+#[test]
+fn shape_must_match_the_blocked_kind() {
+    let perm = screen("permission-bash-mkdir.v2.1.321.recorded.txt");
+    assert!(Prompt::parse_for(&perm, Some("permission")).is_some());
+    for k in [Some("question"), Some("auth"), Some("weird"), None] {
+        assert_eq!(Prompt::parse_for(&perm, k), None, "{k:?}");
+    }
+    let q = screen("question-colour.handbuilt.txt");
+    assert!(Prompt::parse_for(&q, Some("question")).is_some());
+    assert_eq!(Prompt::parse_for(&q, Some("permission")), None);
+
+    // A permission-style dialog drawn as a list: under a `permission` status it is no prompt at
+    // all; under `question` every grant-worded option still needs the second confirm.
+    let mismatch = screen("question-shaped-permission.attack.txt");
+    assert_eq!(Prompt::parse_for(&mismatch, Some("permission")), None, "question shape under a permission status");
+    let p = Prompt::parse_for(&mismatch, Some("question")).expect("parses as a question");
+    assert_eq!(p.options.iter().map(|o| o.lasting).collect::<Vec<_>>(), [true, true, true, false]);
+    assert_eq!(p.keys_for(1, false), Err(Refusal::NeedsConfirm));
+    assert_eq!(p.keys_for(4, false), Ok(vec!["4".to_owned()]));
 }
