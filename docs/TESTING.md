@@ -216,13 +216,29 @@ MoshClient::connect(relay.addr(), &key, 80, 24).await?;   // relay.stats(), rela
 | `latency` | `min`, `max` ms (300, 800) | a uniform delay for each packet; packets may overtake each other |
 | `blackout` | `after`, `for`, `every` ms (3000, 10000, 0 = once) | drops everything in the window |
 | `replay` | blackout's settings plus `interval` ms (200) | a blackout that re-sends captured server→client packets to the client every interval (authentic but stale) |
-| `corrupt` | `rate` (0.1), `bits` (3) | flips 1..=bits random bits in some packets |
+| `corrupt` | `rate` / `up` / `down` (0.1), `bits` (3) | flips 1..=bits random bits in some packets |
 | `nat-rebind` | `every` ms (5000) | client→server traffic moves to a new source port; replies to the old port are lost |
 
 `tools/udp-chaos/tests/real_mosh.rs` runs donut-mosh against a real `mosh-server` through each
-profile. Typing arrives over loss, keystrokes never repeat under duplication, the session
-survives corruption, the server follows a rebind, latency still delivers, and a blackout reports
-no contact even while stale packets are replayed, then recovers.
+profile. The remote program echoes lines (and prints 200 rows for `burst`); each test keeps a
+local model of what it wrote, and the screen mosh delivers must *converge* to it (text and cursor)
+and stay there, which catches lost, repeated or garbled keystrokes and diffs applied to the wrong
+state.
+
+| Profile | Test asserts |
+|---|---|
+| clean | baseline: converges, nothing dropped |
+| lossy (`up=0.5,down=0.2`) | one-key-per-state typing and a burst arrive; screen converges |
+| reorder-dup (`0.5`, `0.5`) | duplicated and swapped packets both ways; no keystroke repeats |
+| latency (300-800 ms) | the server's echo ack confirms typing (>= 600 ms later), never ahead of its echo; no false no-contact |
+| blackout (10 s) | no contact raised ~6.5 s into the silence, cleared only after the window, then typing (also typed in the dark) arrives |
+| replay | the same, while old authentic packets are replayed every 100 ms: no-contact is neither delayed nor cleared by them |
+| corrupt (`rate=0.3`) | corrupted both ways; the session converges. `up=0,down=1`: every server packet rejected: blank screen, no echo ack, no contact |
+| nat-rebind (1 s) | after each rebind, the echo comes back within 4 s (the server followed; the client's own 12 s auto-roam can't be it) |
+
+`core/donut-ffi/src/chaos_tests.rs` drives the app's own mosh session (emulator, local echo
+prediction, `on_connection`) the same way: under latency typed keys are drawn at once and then
+confirmed by the server, and the no-contact callback survives replays and clears afterwards.
 
 ## UI tests
 
@@ -241,3 +257,10 @@ from the environment. A test named `testIn<Scenario>…` (CamelCase, so `testInN
 `needs-you`) runs only against that scenario. Every other test is a `default` test and is skipped
 on other scenarios (`DonutUITests.runsInThisScenario`). `fleetServer("nohc")` reads one entry of
 the manifest.
+
+A scenario named `chaos-PROFILE` serves `default` with `--mosh-chaos`, so the app's mosh traffic
+runs through udp-chaos: `chaos-lossy` is `lossy:rate=0.3`, `chaos-blackout` is
+`blackout:after=8000,for=10000`, and any other profile name runs with its defaults.
+`ChaosUITests.swift` has `testInChaosLossy…` (every line typed arrives once) and
+`testInChaosBlackout…` (the "No contact" banner appears, clears, and typing resumes):
+`scripts/ios-ui-tests.sh --scenario chaos-lossy --scenario chaos-blackout`.

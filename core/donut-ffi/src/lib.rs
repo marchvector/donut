@@ -648,6 +648,9 @@ impl TerminalSession {
 }
 
 #[cfg(test)]
+mod chaos_tests;
+
+#[cfg(test)]
 mod tests {
     #[test]
     fn version_is_named() {

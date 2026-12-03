@@ -5,6 +5,8 @@
 # Usage: scripts/ios-ui-tests.sh [simulator-udid] [--scenario NAME]... [--fleet [SPEC...]] [--only TEST]...
 #   --scenario NAME   run against this testsshd scenario (repeat for a matrix; default: default).
 #                     Also DONUT_SCENARIOS="default live" (space or comma separated).
+#                     chaos-PROFILE (chaos-lossy, chaos-blackout, ...) serves the default scenario
+#                     with its mosh traffic through a udp-chaos relay (--mosh-chaos, #19).
 #   --fleet           also start tools/testsshd/fleet.sh (its standard servers, or the SPECs that
 #                     follow up to the next flag) and pass its manifest to the tests.
 #                     Also DONUT_FLEET=1 / DONUT_FLEET_SPECS="good nohc:--no-hc".
@@ -26,7 +28,7 @@ while [ $# -gt 0 ]; do
     --scenario=*) scenarios+=("${1#--scenario=}"); shift ;;
     --fleet) fleet=1; shift; while [ $# -gt 0 ] && [ "${1#--}" = "$1" ]; do fleet_specs+=("$1"); shift; done ;;
     --only) only+=("-only-testing:DonutUITests/DonutUITests/$2"); shift 2 ;;
-    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
     -*) echo "unknown flag $1"; exit 2 ;;
     *) dev="$1"; shift ;;
   esac
@@ -66,10 +68,22 @@ fi
 xcodebuild build-for-testing -project ios/Donut.xcodeproj -scheme Donut -destination "id=$dev" \
   -derivedDataPath ios/build ${XCODEBUILD_EXTRA:-} >"$work/build.log" 2>&1 || { grep -E "error:" "$work/build.log" | head -20; echo "build failed"; exit 1; }
 
+# chaos-PROFILE pseudo-scenarios: the relay settings ChaosUITests.swift is written against;
+# any other udp-chaos profile name runs with its defaults.
+chaos_profile() {
+  case "$1" in
+    lossy) echo "lossy:rate=0.3" ;;
+    blackout) echo "blackout:after=8000,for=10000" ;;
+    *) echo "$1" ;;
+  esac
+}
+
 failed=()
 for sc in "${scenarios[@]}"; do
   log="$work/sshd-$sc.log"
-  target/debug/donut-testsshd --port 0 --scenario "$sc" >"$log" 2>&1 & spid=$!; pids+=($spid)
+  sshd_args=(--scenario "$sc")
+  case "$sc" in chaos-*) sshd_args=(--scenario default --mosh-chaos "$(chaos_profile "${sc#chaos-}")") ;; esac
+  target/debug/donut-testsshd --port 0 "${sshd_args[@]}" >"$log" 2>&1 & spid=$!; pids+=($spid)
   for _ in $(seq 100); do grep -q '^pin ' "$log" 2>/dev/null && break; sleep 0.1; done
   pin=$(sed -n 's/^pin //p' "$log")
   port=$(sed -n 's/^listening 127.0.0.1://p' "$log")
