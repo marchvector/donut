@@ -81,7 +81,8 @@ struct TerminalScreen: View {
         case .live, .ended:
             ZStack(alignment: .bottom) {
                 TerminalGrid(controller: c)
-                    .ignoresSafeArea(.container, edges: .bottom)
+                    // The grid keeps itself above the keyboard (TerminalGridContainer).
+                    .ignoresSafeArea([.container, .keyboard], edges: .bottom)
                     #if DEBUG
                     .task { if ProcessInfo.processInfo.arguments.contains("--compose") { try? await Task.sleep(for: .seconds(1)); c.composing = true } }
                     #endif

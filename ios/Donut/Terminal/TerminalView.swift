@@ -195,11 +195,38 @@ private extension Rgb {
     var ui: UIColor { UIColor(red: CGFloat(r) / 255, green: CGFloat(g) / 255, blue: CGFloat(b) / 255, alpha: 1) }
 }
 
+/// Holds the grid above the keyboard by UIKit's keyboard layout guide. SwiftUI's own keyboard
+/// avoidance sometimes left the screen short by about the key bar's height (the key bar is the
+/// keyboard's input accessory), a dead band between the last row and the key bar; the guide
+/// follows the keyboard's real frame, accessory included.
+final class TerminalGridContainer: UIView {
+    let grid = TerminalGridView()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = TerminalGridView.background
+        addSubview(grid)
+        grid.translatesAutoresizingMaskIntoConstraints = false
+        // With the keyboard down the grid runs to the bottom edge (under the home indicator),
+        // as it did before.
+        keyboardLayoutGuide.usesBottomSafeArea = false
+        NSLayoutConstraint.activate([
+            grid.topAnchor.constraint(equalTo: topAnchor),
+            grid.leadingAnchor.constraint(equalTo: leadingAnchor),
+            grid.trailingAnchor.constraint(equalTo: trailingAnchor),
+            grid.bottomAnchor.constraint(equalTo: keyboardLayoutGuide.topAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+}
+
 struct TerminalGrid: UIViewRepresentable {
     let controller: TerminalController
 
-    func makeUIView(context: Context) -> TerminalGridView {
-        let v = TerminalGridView()
+    func makeUIView(context: Context) -> TerminalGridContainer {
+        let container = TerminalGridContainer()
+        let v = container.grid
         v.controller = controller
         v.setFontSize(controller.fontSize)
         v.onGridSize = { [weak controller] c, r in Task { @MainActor in controller?.resize(cols: c, rows: r) } }
@@ -210,10 +237,11 @@ struct TerminalGrid: UIViewRepresentable {
         context.coordinator.bar = bar
         v.accessory = bar.view
         DispatchQueue.main.async { v.becomeFirstResponder() }
-        return v
+        return container
     }
 
-    func updateUIView(_ v: TerminalGridView, context: Context) {
+    func updateUIView(_ container: TerminalGridContainer, context: Context) {
+        let v = container.grid
         _ = controller.frame  // observe redraw ticks
         v.setFontSize(controller.fontSize)
         v.refresh()
