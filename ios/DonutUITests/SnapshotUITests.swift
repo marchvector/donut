@@ -134,6 +134,12 @@ extension DonutUITests {
         // No status bar found: the top safe area of any current iPhone or iPad is at most 62 pt.
         masks.append(bar.isEmpty ? CGRect(x: 0, y: 0, width: image.size.width, height: 62) : bar)
         for k in app.keyboards.allElementsBoundByIndex where k.exists { masks.append(k.frame) }
+        // The home indicator: system chrome that is in some runs' screenshots and not in others
+        // (the goldens of one recording have it, the next run's don't). It is a ~145 x 5 pt bar
+        // centred 8-13 pt above the bottom edge; on its own it was 0.2 % of the pixels, the whole
+        // tolerance. No XCUI element for it, so its place; an iPhone SE has none, and masking a
+        // sliver of empty bottom margin there costs nothing.
+        masks.append(CGRect(x: image.size.width / 2 - 85, y: image.size.height - 18, width: 170, height: 15))
         // Text that depends on the clock or on what earlier tests did, not on the screen's code:
         // file ages and sizes ("9 seconds ago", "156 bytes · 44 minutes ago"), agent ages ("3m ago"),
         // and the host's address, whose port testsshd picks afresh on every run.
@@ -193,6 +199,18 @@ extension DonutUITests {
         try snapshot("terminal") {
             guard openByLink("shell", until: terminal) else { return false }
             focusTerminal() // with the keyboard up, as a tap on Shell leaves it
+            // The whole software keyboard, not the key bar alone: iOS minimises the keyboard to
+            // its accessory once it has seen a hardware keyboard, which moves the key bar to the
+            // bottom (ios-ui-tests.sh turns that off; this says so if it comes back).
+            let keyboardUp = NSPredicate { _, _ in self.app.keyboards.firstMatch.exists && self.app.keyboards.firstMatch.frame.height > 150 }
+            guard XCTWaiter().wait(for: [expectation(for: keyboardUp, evaluatedWith: nil)], timeout: 10) == .completed else {
+                XCTFail("terminal: the software keyboard didn't come up (minimised to the key bar?)")
+                return false
+            }
+            // The grid reaches down to the key bar: no dead band between them.
+            let bar = app.buttons["keybar.compose"].frame
+            XCTAssertLessThan(bar.minY - terminal.frame.maxY, 12,
+                              "the terminal stops \(Int(bar.minY - terminal.frame.maxY)) pt above the key bar (terminal \(terminal.frame), key bar \(bar), keyboard \(app.keyboards.firstMatch.frame))")
             let p = NSPredicate { _, _ in self.terminalText().contains("donut mosh ok") }
             return XCTWaiter().wait(for: [expectation(for: p, evaluatedWith: nil)], timeout: 15) == .completed
         }

@@ -93,6 +93,21 @@ resolve_device() {
   return 1
 }
 
+# Only this build may answer donut:// links: a stale build under an older bundle id (dev.donut.app)
+# took the tests' links instead, and the app under test never came to the front.
+app_id=$(sed -nE 's/^ *PRODUCT_BUNDLE_IDENTIFIER: (co\.[a-z.]*donut)$/\1/p' ios/project.yml | head -1)
+drop_other_donut_apps() {
+  local d="$1" p id
+  for p in "$HOME/Library/Developer/CoreSimulator/Devices/$d/data/Containers/Bundle/Application"/*/*.app; do
+    [ -f "$p/Info.plist" ] || continue
+    plutil -extract CFBundleURLTypes json -o - "$p/Info.plist" 2>/dev/null | grep -q '"donut"' || continue
+    id=$(plutil -extract CFBundleIdentifier raw -o - "$p/Info.plist")
+    [ "$id" = "$app_id" ] && continue
+    echo "uninstalling $id from $d: it also claims donut:// and would take the tests' links"
+    xcrun simctl uninstall "$d" "$id" || true
+  done
+}
+
 runs=("$dev")
 for name in ${devices[@]+"${devices[@]}"}; do
   u=$(resolve_device "$name") || { echo "no simulator for \"$name\" (xcrun simctl list devicetypes)"; exit 1; }
@@ -122,6 +137,13 @@ for d in "${runs[@]}"; do
     xcrun simctl boot "$d" && booted+=("$d")
     xcrun simctl bootstatus "$d" >/dev/null
   fi
+  # The software keyboard stays up. Once iOS has "seen" a hardware keyboard (the simulator's
+  # keystrokes count) it minimises the keyboard to its accessory bar, so the key bar moved to the
+  # bottom and the terminal grew mid-run: screenshots with the keyboard and the rotation row
+  # counts flaked on it. A booted device picks this up at the next app launch.
+  xcrun simctl spawn "$d" defaults write com.apple.keyboard.preferences AutomaticMinimizationEnabled -bool false || true
+  xcrun simctl spawn "$d" defaults write com.apple.keyboard.preferences HardwareKeyboardLastSeen -bool false || true
+  drop_other_donut_apps "$d"
   # A fixed status bar for the screenshots (the tests also mask it).
   xcrun simctl status_bar "$d" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
     --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 2>/dev/null && overridden+=("$d") || true
