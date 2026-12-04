@@ -188,6 +188,62 @@ class DocumentsUITests : DonutTest() {
         assertEquals("still 0751 after the second save", "751", sftp { f, home -> f.stat("$home/$folder/run.sh").mode?.toString(8) })
     }
 
+    /**
+     * A symlink the host re-points while a document is open never redirects the save: `link.txt`
+     * points at `opened.txt` when the picker app opens it, then at `secret.txt` (the scenario's
+     * `swap.txt`, renamed over it). The save is refused; `secret.txt` is untouched.
+     */
+    @Test fun testDocumentsSaveNeverFollowsARepointedSymlink() {
+        val id = child(folderId(), "link.txt")
+        val opened = "the file you opened\n"
+        val secret = "a file you never opened: keep me\n"
+        fun onHost(name: String) = sftp { f, home -> String(f.read("$home/$folder/$name")) }
+        // Re-point link.txt at secret.txt (and back) with renames only: the old link steps aside.
+        fun repoint() = sftp { f, home ->
+            f.rename("$home/$folder/link.txt", "$home/$folder/was-link-$stamp.txt")
+            f.rename("$home/$folder/swap.txt", "$home/$folder/link.txt")
+        }
+        fun restore() = sftp { f, home ->
+            if (f.list("$home/$folder").any { it.name == "was-link-$stamp.txt" }) {
+                f.rename("$home/$folder/link.txt", "$home/$folder/swap.txt")
+                f.rename("$home/$folder/was-link-$stamp.txt", "$home/$folder/link.txt")
+            }
+            f.write("$home/$folder/opened.txt", opened.toByteArray())
+        }
+        fun isLink(name: String) = sftp { f, home -> f.list("$home/$folder").single { it.name == name }.isSymlink }
+        assertEquals("the scenario's link", opened, onHost("link.txt"))
+
+        for (mode in listOf("rw", "wt")) {
+            try {
+                resolver.openFileDescriptor(docUri(id), mode)!!.use { pfd ->
+                    val out = java.io.FileOutputStream(pfd.fileDescriptor)
+                    val first = "edit 1 ($mode), longer than the file you opened\n"
+                    out.write(first.toByteArray())
+                    pfd.fileDescriptor.sync()
+                    assertEquals("$mode: saved into the file the link pointed at", first, onHost("opened.txt"))
+                    assertTrue("$mode: the link is still a link", isLink("link.txt"))
+
+                    repoint()
+                    assertEquals("re-pointed on the host", secret, onHost("link.txt"))
+                    out.write("edit 2 ($mode): must never land in secret.txt\n".toByteArray())
+                    try {
+                        pfd.fileDescriptor.sync()
+                        fail("$mode: a save followed the re-pointed link")
+                    } catch (e: java.io.SyncFailedException) {
+                        // refused
+                    }
+                    assertEquals("$mode: the link's new target is untouched", secret, onHost("secret.txt"))
+                    assertEquals("$mode: the opened file wasn't silently written either", first, onHost("opened.txt"))
+                }
+                // Closed still dirty: the save on release is refused too. Put the link back only
+                // once that has had its chance, so a save that followed the link would show.
+                SystemClock.sleep(2_000)
+                assertEquals("$mode: nothing saved on close either", secret, onHost("secret.txt"))
+                assertTrue("$mode: the re-pointed link is left alone", isLink("link.txt"))
+            } finally { restore() }
+        }
+    }
+
     @Test fun testDocumentsCreateRenameDelete() {
         val dir = folderId()
         val name = "made-$stamp.txt"

@@ -224,6 +224,14 @@ class DonutDocumentsProvider : DocumentsProvider() {
         }
     }
 
+    /**
+     * [p] with symlinks followed, or [p] itself when it doesn't resolve (an SFTP error, such as a
+     * file not made yet: a save then goes only to [p], never through a link). A lost connection
+     * still throws, so [remote] can reconnect.
+     */
+    private suspend fun realPathOr(c: Conn, p: String): String =
+        try { c.files.realPath(p) } catch (e: DonutException.Network) { p }
+
     private fun resolve(c: Conn, d: Doc) = if (d.path == HOME) c.home else d.path
 
     private fun childrenUri(id: String) = DocumentsContract.buildChildDocumentsUri(authority, id)
@@ -359,9 +367,18 @@ class DonutDocumentsProvider : DocumentsProvider() {
         // "w" as well as "wt" starts empty (what ContentResolver.openOutputStream callers mean);
         // "rw" and "wa" start from the file's contents.
         val truncate = (access and ParcelFileDescriptor.MODE_TRUNCATE) != 0 || mode == "w"
-        val initial: ByteArray = if (writes && truncate) ByteArray(0) else remote(doc) { c, p ->
-            try {
-                c.files.read(p)
+        // The file the path really is (symlinks followed), kept until the save: a link the host
+        // re-points while the document is open is refused then, never followed to its new target.
+        val (opened, initial) = if (writes && truncate) {
+            // Nothing to read, but a save still needs to know what was opened. An unreachable
+            // host leaves the path itself, which a later save through a symlink refuses.
+            val target = runCatching { remote(doc) { c, p -> realPathOr(c, p) } }.getOrDefault(doc.path)
+            target to ByteArray(0)
+        } else remote(doc) { c, p ->
+            // Resolve first and read that file, so what is read is what a save would replace.
+            val target = realPathOr(c, p)
+            target to try {
+                c.files.read(target)
             } catch (e: DonutException.Network) {
                 // A file only written to (opened "wa" / "rw") may not exist yet.
                 if (writes && runCatching { c.files.stat(p) }.isFailure) ByteArray(0) else throw e
@@ -369,7 +386,7 @@ class DonutDocumentsProvider : DocumentsProvider() {
         }
         val thread = HandlerThread("donut-document").apply { start() }
         val sm = ctx.getSystemService(StorageManager::class.java)
-        val cb = Buffer(doc, initial, writes, dirty = writes && truncate, thread)
+        val cb = Buffer(doc, opened, initial, writes, dirty = writes && truncate, thread)
         return try {
             sm.openProxyFileDescriptor(access, cb, Handler(thread.looper))
         } catch (e: Exception) {
@@ -385,6 +402,8 @@ class DonutDocumentsProvider : DocumentsProvider() {
      */
     private inner class Buffer(
         private val doc: Doc,
+        /** What [doc] resolved to when it was opened: the only file a save may replace. */
+        private val opened: String,
         initial: ByteArray,
         private val writable: Boolean,
         private var dirty: Boolean,
@@ -440,7 +459,8 @@ class DonutDocumentsProvider : DocumentsProvider() {
         private fun save() {
             val bytes = data.copyOf(size)
             remote(doc, retry = false) { c, p ->
-                c.files.write(p, bytes)
+                // Only into the file opened, and only while the path still resolves there.
+                c.files.writeOpened(p, opened, bytes)
                 changedIn(doc, c, parentOf(p))
             }
             dirty = false
