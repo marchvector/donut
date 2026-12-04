@@ -87,8 +87,20 @@ class ShareUITests : DonutTest() {
     private fun draftText(): String = compose.onAllNodes(hasTestTag("share.text")).fetchSemanticsNodes()
         .firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.EditableText)?.text } ?: ""
 
+    /**
+     * Send, and confirm it went. acme-eng-lead turns blocked 300 ms after the hub subscribes (the
+     * default scenario's timeline), and hc refuses a send to a blocked agent unless forced: then
+     * the app must ask ("Send anyway?", nothing sent yet) and the forced send goes through.
+     */
     private fun sendAndConfirm(agent: String) {
         tapTag("share.send")
+        waitFor("never sent to $agent, nor asked to send anyway", 15_000) {
+            exists(hasTestTag("share.sent")) || exists(hasTestTag("share.force"))
+        }
+        if (exists(hasTestTag("share.force"))) {
+            assertFalse("sent before it was confirmed", exists(hasTestTag("share.sent")))
+            tapTag("share.force")
+        }
         waitFor("never sent to $agent", 15_000) { exists(hasTestTag("share.sent") and hasText("Sent to $agent")) }
     }
 
@@ -163,7 +175,6 @@ class ShareUITests : DonutTest() {
         compose.waitForIdle()
         assertEquals("an edit past the limit got in", d, draftText())
         sendAndConfirm("acme-eng-lead")
-        assertFalse("asked to force a send that went through", exists(hasText("Send anyway?")))
     }
 
     @Test fun testShareRefusesFileUrisToPrivateFiles() {
@@ -175,7 +186,7 @@ class ShareUITests : DonutTest() {
         waitFor("the file:// URI wasn't refused", 10_000) { exists(hasTestTag("share.summary") and hasText("Text · 1 refused")) }
         pick("acme-eng-lead")
         waitTag("share.text")
-        waitFor("draft isn't just the text", 10_000) { composed().trim() == "harmless words" }
+        waitFor("draft isn't just the text: ${draftText()}", 10_000) { draftText().trim() == "harmless words" }
         assertFalse("an upload started for a refused URI", exists(hasTestTag("share.progress")))
     }
 

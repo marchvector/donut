@@ -82,7 +82,8 @@ fun PromptAnswers(hub: HubController, agent: AgentRow, onOpenTerminal: () -> Uni
             p.options.filter { it.answerable }.forEach { o ->
                 val tint = if (o.lasting) Color(0xFFFFA500) else Accent
                 Row(
-                    Modifier.fillMaxWidth()
+                    // At least 48 dp tall, Android's touch-target minimum (a compact row was 42).
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         .testTag("answer-${agent.address}-${o.n}")
                         .background(tint.copy(alpha = 0.15f), RoundedCornerShape(8.dp))
                         .clickable(enabled = !sending) { if (o.lasting) confirming = o else send(o, p, false) }

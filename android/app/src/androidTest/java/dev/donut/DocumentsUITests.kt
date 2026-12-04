@@ -264,7 +264,10 @@ class DocumentsUITests : DonutTest() {
         assertTrue("renamed on the host: $names", "renamed-$stamp.txt" in names && name !in names)
         assertEquals("made by a picker\n", String(readDoc(renamed!!)))
         // Renaming onto a file that exists is refused, and nothing moves.
-        assertNull(DocumentsContract.renameDocument(resolver, again, "renamed-$stamp.txt"))
+        // (DocumentsContract rethrows the provider's refusal to an app targeting O and up; older ones get null.)
+        val onto = runCatching { DocumentsContract.renameDocument(resolver, again, "renamed-$stamp.txt") }
+        assertTrue("a rename onto an existing file wasn't refused: $onto", onto.isFailure || onto.getOrNull() == null)
+        onto.exceptionOrNull()?.let { assertTrue("refused for another reason: $it", "already exists" in (it.message ?: "")) }
         assertTrue(sftp { f, home -> f.list("$home/$folder").any { it.name == "made-$stamp (1).txt" } })
 
         val sub = DocumentsContract.createDocument(resolver, docUri(dir), Document.MIME_TYPE_DIR, "sub-$stamp")
@@ -389,7 +392,13 @@ class DocumentsUITests : DonutTest() {
                 super.createIntent(context, input).putExtra(DocumentsContract.EXTRA_INITIAL_URI, folderUri)
         }
         val picked = pick(open, arrayOf("*/*")) {
-            val row = device.wait(Until.findObject(By.text("hello.txt")), 30_000) ?: fail("the picker never showed hello.txt").let { null }
+            // The folder is under ~/.config: the picker hides what sits in a hidden folder until
+            // "Show hidden files" (its overflow menu) is on, as a person would turn it on.
+            val row = device.wait(Until.findObject(By.text("hello.txt")), 5_000) ?: run {
+                device.wait(Until.findObject(By.desc(Pattern.compile("(?i)more options"))), 10_000)?.click()
+                device.wait(Until.findObject(By.text(Pattern.compile("(?i)show hidden files"))), 10_000)?.click()
+                device.wait(Until.findObject(By.text("hello.txt")), 30_000)
+            } ?: fail("the picker never showed hello.txt").let { null }
             row!!.click()
         }
         assertEquals(authority, picked.authority)

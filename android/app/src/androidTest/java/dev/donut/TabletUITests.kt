@@ -55,7 +55,6 @@ class TabletUITests : DonutTest() {
 
     private val ctrlShift = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
     private val ctrl = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
-    private val metaKey = KeyEvent.META_META_ON or KeyEvent.META_META_LEFT_ON
 
     /** Press and release [keyCode] with [meta] held, as a hardware keyboard would. */
     private fun chord(keyCode: Int, meta: Int = 0) {
@@ -89,6 +88,11 @@ class TabletUITests : DonutTest() {
 
     private fun activityId(): Int { var id = 0; activity!!.onActivity { id = System.identityHashCode(it) }; return id }
 
+    /** Where every node with [text] is, and the panes, for a failure message. */
+    private fun where(text: String): String =
+        (compose.onAllNodes(hasText(text)).fetchSemanticsNodes() + compose.onAllNodes(hasText(text), useUnmergedTree = true).fetchSemanticsNodes())
+            .joinToString { it.boundsInWindow.toString() } + " list=${bounds("pane.list")} detail=${bounds("pane.detail")}"
+
     /** Some node with [text] lies inside the pane tagged [pane]. */
     private fun inPane(text: String, pane: String): Boolean {
         val p = bounds(pane)
@@ -108,16 +112,18 @@ class TabletUITests : DonutTest() {
         assertTrue("the detail pane isn't beside the list", bounds("pane.detail").left >= bounds("pane.list").right - 1)
         openHost()
         assertHubLive()
-        assertTrue("the hub isn't in the detail pane", inPane("Needs you", "pane.detail"))
+        waitFor("the hub isn't in the detail pane", 10_000, { ": ${where("Needs you")}" }) { reveal(hasText("Needs you"), 5_000) && inPane("Needs you", "pane.detail") }
         waitFor("the hosts list went away when the host opened", 5_000) { inPane(hostName, "pane.list") }
         tapCell("Shell")
         waitTerminal("donut mosh ok")
+        settleTerminal()
         val t = terminalRect()!!
         val list = bounds("pane.list")
         assertTrue("terminal $t overlaps the list $list", t.left >= list.right - 1)
         assertTrue("terminal squeezed: $t of ${bounds("pane.detail")}", t.width > bounds("pane.detail").width * 0.9f)
         // The agents beside the terminal.
-        waitFor("no agents beside the terminal", 30_000) { inPane("acme-eng-lead", "pane.list") }
+        // (Scrolled to: tapping Shell left the host's list scrolled down past its first agents.)
+        waitFor("no agents beside the terminal", 30_000) { reveal(hasText("acme-eng-lead"), 5_000) && inPane("acme-eng-lead", "pane.list") }
         typeInTerminal("wide-shell\n")
         waitTerminal("wide-shell")
         tapCell("acme-eng-lead")
@@ -125,7 +131,7 @@ class TabletUITests : DonutTest() {
         waitFor("the agent's terminal didn't replace the shell's", 20_000) {
             terminalText()?.let { "donut mosh ok" in it && "wide-shell" !in it } == true
         }
-        assertTrue("the agents left the list pane", inPane("acme-eng-lead", "pane.list"))
+        assertTrue("the agents left the list pane", reveal(hasText("acme-eng-lead"), 5_000) && inPane("acme-eng-lead", "pane.list"))
     }
 
     /**
@@ -135,11 +141,13 @@ class TabletUITests : DonutTest() {
     @Test fun testFoldAndUnfoldKeepTheSession() {
         fold()
         openShell()
+        settleTerminal()
         val before = activityId()
         typeInTerminal("folded-${before % 1000}\n")
         waitTerminal("folded-${before % 1000}")
         unfold()
         waitTerminal("folded-${before % 1000}")
+        settleTerminal()
         assertEquals("unfolding recreated the activity", before, activityId())
         waitChips(1, "unfolding changed the sessions")
         assertTrue("the open host's screen isn't beside the terminal", reveal(hasText("Shell"), 15_000) && inPane("Shell", "pane.list"))
@@ -147,6 +155,7 @@ class TabletUITests : DonutTest() {
         waitTerminal("unfolded")
         fold()
         waitTerminal("unfolded")
+        settleTerminal()
         assertEquals("folding recreated the activity", before, activityId())
         waitChips(1, "folding changed the sessions")
         typeInTerminal("refolded\n")
@@ -155,13 +164,14 @@ class TabletUITests : DonutTest() {
 
     /**
      * Ctrl+Shift+T opens a shell (from the hosts list: on the only host) and then a second one;
-     * Meta+1 / Ctrl+Shift+2, Ctrl+Tab and Ctrl+Shift+[ switch; plain Ctrl+W is the terminal's; Ctrl+Shift+W closes.
+     * Ctrl+Shift+1 / 2, Ctrl+Tab and Ctrl+Shift+[ switch; plain Ctrl+W is the terminal's; Ctrl+Shift+W closes.
      */
     @Test fun testKeyboardShortcutsOpenSwitchAndCloseSessions() {
         waitText(hostName, 10_000)
         chord(KeyEvent.KEYCODE_T, ctrlShift)
         waitTerminal("donut mosh ok")
         waitChips(1, "Ctrl+Shift+T from the hosts list opened no shell")
+        settleTerminal()
         typeInTerminal("first-tab\n")
         waitTerminal("first-tab")
 
@@ -171,7 +181,10 @@ class TabletUITests : DonutTest() {
             terminalText()?.let { "donut mosh ok" in it && "first-tab" !in it } == true
         }
 
-        chord(KeyEvent.KEYCODE_1, metaKey)
+        // Ctrl+Shift, not Meta: Android 16+ takes Meta+digit for itself before any app sees it
+        // (the key never reaches the activity). Shortcut.match still maps Meta for a keyboard
+        // whose system lets it through.
+        chord(KeyEvent.KEYCODE_1, ctrlShift)
         waitTerminal("first-tab", 10_000)
         chord(KeyEvent.KEYCODE_2, ctrlShift)
         waitFor("Ctrl+Shift+2 didn't switch to the second shell", 10_000) { terminalText()?.contains("first-tab") == false }
@@ -251,6 +264,7 @@ class TabletUITests : DonutTest() {
     @Test fun testShortcutsLeaveASessionHiddenByFilesAlone() {
         unfold()
         openShell()
+        settleTerminal()
         typeInTerminal("hidden-shell\n")
         waitTerminal("hidden-shell")
         waitChips(1, "not one session")
@@ -297,8 +311,9 @@ class TabletUITests : DonutTest() {
         waitTerminal("donut mosh ok", 20_000)
         waitChips(1, "the palette's New shell opened more than one session")
 
-        // Meta+K brings it back with the open session first-class; Escape closes it.
-        chord(KeyEvent.KEYCODE_K, metaKey)
+        // Ctrl+Shift+K again (Meta chords are the system's on Android 16+) brings it back with
+        // the open session first-class; Escape closes it.
+        chord(KeyEvent.KEYCODE_K, ctrlShift)
         waitTag("palette.query", 10_000)
         keys("switch")
         waitFor("the open session isn't in the palette", 5_000) {

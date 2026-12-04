@@ -101,7 +101,8 @@ class MainActivity : FragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
+        // Not setIntent: the link or tap is taken here, once; the launch intent stays the activity's
+        // own (a recreate must not replay a tap, and the test runner tracks the activity by it).
         receive(intent)
         ChatRoute.from(intent, store.hosts)?.let { pendingChat = it }
     }
@@ -228,9 +229,13 @@ class MainActivity : FragmentActivity() {
                     onDispose { lifecycle.removeObserver(o) }
                 }
                 val screens = rememberScreens(w, store, current, qrPaste)
-                val config = LocalConfiguration.current
-                if (isWide(config.screenWidthDp, config.screenHeightDp)) TwoPanes(w, current, hub, screens)
-                else OnePane(w, current, hub, screens)
+                // The space the layout really gets, not the configuration's: while a fold or a resize
+                // is under way the two can disagree for a frame, and two panes in a phone's width
+                // left the detail pane a negative width (a crash measuring its rows).
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                    if (isWide(maxWidth.value.toInt(), maxHeight.value.toInt())) TwoPanes(w, current, hub, screens)
+                    else OnePane(w, current, hub, screens)
+                }
                 if (w.paletteOpen) CommandPalette(w, store, hub, hubHost?.id) { w.paletteOpen = false }
             }
         }

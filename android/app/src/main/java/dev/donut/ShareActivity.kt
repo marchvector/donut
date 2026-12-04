@@ -6,6 +6,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -208,7 +210,9 @@ private fun ShareCompose(hub: HubController, agent: AgentRow, payload: SharePayl
         }
     }
 
-    Column(Modifier.padding(16.dp)) {
+    // Scrolls: with the keyboard up (adjustResize) a long draft pushed Send off the bottom, where
+    // nothing could reach it.
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("To ${agent.name}", style = MaterialTheme.typography.titleSmall)
         Spacer(Modifier.height(8.dp))
         if (sent) {

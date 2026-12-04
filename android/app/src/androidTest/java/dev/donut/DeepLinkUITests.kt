@@ -277,11 +277,11 @@ class DeepLinkUITests : DonutTest() {
         launch(hosts(), mapOf(TestHooks.MANUAL_LOCK to "1"))
         waitFor("not locked", 10_000) { exists(locked) }
         send("$base/chat/t1")
-        neverShows(3_000, hasTestTag("peek.sheet") to "the chat opened behind the lock",
+        neverShows(3_000, hasTestTag("chat.screen") to "the chat opened behind the lock",
             hasText("Needs you") to "the host opened behind the lock")
         assertTrue("unlocked by the link", exists(locked))
         compose.onNode(locked).performClick()
-        waitTag("peek.sheet", 30_000)
+        waitTag("chat.screen", 30_000)
         waitText("Can you make the login page load faster?")
     }
 
