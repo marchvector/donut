@@ -4,6 +4,7 @@ import android.content.pm.ActivityInfo
 import androidx.compose.ui.test.*
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -201,6 +202,52 @@ class LifecycleUITests : DonutTest() {
         } finally {
             activity?.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
         }
+    }
+
+    // ---- memory pressure
+
+    /**
+     * Memory pressure (iOS testMemoryWarningKeepsSessions): the system's own trim, sent with
+     * `am send-trim-memory` to this process at RUNNING_CRITICAL, leaves every session alive: both
+     * tabs, the same mosh screen, a live hub. The DEBUG probe (TestHooks.trimMemoryCalls) proves
+     * the trim reached the activity first; without it, "nothing happened" would also pass when
+     * the trim never arrived.
+     */
+    @Test fun testMemoryPressureKeepsSessions() {
+        openHost()
+        assertHubLive()
+        tapCell("acme-eng-lead")
+        waitTerminal("donut mosh ok")
+        back()
+        tapCell("Shell")
+        waitTerminal("donut mosh ok")
+        val marker = stamp("mem")
+        settleTerminal()
+        typeInTerminal("$marker\n")
+        waitTerminal(marker)
+        waitFor("two sessions before the trim: ${textsOf(hasTestTag("session-chip"))}", 10_000) {
+            compose.onAllNodes(hasTestTag("session-chip")).fetchSemanticsNodes().size == 2
+        }
+
+        val before = TestHooks.trimMemoryCalls
+        val pkg = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().packageName
+        val said = deviceShell("am send-trim-memory $pkg RUNNING_CRITICAL")
+        waitFor("the trim never reached the app (am said: \"${said.trim()}\")", 10_000) { TestHooks.trimMemoryCalls > before }
+        // 15: ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL (deprecated for the system's own sends since API 34; am still sends it).
+        assertEquals("the trim level", 15, TestHooks.lastTrimLevel)
+        val pid = android.os.Process.myPid()
+        Thread.sleep(2_000)
+        assertEquals("the app died on memory pressure", pid, android.os.Process.myPid())
+
+        waitTerminal(marker)
+        settleTerminal()
+        typeInTerminal("after-trim\n")
+        waitTerminal("after-trim")
+        assertEquals("memory pressure closed a session: ${textsOf(hasTestTag("session-chip"))}",
+            2, compose.onAllNodes(hasTestTag("session-chip")).fetchSemanticsNodes().size)
+        back()
+        assertHubLive()
+        assertHcAnswers()
     }
 }
 

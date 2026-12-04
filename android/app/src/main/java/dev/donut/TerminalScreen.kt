@@ -15,6 +15,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -149,10 +154,26 @@ fun KeyBar(c: TerminalController) {
     }
 }
 
+/**
+ * What TalkBack says for a key (iOS KeyBar.spoken): a glyph alone ("↑", "^C", "`") is read as
+ * punctuation or not at all.
+ */
+val SPOKEN_KEYS = mapOf(
+    "mic" to "Compose or dictate",
+    "esc" to "Escape", "tab" to "Tab", "↑" to "Up arrow", "↓" to "Down arrow", "←" to "Left arrow",
+    "→" to "Right arrow", "^C" to "Control C", "|" to "Vertical bar", "~" to "Tilde", "/" to "Slash",
+    "-" to "Hyphen", "_" to "Underscore", "`" to "Backtick", "{" to "Left brace", "}" to "Right brace",
+    "[" to "Left bracket", "]" to "Right bracket", "<" to "Less than", ">" to "Greater than",
+    "$" to "Dollar", "&" to "Ampersand", "paste" to "Paste",
+)
+
 @Composable
 private fun Key(label: String, tag: String = "key.$label", onClick: () -> Unit) {
     FilledTonalButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 10.dp), shape = RoundedCornerShape(6.dp),
-        modifier = Modifier.heightIn(min = 36.dp).testTag(tag)) { Text(label, fontFamily = FontFamily.Monospace) }
+        modifier = Modifier.heightIn(min = 36.dp).testTag(tag).semantics { contentDescription = SPOKEN_KEYS[label] ?: label }) {
+        // The glyph is drawn, not read: the button's description says the key's name.
+        Text(label, Modifier.clearAndSetSemantics {}, fontFamily = FontFamily.Monospace)
+    }
 }
 
 @Composable
@@ -162,6 +183,11 @@ private fun Sticky(label: String, state: dev.donut.Sticky, onClick: () -> Unit) 
         dev.donut.Sticky.ONCE -> ButtonDefaults.filledTonalButtonColors(containerColor = Accent.copy(alpha = 0.6f), contentColor = Color.Black)
         dev.donut.Sticky.LOCKED -> ButtonDefaults.filledTonalButtonColors(containerColor = Accent, contentColor = Color.Black)
     }
+    // The armed / locked state is otherwise only a colour (iOS: accessibilityValue + isSelected).
     FilledTonalButton(onClick = onClick, colors = colors, contentPadding = PaddingValues(horizontal = 10.dp),
-        shape = RoundedCornerShape(6.dp), modifier = Modifier.heightIn(min = 36.dp)) { Text(label, fontFamily = FontFamily.Monospace) }
+        shape = RoundedCornerShape(6.dp), modifier = Modifier.heightIn(min = 36.dp).testTag("key.$label").semantics {
+            contentDescription = if (label == "ctrl") "Control" else "Alt"
+            stateDescription = when (state) { dev.donut.Sticky.OFF -> "Off"; dev.donut.Sticky.ONCE -> "Next key"; dev.donut.Sticky.LOCKED -> "Locked" }
+            selected = state != dev.donut.Sticky.OFF
+        }) { Text(label, Modifier.clearAndSetSemantics {}, fontFamily = FontFamily.Monospace) }
 }

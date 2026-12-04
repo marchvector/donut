@@ -9,6 +9,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -111,5 +112,63 @@ class HostileUITests : DonutTest() {
         val tool = hasText("gnp.exe", substring = true)
         waitFor("no tool line", 5_000) { exists(tool) }
         assertFalse(textsOf(tool).toString(), textsOf(tool).any { t -> t.any { it.code == 0x202E || it.code == 0x1B } })
+    }
+
+    /**
+     * swap/link.txt → notes.txt is opened in the editor; before Save, something on the host
+     * re-points it at secret.txt. Saving must not write secret.txt, nor anything else, and must
+     * say why. The emulator can't reach the Mac's disk, so the test does the swap over its own
+     * SFTP connection in the sandbox (`donutSandbox`): it moves swap/repoint.txt, a link to
+     * secret.txt the scenario made, over link.txt. iOS (and tests/hostile.rs) also give secret.txt
+     * notes.txt's mtime so the conflict check can't tell; SFTP here can't set it, so should the
+     * editor see a change, the test takes the worst choice a person could make: Overwrite.
+     */
+    @Test fun testInHostileSymlinkSwapDuringSaveKeepsTheLinkTargetSafe() {
+        val sb = sandbox ?: return fail("needs donutSandbox (run via scripts/android-ui-tests.sh)")
+        val port = arg("donutPort")!!.toInt()
+        val target = Host(name = hostName, host = serverHost, port = port, user = "tyler", pin = arg("donutPin")).target
+        val ssh = kotlinx.coroutines.runBlocking { uniffi.donut_ffi.SshSession.connect(target, KeystoreSigner.loadOrCreate()) }
+        try {
+            val f = kotlinx.coroutines.runBlocking { ssh.openFiles() }
+            fun <T> io(block: suspend () -> T): T = kotlinx.coroutines.runBlocking { block() }
+            val swap = "$sb/swap"
+            val (link, notes, secret) = Triple("$swap/link.txt", "$swap/notes.txt", "$swap/secret.txt")
+            // The path the script passed is the sandbox the app browses (its SFTP home).
+            assertEquals("donutSandbox isn't this server's SFTP home", io { f.realPath(f.home()) }, io { f.realPath(sb) })
+            // As the scenario made them.
+            io { f.write(notes, "the file you opened\n".encodeToByteArray()) }
+            io { f.write(secret, "a file you never opened: keep me\n".encodeToByteArray()) }
+            assertTrue("swap/link.txt doesn't lead to notes.txt to begin with", io { f.realPath(link) }.endsWith("/swap/notes.txt"))
+
+            openHost()
+            tapCell("Files")
+            tapCell("swap")
+            tapCell("link.txt")
+            waitTag("editor", 10_000)
+            waitFor("the link's file never loaded", 10_000) { textsOf(hasTestTag("editor")).any { "the file you opened" in it } }
+
+            io { f.remove(link) }
+            io { f.rename("$swap/repoint.txt", link) }
+            assertTrue("the swap didn't take", io { f.realPath(link) }.endsWith("/swap/secret.txt"))
+
+            compose.onNodeWithTag("editor").performTextInput("phone edit ")
+            tapTag("editor.save")
+            val overwrite = hasText("Overwrite") and hasClickAction()
+            if (runCatching { waitFor("no conflict", 3_000) { exists(overwrite) } }.isSuccess) compose.onAllNodes(overwrite)[0].performClick()
+            waitText("Save failed", 10_000)
+            assertTrue("the refusal doesn't say why: ${screen()}", exists(hasText("now points to", substring = true)))
+            tapCell("OK", 5_000)
+            waitGone(hasText("Save failed"), "the Save failed dialog didn't close", 5_000)
+
+            assertEquals("the swapped-in target was written", "a file you never opened: keep me\n", io { f.read(secret) }.decodeToString())
+            assertEquals("the opened file was written after all", "the file you opened\n", io { f.read(notes) }.decodeToString())
+            val entry = io { f.list(swap) }.firstOrNull { it.name == "link.txt" }
+            assertTrue("the link itself was replaced: $entry", entry?.isSymlink == true)
+            assertTrue("the link was re-pointed again", io { f.realPath(link) }.endsWith("/swap/secret.txt"))
+            // The editor still holds the edit (a failed save keeps the text).
+            assertTrue("the edit was lost", textsOf(hasTestTag("editor")).any { "phone edit" in it })
+        } finally {
+            kotlinx.coroutines.runBlocking { ssh.disconnect() }
+        }
     }
 }

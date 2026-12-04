@@ -37,10 +37,11 @@ under known gaps.
 ## Next, in order
 1. Review the two test-acceptance changes in dfee8f4 (contrast findings overridden when the
    screenshot's own pixels measure at least 4.5:1, and the notifier change) before landing.
-2. Android parity still missing (docs/TESTING.md, Android UI tests, known gaps): IPv6 fleet server,
-   symlink swap during save, push / deep links / enrolment QR (no Android support yet), memory
-   warning, accessibility, soak, monkey, screenshot goldens, and tests for the `live`,
-   `multi-host`, `repos`, `*-hc` and `soak` scenarios.
+2. Android parity (#29, branch `android/tests`): tests for every remaining scenario, the symlink
+   swap, memory pressure, accessibility, soak, screenshot goldens and `scripts/android-monkey.sh`
+   are written and compile; run them on the emulator (the full matrix in docs/TESTING.md), record
+   the goldens with `scripts/android-update-goldens.sh`, then compare with `--snapshots`. Still
+   missing: IPv6 fleet server, push / deep links / enrolment QR (no Android support yet), RTL.
 3. Goldens for the iPhone SE and iPad (the screenshot tests skip devices with no folder).
 4. Native hc attach (slice 8) still waits on the frame-layout spec (#2919).
 5. Collapse the stack into one PR against main once push access lands (#2921).

@@ -130,24 +130,43 @@ private fun EditorScreen(files: RemoteFiles, entry: FileEntry, onClose: () -> Un
     var text by remember { mutableStateOf<String?>(null) }
     var original by remember { mutableStateOf("") }
     var opened by remember { mutableStateOf<UInt?>(null) }
+    /**
+     * The file the editor really opened (symlinks followed), as on iOS: a save goes there, and
+     * only while the path still leads there, so a link re-pointed mid-edit can't redirect it.
+     * (A plain `write` replaced the link itself with a regular file.)
+     */
+    var openedTarget by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var conflict by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<String?>(null) }
     BackHandler(onBack = onClose)
 
     LaunchedEffect(entry.path) {
         try {
-            val bytes = files.read(entry.path)
-            opened = files.stat(entry.path).modified
+            // Resolve first and read that file, so what is shown is what a save would replace.
+            val target = runCatching { files.realPath(entry.path) }.onError { }.getOrDefault(entry.path)
+            val bytes = files.read(target)
+            opened = runCatching { files.stat(target).modified }.onError { }.getOrNull()
+            openedTarget = target
             if (bytes.contains(0)) message = "Not a text file" else { text = bytes.decodeToString(); original = text!! }
-        } catch (e: Exception) { message = describe(e) }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            message = describe(e)
+        }
     }
 
     suspend fun save(force: Boolean) {
         try {
-            if (!force && opened != null && files.stat(entry.path).modified != opened) { conflict = true; return }
-            files.write(entry.path, text!!.encodeToByteArray())
-            original = text!!; opened = files.stat(entry.path).modified
-        } catch (e: Exception) { message = describe(e) }
+            val now = runCatching { files.stat(entry.path).modified }.onError { }.getOrNull()
+            if (!force && opened != null && now != null && now != opened) { conflict = true; return }
+            files.writeOpened(entry.path, openedTarget ?: entry.path, text!!.encodeToByteArray())
+            original = text!!; opened = runCatching { files.stat(entry.path).modified }.onError { }.getOrNull()
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            // Said in a dialog, keeping the text: `message` only shows while nothing is loaded, so
+            // a failed save (a re-pointed link, a lost connection) used to say nothing at all.
+            saveError = describe(e)
+        }
     }
 
     Scaffold(topBar = {
@@ -167,4 +186,8 @@ private fun EditorScreen(files: RemoteFiles, entry: FileEntry, onClose: () -> Un
         title = { Text("Changed on the host") }, text = { Text("${entry.name} was modified after you opened it.") },
         confirmButton = { TextButton(onClick = { conflict = false; scope.launch { save(true) } }) { Text("Overwrite") } },
         dismissButton = { TextButton(onClick = { conflict = false }) { Text("Cancel") } })
+    saveError?.let { why ->
+        AlertDialog(onDismissRequest = { saveError = null }, title = { Text("Save failed") }, text = { Text(why) },
+            confirmButton = { TextButton(onClick = { saveError = null }) { Text("OK") } })
+    }
 }

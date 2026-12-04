@@ -57,6 +57,17 @@ class MainActivity : FragmentActivity() {
     override fun onStart() { super.onStart(); lock.onStart() }
     override fun onStop() { super.onStop(); lock.onStop() }
 
+    /**
+     * Memory pressure keeps every session, as a memory warning does on iOS: the open terminals
+     * and the host's feed are what the user is looking at, and dropping one would lose its
+     * screen. Nothing here holds a cache worth more than that. The DEBUG probe lets the
+     * memory-pressure test prove the trim arrived.
+     */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        TestHooks.trimmed(level)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
