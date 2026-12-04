@@ -54,7 +54,32 @@ class MainActivity : FragmentActivity() {
     private lateinit var lock: AppLock
     private val model by lazy { androidx.lifecycle.ViewModelProvider(this)[DonutModel::class.java] }
 
+    /** A push's tap (route, address) not yet acted on; read once the app is unlocked. */
+    private var pushTap by mutableStateOf<Pair<String?, String?>?>(null)
+
     override fun onStart() { super.onStart(); lock.onStart() }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        takePushTap(intent)
+    }
+
+    private fun takePushTap(i: Intent?) {
+        if (i?.action == Push.ACTION_TAP) pushTap = i.getStringExtra(Push.EXTRA_ROUTE) to i.getStringExtra(Push.EXTRA_ADDRESS)
+    }
+
+    /** Push (#31): Firebase's token, and on Android 13+ the permission to show notifications. */
+    private fun startPush() {
+        Push.load(applicationContext)
+        TestHooks.fcmToken(intent)?.let { Push.storeToken(applicationContext, it) }
+        if (!FcmBridge.AVAILABLE) return
+        FcmBridge.start(applicationContext)
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !TestHooks.noPush(intent) &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 31)
+        }
+    }
     override fun onStop() { super.onStop(); lock.onStop() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,6 +93,9 @@ class MainActivity : FragmentActivity() {
         lock.bypass = TestHooks.noLock(intent)
         FocusPins.load(applicationContext)
         if (TestHooks.clearFocus(intent)) FocusPins.clearForTest()
+        startPush()
+        // A recreated activity (a configuration change) still holds the tap's intent: act on it once.
+        if (savedInstanceState == null) takePushTap(intent)
         // Keep terminals and files out of Recents thumbnails and screenshots (a DEBUG test run may
         // ask for screenshots; a release build always sets it).
         if (!TestHooks.allowScreenshots(intent)) {
@@ -88,6 +116,17 @@ class MainActivity : FragmentActivity() {
                 var browsing by rememberSaveable { mutableStateOf(false) }
                 // Every saved host at once (#6); an agent opened from it returns to it.
                 var fleet by rememberSaveable { mutableStateOf(false) }
+                // The agent whose chat is open over its host (a push's tap).
+                var chat by rememberSaveable { mutableStateOf<String?>(null) }
+                // A push's tap: only a saved, pinned host's id and a valid address open anything,
+                // and only once unlocked (this is the unlocked branch).
+                LaunchedEffect(pushTap) {
+                    val (route, address) = pushTap ?: return@LaunchedEffect
+                    pushTap = null
+                    val (id, addr) = Push.target(route, address, store.hosts) ?: return@LaunchedEffect
+                    fleet = false; browsing = false; terminal = null
+                    openId = id; chat = addr
+                }
                 val current = store.hosts.firstOrNull { it.id == openId }
                 // The open host's hc dashboard lives as long as the host is open, not just while its
                 // screen shows: a terminal opened from it and closed again comes back to the same
@@ -110,7 +149,7 @@ class MainActivity : FragmentActivity() {
                 when {
                     fleet && current == null -> FleetScreen(store, onAttach = { h, cmd -> openId = h.id; terminal = cmd },
                         onBack = { fleet = false })
-                    current == null -> HostsScreen(store, onFleet = { fleet = true }) { openId = it.id }
+                    current == null -> HostsScreen(store, onFleet = { fleet = true }) { openId = it.id; chat = null }
                     browsing -> FilesScreen(current) { browsing = false }
                     terminal != null -> {
                         BackHandler { terminal = null; if (fleet) openId = null }
@@ -119,9 +158,10 @@ class MainActivity : FragmentActivity() {
                             onClose = { terminal = null; if (fleet) openId = null })
                     }
                     else -> {
-                        BackHandler { openId = null }
+                        BackHandler { openId = null; chat = null }
                         if (hub != null) HostScreen(current, hub, onPin = { store.setPin(current.id, it) },
-                            onOpen = { cmd -> terminal = cmd ?: "" }, onFiles = { browsing = true }, onBack = { openId = null })
+                            onOpen = { cmd -> terminal = cmd ?: "" }, onFiles = { browsing = true }, onBack = { openId = null; chat = null },
+                            chat = chat, onChatClosed = { chat = null })
                     }
                 }
             }

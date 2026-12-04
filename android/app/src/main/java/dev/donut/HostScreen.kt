@@ -22,13 +22,18 @@ import uniffi.donut_ffi.AgentRow
 /** A host's home: herdr agents (Needs you first) when hc is there, plus a plain shell. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: (command: String?) -> Unit, onFiles: () -> Unit, onBack: () -> Unit) {
+fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: (command: String?) -> Unit, onFiles: () -> Unit, onBack: () -> Unit,
+               chat: String? = null, onChatClosed: () -> Unit = {}) {
     var showCompany by remember { mutableStateOf(false) }
     var showForwards by remember { mutableStateOf(false) }
     var showLayouts by remember { mutableStateOf(false) }
     var showFocus by remember { mutableStateOf(FocusPins.takeOpenFocus(host.id)) }
     var showStart by remember { mutableStateOf(false) }
     var showSpend by remember { mutableStateOf(false) }
+    // A push's tap opens the chat over whatever this host was showing.
+    LaunchedEffect(chat) {
+        if (chat != null) { showCompany = false; showForwards = false; showLayouts = false; showFocus = false; showStart = false; showSpend = false }
+    }
     if (showForwards) { ForwardsScreen(host) { showForwards = false }; return }
     val scope = rememberCoroutineScope()
     var peeking by remember { mutableStateOf<AgentRow?>(null) }
@@ -53,6 +58,13 @@ fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: 
         return
     }
     voicing?.let { a -> VoiceScreen(host, hub, a, onPin) { voicing = null }; return }
+    // An agent's chat, opened by a push's tap (#31). Changes and Voice open over it and come back
+    // to it; a host that can't connect shows the host screen with its problem instead.
+    if (chat != null && (hub.phase == HubPhase.Live || hub.phase == HubPhase.Connecting)) {
+        ChatScreen(hub, chat, onTerminal = { onOpen(hub.attachCommand(chat)) }, onChanges = { changesOf = it },
+            onVoice = { voicing = it }, onBack = onChatClosed)
+        return
+    }
 
     Scaffold(topBar = { TopAppBar(title = { Text(host.name) }, navigationIcon = { TextButton(onClick = onBack) { Text("Back") } }) }) { pad ->
         LazyColumn(Modifier.padding(pad)) {
@@ -165,7 +177,7 @@ private fun AgentItem(a: AgentRow, onOpen: () -> Unit, onPeek: () -> Unit, pinne
 }
 
 @Composable
-private fun ChatBubble(b: uniffi.donut_ffi.Bubble) {
+internal fun ChatBubble(b: uniffi.donut_ffi.Bubble) {
     when (b.kind) {
         uniffi.donut_ffi.BubbleKind.TOOL -> Text("🔧 " + b.text, Modifier.padding(4.dp), fontFamily = FontFamily.Monospace,
             style = MaterialTheme.typography.bodySmall, color = Color.Gray)

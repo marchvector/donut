@@ -5,6 +5,8 @@ use serde::Deserialize;
 #[derive(Debug, Deserialize, Clone)]
 pub struct Config {
     pub apns: Option<ApnsConfig>,
+    /// Android phones, through Firebase Cloud Messaging (HTTP v1).
+    pub fcm: Option<FcmConfig>,
     /// "detailed" (agent name + why) or "private" (fixed text only; nothing readable on the
     /// lock screen beyond "an agent needs you").
     #[serde(default = "default_detail")]
@@ -26,6 +28,18 @@ pub struct ApnsConfig {
     /// true for development builds (Xcode installs), false for TestFlight/App Store.
     #[serde(default = "default_true")]
     pub sandbox: bool,
+}
+
+#[derive(Debug, Deserialize, Clone)]
+pub struct FcmConfig {
+    /// The Firebase project's service-account key (Project settings → Service accounts →
+    /// Generate new private key): JSON with project_id, client_email, private_key, token_uri.
+    pub service_account: String,
+    /// Optional: a phone that registered with this env ("debug" or "release", the app's build)
+    /// goes to this other project's service account instead. FCM tokens belong to one Firebase
+    /// project, so a debug build tied to a test project needs its own key.
+    #[serde(default)]
+    pub env: std::collections::BTreeMap<String, String>,
 }
 
 fn default_detail() -> String {
@@ -69,5 +83,15 @@ mod tests {
         assert!(!c.private());
         let typo = super::Config::parse("detail = \"privte\"\n").unwrap();
         assert!(typo.private(), "a typo must not leak names");
+        assert!(typo.fcm.is_none() && typo.apns.is_none());
+    }
+
+    #[test]
+    fn fcm_section() {
+        let c = super::Config::parse("[fcm]\nservice_account = \"/sa.json\"\n[fcm.env]\ndebug = \"/dev.json\"\n").unwrap();
+        let f = c.fcm.unwrap();
+        assert_eq!(f.service_account, "/sa.json");
+        assert_eq!(f.env.get("debug").map(String::as_str), Some("/dev.json"));
+        assert!(c.apns.is_none(), "FCM alone is a valid config");
     }
 }

@@ -5,9 +5,10 @@
 
 use std::time::{Duration, Instant};
 
-use donut_notifier::apns::{payload, Apns, Outcome};
+use donut_notifier::apns::{payload, Apns};
+use donut_notifier::fcm::Fcm;
 use donut_notifier::config::{config_dir, Config};
-use donut_notifier::devices;
+use donut_notifier::{push, Senders};
 use donut_notifier::watch::{Alert, Watcher};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
@@ -35,19 +36,24 @@ async fn main() {
         eprintln!("donut-notifier: bad notifier.toml: {e}");
         std::process::exit(2);
     });
-    let Some(apns_cfg) = cfg.apns.clone() else {
-        eprintln!("donut-notifier: no [apns] section; nothing to push to");
+    if cfg.apns.is_none() && cfg.fcm.is_none() {
+        eprintln!("donut-notifier: no [apns] or [fcm] section; nothing to push to");
         std::process::exit(2);
-    };
-    let mut apns = Apns::new(&apns_cfg).unwrap_or_else(|e| {
+    }
+    let apns = cfg.apns.as_ref().map(|c| Apns::new(c).unwrap_or_else(|e| {
         eprintln!("donut-notifier: {e}");
         std::process::exit(2);
-    });
+    }));
+    let fcm = cfg.fcm.as_ref().map(|c| Fcm::new(c).unwrap_or_else(|e| {
+        eprintln!("donut-notifier: {e}");
+        std::process::exit(2);
+    }));
+    let mut senders = Senders { apns, fcm };
     let devices_path = dir.join("devices.json");
 
     if std::env::args().any(|a| a == "--test") {
         let alert = Alert { address: "t0".into(), name: "donut".into(), kind: None, blocked_now: 0 };
-        let sent = push(&mut apns, &devices_path, &alert, "test", cfg.private()).await;
+        let sent = push(&mut senders, &devices_path, &alert, cfg.private()).await;
         println!("test push sent to {sent} device(s)");
         return;
     }
@@ -57,7 +63,7 @@ async fn main() {
     let mut watcher = Watcher::new(Duration::from_secs(cfg.quiet_seconds));
     loop {
         let started = Instant::now();
-        if let Err(e) = run_once(&cfg, &mut apns, &devices_path, &mut watcher).await {
+        if let Err(e) = run_once(&cfg, &mut senders, &devices_path, &mut watcher).await {
             eprintln!("donut-notifier: {e}; reconnecting in {backoff:?}");
         }
         // A connection that stayed up a while was healthy: start backing off from scratch.
@@ -70,7 +76,7 @@ async fn main() {
     }
 }
 
-async fn run_once(cfg: &Config, apns: &mut Apns, devices_path: &std::path::Path, watcher: &mut Watcher) -> Result<(), String> {
+async fn run_once(cfg: &Config, senders: &mut Senders, devices_path: &std::path::Path, watcher: &mut Watcher) -> Result<(), String> {
     let mut child = tokio::process::Command::new("sh")
         .args(["-c", &format!("{}exec hc connect", donut_hc::PATH_PREFIX)])
         .stdin(std::process::Stdio::piped())
@@ -86,7 +92,6 @@ async fn run_once(cfg: &Config, apns: &mut Apns, devices_path: &std::path::Path,
         .await
         .map_err(|e| e.to_string())?;
 
-    let mut core = String::new();
     loop {
         let line = tokio::time::timeout(Duration::from_secs(45), lines.next_line())
             .await
@@ -94,33 +99,16 @@ async fn run_once(cfg: &Config, apns: &mut Apns, devices_path: &std::path::Path,
             .map_err(|e| e.to_string())?
             .ok_or("hc closed the connection")?;
         let Ok(msg) = donut_hc::parse_line(&line) else { continue };
-        if let donut_hc::Message::Response { id: 1, result } = &msg {
-            core = result["core"]["id"].as_str().unwrap_or("").to_owned();
+        // The hello response (id 1) is not news.
+        if let donut_hc::Message::Response { id: 1, .. } = &msg {
             continue;
         }
         let alerts = watcher.apply(&msg, Instant::now()).map_err(|_| "event gap; resubscribing".to_string())?;
         for a in alerts {
-            let n = push(apns, devices_path, &a, &core, cfg.private()).await;
+            let n = push(senders, devices_path, &a, cfg.private()).await;
             eprintln!("donut-notifier: {} blocked → {n} device(s)", a.address);
         }
     }
-}
-
-async fn push(apns: &mut Apns, devices_path: &std::path::Path, alert: &Alert, _core: &str, private: bool) -> usize {
-    let mut sent = 0;
-    let mut dead = vec![];
-    for d in devices::load(devices_path).into_iter().filter(|d| d.platform == "ios") {
-        let body = payload(alert, &d.route, private);
-        match apns.send(&d.token, &d.env, &body, &alert.address).await {
-            Outcome::Sent => sent += 1,
-            Outcome::Unregistered => dead.push(d.token),
-            Outcome::Failed(why) => eprintln!("donut-notifier: push to {} failed: {why}", d.label),
-        }
-    }
-    if let Err(e) = devices::remove(devices_path, &dead) {
-        eprintln!("donut-notifier: couldn't prune dead tokens: {e}");
-    }
-    sent
 }
 
 /// Read-only: subscribe like the daemon and print, instead of pushing, each push's payload.

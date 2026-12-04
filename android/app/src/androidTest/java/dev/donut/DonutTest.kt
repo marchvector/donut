@@ -90,10 +90,12 @@ abstract class DonutTest {
     fun seed(port: Int, pin: String?, useMosh: Boolean = true) = JSONArray().put(hostJson(port = port, pin = pin, useMosh = useMosh)).toString()
 
     /** (Re)launch MainActivity with these hosts and the test hooks (no lock, no stale focus pin). */
-    fun launch(seed: String?, extra: Map<String, String> = emptyMap()) {
+    fun launch(seed: String?, extra: Map<String, String> = emptyMap(), action: String? = null) {
         activity?.close()
         val intent = Intent(ApplicationProvider.getApplicationContext(), MainActivity::class.java)
             .putExtra(TestHooks.NO_LOCK, "1")
+            .putExtra(TestHooks.NO_PUSH, "1")
+        action?.let { intent.setAction(it) }
         seed?.let { intent.putExtra(TestHooks.SEED_HOSTS, it) }
         intent
             .putExtra(TestHooks.CLEAR_FOCUS, "1")

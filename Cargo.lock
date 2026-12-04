@@ -928,6 +928,7 @@ dependencies = [
  "donut-hc",
  "p256 0.13.2",
  "reqwest",
+ "ring",
  "serde",
  "serde_json",
  "thiserror",

@@ -2,7 +2,6 @@
 
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use p256::ecdsa::{signature::Signer, Signature, SigningKey};
@@ -134,17 +133,7 @@ impl Apns {
 /// The notification for one blocked agent. `route` is the id the receiving phone gave this host
 /// (from devices.json), so a tap opens this host's agent.
 pub fn payload(alert: &crate::watch::Alert, route: &str, private: bool) -> serde_json::Value {
-    let (title, body) = if private {
-        ("donut".to_owned(), "An agent needs you".to_owned())
-    } else {
-        let why = match alert.kind.as_deref() {
-            Some("permission") => "wants permission",
-            Some("question") => "has a question",
-            Some("auth") => "needs you to sign in",
-            _ => "is waiting for you",
-        };
-        (alert.name.clone(), format!("{} {why}", alert.name))
-    };
+    let (title, body) = alert_text(alert, private);
     json!({
         "aps": {
             "alert": {"title": title, "body": body},
@@ -155,6 +144,21 @@ pub fn payload(alert: &crate::watch::Alert, route: &str, private: bool) -> serde
         },
         "donut": {"route": route, "address": alert.address},
     })
+}
+
+/// The lock-screen title and body for one alert (APNs and FCM say the same thing).
+pub(crate) fn alert_text(alert: &crate::watch::Alert, private: bool) -> (String, String) {
+    if private {
+        ("donut".to_owned(), "An agent needs you".to_owned())
+    } else {
+        let why = match alert.kind.as_deref() {
+            Some("permission") => "wants permission",
+            Some("question") => "has a question",
+            Some("auth") => "needs you to sign in",
+            _ => "is waiting for you",
+        };
+        (alert.name.clone(), format!("{} {why}", alert.name))
+    }
 }
 
 #[cfg(test)]

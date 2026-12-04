@@ -4,6 +4,12 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Push (#31, docs/PUSH.md): Firebase Cloud Messaging is built in only when the Firebase project's
+// google-services.json is here. Without it the app builds, runs and tests the same, with
+// src/nofcm's do-nothing FcmBridge in place of src/fcm's, and never registers for push.
+val fcm = file("google-services.json").exists()
+if (fcm) apply(plugin = "com.google.gms.google-services")
+
 android {
     namespace = "dev.donut"
     compileSdk = 35
@@ -16,7 +22,10 @@ android {
         // UI tests (scripts/android-ui-tests.sh, docs/TESTING.md): the testsshd port, pin and
         // scenario arrive as instrumentation arguments.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("boolean", "FCM", fcm.toString())
+        manifestPlaceholders["fcmEnabled"] = fcm.toString()
     }
+    sourceSets["main"].java.srcDir(if (fcm) "src/fcm/java" else "src/nofcm/java")
     // BuildConfig.DEBUG gates the UI-test hooks (TestHooks.kt): a release build ignores them.
     buildFeatures { compose = true; buildConfig = true }
     testOptions { animationsDisabled = true }
@@ -38,6 +47,10 @@ dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.fragment:fragment-ktx:1.8.5")
     implementation("androidx.appcompat:appcompat:1.7.0")
+    if (fcm) {
+        implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+        implementation("com.google.firebase:firebase-messaging")
+    }
 
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.12.01"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")

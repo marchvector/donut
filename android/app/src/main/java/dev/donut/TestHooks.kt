@@ -17,12 +17,18 @@ object TestHooks {
     const val ALLOW_SCREENSHOTS = "DONUT_ALLOW_SCREENSHOTS"
     /** "1": forget the pinned focus agent, so one test's pin can't open every later launch on it. */
     const val CLEAR_FOCUS = "DONUT_TEST_CLEAR_FOCUS"
+    /** "1": don't ask for notification permission at launch (a system dialog over every test). */
+    const val NO_PUSH = "DONUT_NO_PUSH"
+    /** A stand-in FCM token, so a build without Firebase still registers with hosts (PushUITests). */
+    const val FCM_TOKEN = "DONUT_TEST_FCM_TOKEN"
 
     private fun flag(intent: Intent?, name: String) = BuildConfig.DEBUG && intent?.getStringExtra(name) == "1"
 
     fun noLock(intent: Intent?) = flag(intent, NO_LOCK)
     fun allowScreenshots(intent: Intent?) = flag(intent, ALLOW_SCREENSHOTS)
     fun clearFocus(intent: Intent?) = flag(intent, CLEAR_FOCUS)
+    fun noPush(intent: Intent?) = flag(intent, NO_PUSH)
+    fun fcmToken(intent: Intent?): String? = if (BuildConfig.DEBUG) intent?.getStringExtra(FCM_TOKEN) else null
 
     fun seedHosts(intent: Intent?): List<Host>? {
         if (!BuildConfig.DEBUG) return null

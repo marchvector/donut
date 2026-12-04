@@ -7,6 +7,8 @@ android/.gradle/
 android/build/
 android/app/build/
 android/local.properties
+# The Firebase project's app config (docs/PUSH.md): per developer, never committed.
+android/app/google-services.json
 android/app/src/main/jniLibs/
 android/app/src/main/java/uniffi/
 .DS_Store
