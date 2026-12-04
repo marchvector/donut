@@ -226,6 +226,15 @@
    "path": "notes.txt",
    "text": "sftp sandbox\n",
    "keep": true
+  },
+  {
+   "path": ".config/donut-documents/hello.txt",
+   "text": "hello from the donut documents provider\n"
+  },
+  {
+   "path": ".config/donut-documents/run.sh",
+   "text": "#!/bin/sh\necho donut\n",
+   "mode": "0751"
   }
  ],
  "git": {

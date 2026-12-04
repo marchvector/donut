@@ -9,5 +9,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Hosts' files in the system file picker (#37). Only the system (MANAGE_DOCUMENTS) talks
+             to it directly; other apps get the documents a person picks. -->
+        <provider android:name=".DonutDocumentsProvider" android:authorities="${applicationId}.documents"
+            android:exported="true" android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
     </application>
 </manifest>
