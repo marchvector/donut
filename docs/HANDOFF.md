@@ -37,11 +37,11 @@ under known gaps.
 ## Next, in order
 1. Review the two test-acceptance changes in dfee8f4 (contrast findings overridden when the
    screenshot's own pixels measure at least 4.5:1, and the notifier change) before landing.
-2. Android parity still missing (docs/TESTING.md, Android UI tests, known gaps): IPv6 fleet server,
-   symlink swap during save (deep links landed in #30, DeepLinkUITests; push is #31, real FCM
-   delivery waits on the Firebase project, #2920; enrolment QR through DONUT_QR_PASTE, #34), memory
-   warning, accessibility, soak, monkey, screenshot goldens, and tests for the `live`,
-   `multi-host`, `repos`, `*-hc` and `soak` scenarios.
+2. Android parity (#29): tests for every remaining scenario, the symlink swap, memory pressure,
+   accessibility, soak, screenshot goldens and `scripts/android-monkey.sh`; deep links (#30), push
+   (#31, real FCM delivery waits on the Firebase project, #2920), full-screen chat (#32), tablet
+   (#33), enrolment QR text entry (#34), sensitive copies (#35), share target (#36) and the
+   Documents provider (#37) are merged. Still missing: IPv6 fleet server, RTL.
 3. Goldens for the iPhone SE and iPad (the screenshot tests skip devices with no folder).
 4. Native hc attach (slice 8) still waits on the frame-layout spec (#2919).
 5. Collapse the stack into one PR against main once push access lands (#2921).

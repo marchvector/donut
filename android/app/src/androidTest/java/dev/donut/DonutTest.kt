@@ -42,6 +42,14 @@ abstract class DonutTest {
     /** The Mac's loopback as the emulator sees it. */
     val serverHost: String get() = args.getString("donutHost") ?: "10.0.2.2"
     val httpPort: Int get() = args.getString("donutHttpPort")?.toIntOrNull() ?: 8765
+    /**
+     * This scenario's testsshd sandbox: its absolute path on the Mac, which is also the SFTP
+     * home the app sees. The emulator can't touch the Mac's disk, so a test that changes the
+     * sandbox mid-test (the symlink swap) does it over its own SFTP connection under this path.
+     */
+    val sandbox: String? get() = args.getString("donutSandbox")?.takeIf { it.isNotEmpty() }
+    /** An instrumentation argument (scripts/android-ui-tests.sh passes them). */
+    fun arg(name: String): String? = args.getString(name)?.takeIf { it.isNotEmpty() }
     var activity: ActivityScenario<MainActivity>? = null
 
     /** The fleet manifest (tools/testsshd/fleet.sh): [{name, port, pin, presented, flags}]. */
@@ -300,6 +308,20 @@ abstract class DonutTest {
             reveal(row, 5_000)
         }
         fail("long-pressing $name never opened its peek sheet; screen: ${screen()}")
+    }
+
+    // ---- agent rows
+
+    /** An agent's row on the host screen (the merged ListItem: its name, then its state line). */
+    fun agentRow(name: String) = hasText(name) and hasClickAction()
+
+    /** The row's whole text ("builder working", "builder blocked · question"), or "" when it isn't composed. */
+    fun rowText(name: String): String = runCatching { textsOf(agentRow(name)).firstOrNull() }.getOrNull()?.trim() ?: ""
+
+    /** A shell command on the device as the shell user (font scale, trim memory, night mode). */
+    fun deviceShell(cmd: String): String {
+        val pfd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(cmd)
+        return android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
     }
 
     /** The host screen is live: Needs you and acme-eng-lead are listed. */

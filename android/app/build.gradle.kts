@@ -34,6 +34,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    // SnapshotDiff.kt is shared: the instrumentation tests compare screenshots with it, and the
+    // JVM unit tests (testDebugUnitTest, no device) test it. The screenshot goldens ship in the
+    // test APK's assets (src/androidTest/assets/goldens/<device>/).
+    sourceSets {
+        getByName("test").java.srcDir("src/sharedTest/java")
+        getByName("androidTest").java.srcDir("src/sharedTest/java")
+    }
 }
 
 dependencies {
@@ -62,4 +69,12 @@ dependencies {
     androidTestImplementation("androidx.test:core-ktx:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
+    // AccessibilityUITests: Google's Accessibility Test Framework (the checks behind Espresso's
+    // AccessibilityChecks), run over the window's accessibility tree.
+    androidTestImplementation("com.google.android.apps.common.testing.accessibility.framework:accessibility-test-framework:4.1.1")
+
+    // ATF needs Guava on the compile classpath (its own dependency on it is runtime-only).
+    androidTestImplementation("com.google.guava:guava:31.1-android")
+
+    testImplementation("junit:junit:4.13.2")
 }

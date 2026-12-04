@@ -44,6 +44,22 @@ object TestHooks {
     fun qrPaste(intent: Intent?) = flag(intent, QR_PASTE)
     fun testLocked(intent: Intent?) = flag(intent, TEST_LOCKED)
 
+    /**
+     * The memory-pressure probe (iOS MemoryWarningProbe): how many onTrimMemory calls the activity
+     * has had, and the last level, so the test can prove the system's trim reached the app before
+     * it checks that nothing was lost. Counted in DEBUG builds only.
+     */
+    @Volatile var trimMemoryCalls = 0
+        private set
+    @Volatile var lastTrimLevel = -1
+        private set
+
+    fun trimmed(level: Int) {
+        if (!BuildConfig.DEBUG) return
+        lastTrimLevel = level
+        trimMemoryCalls++
+    }
+
     fun seedHosts(intent: Intent?): List<Host>? {
         if (!BuildConfig.DEBUG) return null
         val s = intent?.getStringExtra(SEED_HOSTS) ?: return null
