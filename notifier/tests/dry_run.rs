@@ -30,8 +30,13 @@ struct Dir(PathBuf);
 
 impl Dir {
     fn new(tag: &str) -> Dir {
+        // A counter as well as the clock: the tests start on parallel threads within the same
+        // microsecond (macOS clock resolution), and two that shared a dir deleted each other's key
+        // and ssh socket, so one notifier watched the other test's testsshd.
+        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let k = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().subsec_nanos();
-        let p = std::env::temp_dir().join(format!("dn-{tag}-{}-{n}", std::process::id()));
+        let p = std::env::temp_dir().join(format!("dn-{tag}-{}-{k}-{n}", std::process::id()));
         std::fs::create_dir_all(&p).unwrap();
         Dir(p)
     }
