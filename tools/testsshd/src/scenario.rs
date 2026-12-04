@@ -33,6 +33,32 @@ fn now_ms() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64
 }
 
+/// This Mac's UTC offset in minutes right now. The simulators and the emulator take the Mac's
+/// time zone, and the apps sum spend by the device's local day (`donut_org::Window`), so a
+/// generated spend.json must key its days the same way.
+pub fn local_offset_min() -> i32 {
+    let t = (now_ms() / 1000) as libc::time_t;
+    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+    // SAFETY: localtime_r only writes the tm it is given.
+    if unsafe { libc::localtime_r(&t, &mut tm) }.is_null() {
+        return 0;
+    }
+    (tm.tm_gmtoff / 60) as i32
+}
+
+/// `{"$gen": "spend"}`: `tokens` a day for each member, on yesterday, today and tomorrow as days
+/// local to `offset_min` (so a 7-day view counts two of them, whatever the time of day).
+pub fn gen_spend(members: &[(String, u64)], now: i64, offset_min: i32) -> Value {
+    let mut out = Map::new();
+    for (i, (id, n)) in members.iter().enumerate() {
+        let days: Map<String, Value> = (-1..=1)
+            .map(|d| (donut_org::day_key(now + d * donut_org::DAY_MS, offset_min), json!({"input": n, "output": 0, "cacheRead": 0, "cacheWrite": 0})))
+            .collect();
+        out.insert(id.clone(), json!({"session": format!("00000000-0000-4000-8000-{:012}", i + 1), "days": days}));
+    }
+    json!({"v": 1, "at": "2026-12-02T10:00:00.000Z", "members": out, "cursors": {}})
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Error(pub String);
 
@@ -392,16 +418,11 @@ fn directive(o: &Map<String, Value>, dir: &Path, sandbox: &str, at: &str) -> Res
         "spend" => {
             only(&["$gen", "members"])?;
             let members = o.get("members").and_then(Value::as_object).ok_or_else(|| Error(format!("{at}: $gen spend needs members {{id: tokens a day}}")))?;
-            let now = now_ms();
-            let mut out = Map::new();
-            for (i, (id, n)) in members.iter().enumerate() {
-                let n = n.as_u64().ok_or_else(|| Error(format!("{at}.members.{id}: tokens a day, a whole number")))?;
-                let days: Map<String, Value> = (-1..=1)
-                    .map(|d| (donut_org::day_key(now + d * donut_org::DAY_MS, 0), json!({"input": n, "output": 0, "cacheRead": 0, "cacheWrite": 0})))
-                    .collect();
-                out.insert(id.clone(), json!({"session": format!("00000000-0000-4000-8000-{:012}", i + 1), "days": days}));
-            }
-            Ok(json!({"v": 1, "at": "2026-12-02T10:00:00.000Z", "members": out, "cursors": {}}))
+            let members = members
+                .iter()
+                .map(|(id, n)| Ok((id.clone(), n.as_u64().ok_or_else(|| Error(format!("{at}.members.{id}: tokens a day, a whole number")))?)))
+                .collect::<Result<Vec<_>, Error>>()?;
+            Ok(gen_spend(&members, now_ms(), local_offset_min()))
         }
         "deep-org" => {
             only(&["$gen", "depth"])?;

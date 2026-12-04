@@ -340,6 +340,26 @@ fn sandbox_placeholder_and_generators_expand() {
 }
 
 #[test]
+fn generated_spend_keys_the_devices_local_days() {
+    // 2026-12-04T01:30Z is still the 3rd in Los Angeles (UTC-8): the 7-day view there must count
+    // yesterday (the 2nd) and today (the 3rd). Keyed in UTC (the 3rd..5th) it counted only one.
+    let now = 1_796_347_800_000;
+    assert_eq!(donut_org::day_key(now, 0), "2026-12-04");
+    let doc = scenario::gen_spend(&[("m1".into(), 7)], now, -480);
+    let days: BTreeSet<&str> = doc["members"]["m1"]["days"].as_object().unwrap().keys().map(String::as_str).collect();
+    assert_eq!(days, BTreeSet::from(["2026-12-02", "2026-12-03", "2026-12-04"]));
+    let w = donut_org::Window::at(now, -480);
+    assert_eq!(w.today, "2026-12-03");
+    assert_eq!(w.week.iter().filter(|d| days.contains(d.as_str())).count(), 2);
+    // The offset testsshd uses is this Mac's, which the simulators and the emulator share.
+    let z = std::process::Command::new("date").arg("+%z").output().unwrap();
+    let z = String::from_utf8(z.stdout).unwrap();
+    let (sign, hm) = z.trim().split_at(1);
+    let mins = hm[..2].parse::<i32>().unwrap() * 60 + hm[2..].parse::<i32>().unwrap();
+    assert_eq!(scenario::local_offset_min(), if sign == "-" { -mins } else { mins });
+}
+
+#[test]
 fn a_fresh_start_only_wipes_its_own_sandboxes() {
     let root = tmp("wipe");
     std::fs::write(root.join("precious.txt"), "mine").unwrap();
