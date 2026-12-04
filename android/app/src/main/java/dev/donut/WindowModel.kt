@@ -87,20 +87,26 @@ class WindowModel(private val saved: SavedStateHandle, val sessions: SessionStor
         if (sessionId == null && current != null) openTerminal(current, t) else closeTerminal()
     }
 
-    /** The session on screen, if a terminal is. */
-    val onScreen: SessionStore.Session? get() = if (terminal == null) null else sessions.sessions.firstOrNull { it.id == sessionId }
+    /**
+     * The session on screen, if a terminal is. None while the files cover it (two panes: Files
+     * opened from the host beside a terminal), so Ctrl+Shift+W or Ctrl+Tab never act on a session
+     * the user cannot see.
+     */
+    val onScreen: SessionStore.Session? get() =
+        if (terminal == null || browsing) null else sessions.sessions.firstOrNull { it.id == sessionId }
 
     /** The host this window is "on": the terminal's, else the open one, else the only one. */
     val currentHostId: String? get() = onScreen?.host?.id ?: openId ?: hosts?.hosts?.singleOrNull()?.id
 
-    /** Bring a session up: in place when a terminal is on screen, else navigate to it. */
+    /**
+     * Bring a session up: in place when a terminal is up, else navigate to it. Either way it ends on
+     * screen: files covering the terminal give way, and the open host follows the session's.
+     */
     fun show(s: SessionStore.Session) {
         if (isLocked()) return
-        if (terminal == null) {
-            if (openId != s.host.id) openId = s.host.id
-            browsing = false
-            terminal = s.command ?: ""
-        }
+        if (openId != s.host.id) openId = s.host.id
+        browsing = false
+        if (terminal == null) terminal = s.command ?: ""
         sessionId = s.id
     }
 

@@ -71,6 +71,11 @@ fun CommandPalette(w: WindowModel, store: HostStore, hub: HubController?, hubHos
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { pickHighlighted() }),
                 )
+                // Inside the dialog: its content composes in the dialog's own window, a frame or so
+                // after the palette, and the requester is attached only once the field is. Asked from
+                // outside, the request failed and nothing had focus, so a hardware keyboard typed into
+                // nothing and the arrows, Enter and Escape never reached the field.
+                LaunchedEffect(focus) { focus.requestFocus() }
                 Spacer(Modifier.height(8.dp))
                 if (ranked.isEmpty()) Text("Nothing matches", Modifier.padding(8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 LazyColumn(state = list) {
@@ -87,7 +92,6 @@ fun CommandPalette(w: WindowModel, store: HostStore, hub: HubController?, hubHos
             }
         }
     }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }
 
 class PaletteItem(val id: String, val title: String, val subtitle: String, val run: () -> Unit)

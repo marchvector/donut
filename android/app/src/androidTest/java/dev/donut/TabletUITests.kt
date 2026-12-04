@@ -12,6 +12,8 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * Tablets and foldables (#33), the Android twin of ios/DonutUITests/IPadUITests.swift: two panes at
@@ -189,17 +191,104 @@ class TabletUITests : DonutTest() {
         waitTerminal("first-tab", 10_000)
     }
 
-    /** Ctrl+Shift+K opens the palette; typing ranks it (the core's paletteRank), Enter opens the top one. */
+    /** The window's sessions, open or not on screen (the model, not what the chips show). */
+    private fun sessionCount(): Int {
+        var n = -1
+        activity!!.onActivity { n = androidx.lifecycle.ViewModelProvider(it)[DonutModel::class.java].sessions.sessions.size }
+        return n
+    }
+
+    /** The phone's end of a forward to this Mac's web server carries its page. */
+    private fun assertTunnel(local: String, what: String) {
+        val body = runCatching {
+            val c = URL("http://127.0.0.1:$local/").openConnection() as HttpURLConnection
+            c.connectTimeout = 5_000; c.readTimeout = 10_000
+            c.inputStream.bufferedReader().use { it.readText() }
+        }.getOrElse { "$it" }
+        assertTrue("$what: $body", body.contains("donut tunnel ok"))
+    }
+
+    /**
+     * An open Port forwards, its forward live, survives fold and unfold (the screen moves between
+     * one pane and two and keeps its state, SSH and forwards) and a terminal opening beside it
+     * (the host's screen moves from the detail pane to the list pane).
+     */
+    @Test fun testFoldAndUnfoldKeepPortForwards() {
+        unfold()
+        openHost()
+        tapCell("Port forwards")
+        waitTag("forward.port", 10_000)
+        compose.onNodeWithTag("forward.port").performTextInput("$httpPort")
+        tapCell("Forward")
+        waitFor("no forward row", 15_000) { exists(hasText("localhost:", substring = true)) }
+        val row = textsOf(hasText("localhost:", substring = true)).first()
+        val local = Regex("localhost:(\\d+)").find(row)!!.groupValues[1]
+        assertTunnel(local, "the forward doesn't carry traffic")
+
+        fold()
+        waitTag("forward.port", 5_000)
+        assertTrue("folding lost the forward: ${screen()}", exists(hasText("localhost:$local", substring = true)))
+        assertTunnel(local, "folding stopped the forward")
+
+        unfold()
+        waitTag("forward.port", 5_000)
+        assertTrue("unfolding lost the forward: ${screen()}", exists(hasText("localhost:$local", substring = true)))
+        assertTrue("Port forwards isn't in the detail pane", inPane("localhost:$local", "pane.detail"))
+        assertTunnel(local, "unfolding stopped the forward")
+
+        // A shell opens beside it: the host's screen, Port forwards and all, moves to the list pane.
+        chord(KeyEvent.KEYCODE_T, ctrlShift)
+        waitTerminal("donut mosh ok")
+        waitFor("Port forwards didn't move beside the terminal: ${screen()}", 10_000) { inPane("localhost:$local", "pane.list") }
+        assertTunnel(local, "opening a terminal stopped the forward")
+    }
+
+    /**
+     * Two panes, a terminal up, Files opened from the host beside it: the files cover the
+     * terminal, so Ctrl+Shift+W must not close the session nobody can see, and Ctrl+Shift+1 brings
+     * that session back over the files.
+     */
+    @Test fun testShortcutsLeaveASessionHiddenByFilesAlone() {
+        unfold()
+        openShell()
+        typeInTerminal("hidden-shell\n")
+        waitTerminal("hidden-shell")
+        waitChips(1, "not one session")
+        waitFor("the host isn't beside the terminal", 10_000) { reveal(hasText("Files"), 5_000) && inPane("Files", "pane.list") }
+        tapCell("Files")
+        waitFor("Files didn't replace the terminal", 15_000) { terminalRect() == null }
+
+        chord(KeyEvent.KEYCODE_W, ctrlShift)
+        assertEquals("Ctrl+Shift+W closed the session hidden under Files", 1, sessionCount())
+        chord(KeyEvent.KEYCODE_TAB, ctrl)
+        assertEquals("Ctrl+Tab changed the sessions", 1, sessionCount())
+
+        chord(KeyEvent.KEYCODE_1, ctrlShift)
+        waitTerminal("hidden-shell", 10_000)
+        waitChips(1, "the session isn't back")
+        // On screen again, Ctrl+Shift+W is the session's to close.
+        chord(KeyEvent.KEYCODE_W, ctrlShift)
+        assertEquals("Ctrl+Shift+W didn't close the session on screen", 0, sessionCount())
+    }
+
+    /** Type into whatever has focus, as a hardware keyboard: nothing focused, nothing typed. */
+    private fun keys(text: String) { instrumentation.sendStringSync(text); compose.waitForIdle() }
+
+    /**
+     * Ctrl+Shift+K opens the palette with its field focused (typed keys, not a test's text input,
+     * which focuses the field itself); typing ranks it (the core's paletteRank), Enter opens the top one.
+     */
     @Test fun testCommandPaletteRanksAndOpens() {
         waitText(hostName, 10_000)
         chord(KeyEvent.KEYCODE_K, ctrlShift)
         waitTag("palette.query", 10_000)
-        compose.onNodeWithTag("palette.query").performTextInput("files")
-        waitFor("\"files\" didn't rank Files first", 5_000) {
+        keys("files")
+        waitFor("\"files\" didn't rank Files first (the field took no keys?): ${textsOf(hasTestTag("palette.query"))}", 5_000) {
             textsOf(hasTestTag("palette.item.0")).firstOrNull()?.trim()?.startsWith("Files on $hostName") == true
         }
         // A scattered match: "New shell on testsshd (dev)".
-        compose.onNodeWithTag("palette.query").performTextReplacement("nwshl")
+        repeat("files".length) { chord(KeyEvent.KEYCODE_DEL) }
+        keys("nwshl")
         waitFor("\"nwshl\" didn't rank New shell first", 5_000) {
             textsOf(hasTestTag("palette.item.0")).firstOrNull()?.trim()?.startsWith("New shell on $hostName") == true
         }
@@ -211,7 +300,7 @@ class TabletUITests : DonutTest() {
         // Meta+K brings it back with the open session first-class; Escape closes it.
         chord(KeyEvent.KEYCODE_K, metaKey)
         waitTag("palette.query", 10_000)
-        compose.onNodeWithTag("palette.query").performTextInput("switch")
+        keys("switch")
         waitFor("the open session isn't in the palette", 5_000) {
             textsOf(hasTestTag("palette.item.0")).firstOrNull()?.trim()?.startsWith("Switch to") == true
         }

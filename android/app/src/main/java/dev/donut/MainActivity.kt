@@ -133,30 +133,64 @@ class MainActivity : FragmentActivity() {
                     lifecycle.addObserver(o)
                     onDispose { lifecycle.removeObserver(o) }
                 }
+                val screens = rememberScreens(w, store, current)
                 val config = LocalConfiguration.current
-                if (isWide(config.screenWidthDp, config.screenHeightDp)) TwoPanes(w, store, current, hub)
-                else OnePane(w, store, current, hub)
+                if (isWide(config.screenWidthDp, config.screenHeightDp)) TwoPanes(w, current, hub, screens)
+                else OnePane(w, current, hub, screens)
                 if (w.paletteOpen) CommandPalette(w, store, hub, hubHost?.id) { w.paletteOpen = false }
             }
         }
     }
 }
 
+/**
+ * The screens that remember things (an open Port forwards with its SSH and forwards, Voice, Peek or
+ * Chat over the host, the files' connection, folder and an unsaved edit, the fleet's feeds, a host
+ * being edited), each made once above the layout. One pane or two place them, and a fold, an
+ * unfold, a resize across the two-pane line or a terminal opening beside the host moves a screen
+ * from one place to another; as movable content it keeps its state on the way instead of being
+ * torn down and built again. Each is placed at most once per layout. The host's and the files'
+ * start over for another host, as a screen for a new host would.
+ */
+private class Screens(
+    val hosts: @Composable (selected: String?) -> Unit,
+    val host: @Composable (Host, HubController) -> Unit,
+    val files: @Composable (Host) -> Unit,
+    val fleet: @Composable (onBack: () -> Unit) -> Unit,
+)
+
+@Composable
+private fun rememberScreens(w: WindowModel, store: HostStore, current: Host?): Screens {
+    val hosts = remember(store) {
+        movableContentOf { selected: String? -> HostsScreen(store, selected = selected, onFleet = { w.openFleet() }) { w.openHost(it.id) } }
+    }
+    val host = remember(current?.id) {
+        movableContentOf { h: Host, hub: HubController ->
+            HostScreen(h, hub, onPin = { store.setPin(h.id, it) }, onOpen = { cmd -> w.openTerminal(h, cmd) },
+                onFiles = { w.browsing = true }, onBack = { w.closeHost() })
+        }
+    }
+    val files = remember(current?.id) { movableContentOf { h: Host -> FilesScreen(h) { w.browsing = false } } }
+    val fleet = remember(store) {
+        movableContentOf { onBack: () -> Unit -> FleetScreen(store, onAttach = { h, cmd -> w.openTerminal(h, cmd) }, onBack = onBack) }
+    }
+    return remember(hosts, host, files, fleet) { Screens(hosts, host, files, fleet) }
+}
+
 /** A phone (or a narrow window): one screen at a time. */
 @Composable
-private fun OnePane(w: WindowModel, store: HostStore, current: Host?, hub: HubController?) {
+private fun OnePane(w: WindowModel, current: Host?, hub: HubController?, screens: Screens) {
     when {
-        w.fleet && current == null -> FleetScreen(store, onAttach = { h, cmd -> w.openTerminal(h, cmd) }, onBack = { w.fleet = false })
-        current == null -> HostsScreen(store, onFleet = { w.openFleet() }) { w.openHost(it.id) }
-        w.browsing -> FilesScreen(current) { w.browsing = false }
+        w.fleet && current == null -> screens.fleet { w.fleet = false }
+        current == null -> screens.hosts(null)
+        w.browsing -> screens.files(current)
         w.terminal != null -> {
             BackHandler { w.closeTerminal() }
             TerminalPane(w, current)
         }
         else -> {
             BackHandler { w.closeHost() }
-            if (hub != null) HostScreen(current, hub, onPin = { store.setPin(current.id, it) },
-                onOpen = { cmd -> w.openTerminal(current, cmd) }, onFiles = { w.browsing = true }, onBack = { w.closeHost() })
+            if (hub != null) screens.host(current, hub)
         }
     }
 }
@@ -167,16 +201,13 @@ private fun OnePane(w: WindowModel, store: HostStore, current: Host?, hub: HubCo
  * files are up, the host's agents (or the fleet) sit beside them, so another agent is one tap away.
  */
 @Composable
-private fun TwoPanes(w: WindowModel, store: HostStore, current: Host?, hub: HubController?) {
+private fun TwoPanes(w: WindowModel, current: Host?, hub: HubController?, screens: Screens) {
     Row(Modifier.fillMaxSize()) {
         Box(Modifier.width(360.dp).fillMaxHeight().testTag("pane.list")) {
             when {
-                w.fleet -> FleetScreen(store, onAttach = { h, cmd -> w.openTerminal(h, cmd) },
-                    onBack = { w.fleet = false; if (w.terminal == null) w.closeHost() })
-                current != null && hub != null && (w.terminal != null || w.browsing) ->
-                    HostScreen(current, hub, onPin = { store.setPin(current.id, it) },
-                        onOpen = { cmd -> w.openTerminal(current, cmd) }, onFiles = { w.browsing = true }, onBack = { w.closeHost() })
-                else -> HostsScreen(store, selected = current?.id, onFleet = { w.openFleet() }) { w.openHost(it.id) }
+                w.fleet -> screens.fleet { w.fleet = false; if (w.terminal == null) w.closeHost() }
+                current != null && hub != null && (w.terminal != null || w.browsing) -> screens.host(current, hub)
+                else -> screens.hosts(current?.id)
             }
         }
         VerticalDivider()
@@ -186,15 +217,14 @@ private fun TwoPanes(w: WindowModel, store: HostStore, current: Host?, hub: HubC
                     Text(if (w.fleet) "Pick an agent" else "Pick a host", style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                w.browsing -> FilesScreen(current) { w.browsing = false }
+                w.browsing -> screens.files(current)
                 w.terminal != null -> {
                     BackHandler { w.closeTerminal() }
                     TerminalPane(w, current)
                 }
                 else -> {
                     BackHandler { w.closeHost() }
-                    if (hub != null) HostScreen(current, hub, onPin = { store.setPin(current.id, it) },
-                        onOpen = { cmd -> w.openTerminal(current, cmd) }, onFiles = { w.browsing = true }, onBack = { w.closeHost() })
+                    if (hub != null) screens.host(current, hub)
                 }
             }
         }
