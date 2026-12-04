@@ -5,6 +5,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.test.core.app.ApplicationProvider
@@ -77,6 +78,79 @@ class PushUITests : DonutTest() {
         tapNotification(message())
         waitTag("chat.screen", 20_000)
         waitText(transcriptLine, 20_000)
+    }
+
+    // A second saved host on the same testsshd, so a tap can cross from one open host to another.
+    private val betaId = "66666666-7777-8888-9999-000000000000"
+    private val betaName = "testsshd (beta)"
+
+    private fun launchTwoHosts() {
+        val args = InstrumentationRegistry.getArguments()
+        val port = requireNotNull(args.getString("donutPort")).toInt()
+        val pin = args.getString("donutPin")
+        launch(JSONArray().put(hostJson(port = port, pin = pin))
+            .put(hostJson(name = betaName, port = port, pin = pin, id = betaId)).toString())
+    }
+
+    private val changesTitle = hasText("Changes · ", substring = true)
+
+    /** Open acme-eng-lead's Changes (through its peek sheet) on the host that is open. */
+    private fun openChanges() {
+        assertHubLive()
+        peek("acme-eng-lead")
+        tap(hasText("Changes") and hasClickAction(), "Changes chip")
+        waitFor("Changes never opened") { exists(changesTitle) }
+    }
+
+    /**
+     * Changes open on one host, then a tap for another: the chat shows, on the tapped host's hub,
+     * and nothing of the first host's screen comes back once the chat is left.
+     */
+    @Test fun testTapForAnotherHostReplacesItsOpenChanges() {
+        launchTwoHosts()
+        openHost(betaName)
+        openChanges()
+        tapNotification(message(route = hostId))
+        waitTag("chat.screen", 20_000)
+        waitText(transcriptLine, 20_000)
+        assertFalse("the other host's Changes is still showing", exists(changesTitle))
+        back()
+        waitGone(hasTestTag("chat.screen"), "back didn't leave the chat")
+        assertHubLive()
+        assertFalse("the other host's Changes came back", exists(changesTitle))
+        assertFalse("the tapped host isn't the one open", exists(hasText(betaName)))
+        assertTrue("the tapped host isn't the one open", exists(hasText(hostName)))
+    }
+
+    /** A peek sheet open on one host doesn't come back over another host the tap opened. */
+    @Test fun testTapForAnotherHostDropsItsPeek() {
+        launchTwoHosts()
+        openHost(betaName)
+        assertHubLive()
+        peek("acme-eng-lead")
+        tapNotification(message(route = hostId))
+        waitTag("chat.screen", 20_000)
+        waitText(transcriptLine, 20_000)
+        back()
+        waitGone(hasTestTag("chat.screen"), "back didn't leave the chat")
+        assertHubLive()
+        assertFalse("the other host's peek sheet came back", exists(hasTestTag("peek.sheet")))
+        assertTrue("the tapped host isn't the one open", exists(hasText(hostName)))
+    }
+
+    /** On the same host, an open Changes doesn't hide the chat a tap opens (nor does a second tap). */
+    @Test fun testTapOverOpenChangesOnTheSameHostShowsTheChat() {
+        openHost()
+        openChanges()
+        tapNotification(message())
+        waitTag("chat.screen", 20_000)
+        assertFalse("Changes still hides the chat", exists(changesTitle))
+        // Changes from the chat, then a tap for that same agent again: the chat comes back.
+        tapTag("chat.changes")
+        waitFor("Changes never opened from the chat") { exists(changesTitle) }
+        tapNotification(message())
+        waitTag("chat.screen", 20_000)
+        assertFalse("a second tap left Changes over the chat", exists(changesTitle))
     }
 
     /** The phone deleted the host, but its notifier still has the token: the tap opens nothing. */

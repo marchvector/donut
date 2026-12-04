@@ -118,6 +118,8 @@ class MainActivity : FragmentActivity() {
                 var fleet by rememberSaveable { mutableStateOf(false) }
                 // The agent whose chat is open over its host (a push's tap).
                 var chat by rememberSaveable { mutableStateOf<String?>(null) }
+                // Counts taps, so a tap for the chat that is already open still brings it to the front.
+                var chatTap by rememberSaveable { mutableStateOf(0) }
                 // A push's tap: only a saved, pinned host's id and a valid address open anything,
                 // and only once unlocked (this is the unlocked branch).
                 LaunchedEffect(pushTap) {
@@ -125,7 +127,7 @@ class MainActivity : FragmentActivity() {
                     pushTap = null
                     val (id, addr) = Push.target(route, address, store.hosts) ?: return@LaunchedEffect
                     fleet = false; browsing = false; terminal = null
-                    openId = id; chat = addr
+                    openId = id; chat = addr; chatTap++
                 }
                 val current = store.hosts.firstOrNull { it.id == openId }
                 // The open host's hc dashboard lives as long as the host is open, not just while its
@@ -159,9 +161,14 @@ class MainActivity : FragmentActivity() {
                     }
                     else -> {
                         BackHandler { openId = null; chat = null }
-                        if (hub != null) HostScreen(current, hub, onPin = { store.setPin(current.id, it) },
-                            onOpen = { cmd -> terminal = cmd ?: "" }, onFiles = { browsing = true }, onBack = { openId = null; chat = null },
-                            chat = chat, onChatClosed = { chat = null })
+                        // Keyed by host: a push's tap switches straight from one open host to another,
+                        // and none of one host's screen state (an open Changes, Voice or peek of its
+                        // agents) may carry over to the next one's hub.
+                        if (hub != null) key(current.id) {
+                            HostScreen(current, hub, onPin = { store.setPin(current.id, it) },
+                                onOpen = { cmd -> terminal = cmd ?: "" }, onFiles = { browsing = true }, onBack = { openId = null; chat = null },
+                                chat = chat, chatTap = chatTap, onChatClosed = { chat = null })
+                        }
                     }
                 }
             }

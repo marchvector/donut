@@ -23,22 +23,27 @@ import uniffi.donut_ffi.AgentRow
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: (command: String?) -> Unit, onFiles: () -> Unit, onBack: () -> Unit,
-               chat: String? = null, onChatClosed: () -> Unit = {}) {
+               chat: String? = null, chatTap: Int = 0, onChatClosed: () -> Unit = {}) {
     var showCompany by remember { mutableStateOf(false) }
     var showForwards by remember { mutableStateOf(false) }
     var showLayouts by remember { mutableStateOf(false) }
     var showFocus by remember { mutableStateOf(FocusPins.takeOpenFocus(host.id)) }
     var showStart by remember { mutableStateOf(false) }
     var showSpend by remember { mutableStateOf(false) }
-    // A push's tap opens the chat over whatever this host was showing.
-    LaunchedEffect(chat) {
-        if (chat != null) { showCompany = false; showForwards = false; showLayouts = false; showFocus = false; showStart = false; showSpend = false }
-    }
-    if (showForwards) { ForwardsScreen(host) { showForwards = false }; return }
-    val scope = rememberCoroutineScope()
     var peeking by remember { mutableStateOf<AgentRow?>(null) }
     var voicing by remember { mutableStateOf<AgentRow?>(null) }
     var changesOf by remember { mutableStateOf<AgentRow?>(null) }
+    // A push's tap opens the chat over whatever this host was showing, including an agent's
+    // Changes, Voice or peek sheet: left open, those hide the chat or come back over it. Keyed by
+    // the tap too, so a second tap for the agent whose chat is already open still clears them.
+    LaunchedEffect(chat, chatTap) {
+        if (chat != null) {
+            showCompany = false; showForwards = false; showLayouts = false; showFocus = false; showStart = false; showSpend = false
+            changesOf = null; voicing = null; peeking = null
+        }
+    }
+    if (showForwards) { ForwardsScreen(host) { showForwards = false }; return }
+    val scope = rememberCoroutineScope()
     if (showCompany) {
         CompanyScreen(hub, onAttach = { onOpen(hub.attachCommand(it)) }, onBack = { showCompany = false })
         return
