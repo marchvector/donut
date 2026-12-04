@@ -229,7 +229,13 @@ async fn a_restart_mid_session_recovers_quickly_with_the_new_addresses() {
     assert!(blocked, "builder never showed its post-restart question; statuses: {:?}", watch.problems());
     // Restart at 6.1 s, question at 6.7 s: allow the first retry's second and some slack.
     assert!(took < Duration::from_millis(6100 + 2500), "back only {took:?} after subscribing (restart at 6.1 s)");
-    assert!(!watch.problems().is_empty(), "the restart was reported while it lasted");
+    // The two gaps (0.7 s, 2.7 s) report problems of their own; the restart's must be a new
+    // one, after them: hc's channel ending, not a gap.
+    let statuses = watch.statuses.lock().unwrap().clone();
+    let (early, late): (Vec<_>, Vec<_>) = statuses.iter().filter_map(|(at, p)| Some((*at, p.clone()?))).partition(|(at, _)| *at < t0 + Duration::from_millis(4500));
+    let gaps = early.iter().filter(|(_, p)| p == "hc event gap; resubscribing").count();
+    assert_eq!(gaps, 2, "the two gaps before the restart: {early:?}");
+    assert_eq!(late.first().map(|(_, p)| p.as_str()), Some("hc events channel closed"), "the restart was reported: {late:?}");
     assert!(until(2.0, || watch.healthy_now()).await, "the hub still reports trouble: {:?}", watch.problems());
     let agents = hub.agents();
     assert_eq!(row(&agents, "builder").map(|a| a.address.as_str()), Some("t2"), "builder's new address");
@@ -271,8 +277,18 @@ fn screen(t: &TerminalSession) -> String {
     t.text().join("\n")
 }
 
+/// mosh-server is required: a missing one fails the test rather than passing it unrun, unless
+/// DONUT_ALLOW_NO_MOSH=1 says skipping is intended (a machine that can't install mosh).
 fn have_mosh() -> bool {
-    Command::new("mosh-server").arg("--version").output().is_ok()
+    if Command::new("mosh-server").arg("--version").output().is_ok() {
+        return true;
+    }
+    assert!(
+        std::env::var_os("DONUT_ALLOW_NO_MOSH").is_some(),
+        "mosh-server is not installed: brew install mosh, or set DONUT_ALLOW_NO_MOSH=1 to skip the mosh tests"
+    );
+    eprintln!("mosh-server not installed; skipping (DONUT_ALLOW_NO_MOSH=1)");
+    false
 }
 
 /// doomed (t1) is removed at 2 s (12 s at speed 6) while its terminal is open over SSH; the

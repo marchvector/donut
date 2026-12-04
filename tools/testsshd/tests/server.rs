@@ -86,8 +86,14 @@ async fn drop_after_kills_the_connection() {
     let s = start("flaky", &["--drop-after", "1"]);
     let ssh = s.connect().await.unwrap();
     assert_eq!(ssh.exec("uname").await.unwrap().exit_status, Some(0));
-    tokio::time::sleep(Duration::from_millis(1600)).await;
-    assert!(ssh.exec("uname").await.is_err() || ssh.is_closed(), "still connected after --drop-after 1");
+    // Cut after 1 s: poll for the close (a loaded machine may take longer than any fixed sleep),
+    // within a deadline well past it.
+    let end = tokio::time::Instant::now() + Duration::from_secs(10);
+    while !ssh.is_closed() {
+        assert!(tokio::time::Instant::now() < end, "still connected 10 s after --drop-after 1");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert!(ssh.exec("uname").await.is_err(), "a dropped connection still runs commands");
     // New connections are accepted (and dropped again later).
     let again = s.connect().await.expect("reconnects");
     assert_eq!(again.exec("uname").await.unwrap().exit_status, Some(0));
@@ -195,8 +201,18 @@ async fn repos_scenario_answers_git_and_diffs_for_real_and_nothing_else() {
     assert!(!marker.exists(), "testsshd ran an arbitrary command");
 }
 
+/// mosh-server is required: a missing one fails the test rather than passing it unrun, unless
+/// DONUT_ALLOW_NO_MOSH=1 says skipping is intended (a machine that can't install mosh).
 fn have_mosh() -> bool {
-    Command::new("mosh-server").arg("--version").output().is_ok()
+    if Command::new("mosh-server").arg("--version").output().is_ok() {
+        return true;
+    }
+    assert!(
+        std::env::var_os("DONUT_ALLOW_NO_MOSH").is_some(),
+        "mosh-server is not installed: brew install mosh, or set DONUT_ALLOW_NO_MOSH=1 to skip the mosh tests"
+    );
+    eprintln!("mosh-server not installed; skipping (DONUT_ALLOW_NO_MOSH=1)");
+    false
 }
 
 async fn mosh_banner(s: &Server, secs: u64) -> Option<String> {
@@ -262,4 +278,147 @@ async fn hostile_mosh_floods_on_resize() {
         }
     }
     panic!("no resize flood; screen: {:?}", term.text());
+}
+
+/// The real timeline player (sleep_until timing, timeline_speed, dropped events, heartbeats, raw
+/// lines, restarts ending hc's channels) against a shipped scenario's `gaps_at_ms`,
+/// `blocked_at_ms` and `restart_at_ms`, as a client subscribed with donut_hc::Table sees them.
+/// Each received line is matched to the timeline step that sent it (in order; an event's seq is
+/// checked against the step's), so the facts are compared at the scenario's own times.
+async fn play_shipped(spec: &str, speed: f64) {
+    use donut_hc::{Applied, Message, Table};
+    use donut_testsshd::scenario::{load, StepKind};
+    use std::collections::BTreeSet;
+    let sc = load(spec, &tmp("play-load")).unwrap();
+    let h = sc.hc.as_ref().unwrap();
+    // What the player sends, in order: (at_ms, expected seq for an event, restart?).
+    let mut seq = h.seq;
+    let mut sent: Vec<(u64, Option<u64>, bool)> = Vec::new();
+    for st in &h.timeline {
+        match &st.what {
+            StepKind::Event { drop, .. } => {
+                seq += 1;
+                if !drop {
+                    sent.push((st.at_ms, Some(seq), false));
+                }
+            }
+            StepKind::Restart { seq: first, .. } => {
+                seq = first - 1;
+                sent.push((st.at_ms, None, true));
+            }
+            StepKind::Heartbeat | StepKind::Raw(_) => sent.push((st.at_ms, None, false)),
+        }
+    }
+    let total = h.timeline.last().map_or(0, |s| s.at_ms);
+    let speed_s = speed.to_string();
+    let s = start(&format!("play-{}", spec.replace('#', "-")), &["--scenario", spec, "--timeline-speed", &speed_s]);
+    let ssh = s.connect().await.unwrap();
+    let subscribe = |hc: &donut_ssh::Pty, id: u64| hc.write(format!("{}\n", donut_hc::request(id, "events.subscribe", json!({}))).into_bytes()).unwrap();
+    let mut hc = ssh.open_stream(&donut_hc::connect_command()).await.unwrap();
+    let t0 = tokio::time::Instant::now();
+    subscribe(&hc, 1);
+    let (mut table, mut id, mut awaiting) = (Table::default(), 1, true);
+    let (mut next, mut gaps, mut restarts) = (0usize, Vec::new(), Vec::new());
+    let mut blocked_after: Vec<(u64, BTreeSet<String>)> = Vec::new();
+    let blocked = |t: &Table| -> BTreeSet<String> {
+        t.terminals.values().filter(|x| x.status.as_ref().is_some_and(|s| s.state == "blocked")).map(|x| x.address.clone()).collect()
+    };
+    let end = t0 + Duration::from_secs_f64(total as f64 / 1000.0 / speed + 10.0);
+    let mut buf = Vec::new();
+    while next < sent.len() || awaiting {
+        let ev = tokio::time::timeout_at(end, hc.recv()).await.unwrap_or_else(|_| panic!("{spec}: timed out at step {next}/{}", sent.len()));
+        let data = match ev {
+            PtyEvent::Data(d) => d,
+            PtyEvent::Exit(_) => continue,
+            PtyEvent::Closed => {
+                // Only a restart ends hc's channel; the client opens a new one and subscribes.
+                let (at, _, restart) = *sent.get(next).unwrap_or_else(|| panic!("{spec}: hc ended after the last step"));
+                assert!(restart, "{spec}: hc's channel ended at step {next} ({at} ms), not at a restart");
+                restarts.push(at);
+                next += 1;
+                hc = ssh.open_stream(&donut_hc::connect_command()).await.unwrap();
+                id += 1;
+                subscribe(&hc, id);
+                awaiting = true;
+                buf.clear();
+                continue;
+            }
+        };
+        buf.extend(data);
+        while let Some(nl) = buf.iter().position(|&b| b == b'\n') {
+            let line: Vec<u8> = buf.drain(..=nl).collect();
+            let line = String::from_utf8_lossy(&line).trim().to_owned();
+            let Ok(v) = serde_json::from_str::<Value>(&line) else { continue };
+            if v.get("id").is_some() && v.get("method").is_none() {
+                // The subscribe's snapshot.
+                let r = &v["result"];
+                table.snapshot(r["seq"].as_u64().unwrap(), r["terminals"].as_array().unwrap());
+                awaiting = false;
+                if let Some(last) = blocked_after.last_mut() {
+                    last.1 = blocked(&table);
+                }
+                continue;
+            }
+            let (at, want_seq, restart) = *sent.get(next).unwrap_or_else(|| panic!("{spec}: an extra line after the last step: {line}"));
+            assert!(!restart, "{spec}: a line arrived where the restart should end the channel: {line}");
+            next += 1;
+            let scenario_ms = t0.elapsed().as_secs_f64() * 1000.0 * speed;
+            assert!(scenario_ms + 50.0 >= at as f64, "{spec}: step at {at} ms sent early, at {scenario_ms:.0} ms");
+            assert!(scenario_ms <= at as f64 + 2000.0 * speed, "{spec}: step at {at} ms sent late, at {scenario_ms:.0} ms");
+            if let Some(w) = want_seq {
+                assert_eq!(v["params"]["seq"].as_u64(), Some(w), "{spec}: the event at {at} ms: {line}");
+            }
+            if !awaiting {
+                if let Ok(m) = donut_hc::parse_line(&line) {
+                    if matches!(m, Message::Response { .. }) {
+                        continue;
+                    }
+                    if table.apply(&m) == Applied::NeedsSnapshot {
+                        gaps.push(at);
+                        id += 1;
+                        subscribe(&hc, id);
+                        awaiting = true;
+                    }
+                }
+            }
+            blocked_after.push((at, blocked(&table)));
+        }
+    }
+    let want_gaps: Vec<u64> = sc.expect["gaps_at_ms"].as_array().map(|a| a.iter().map(|v| v.as_u64().unwrap()).collect()).unwrap_or_default();
+    assert_eq!(gaps, want_gaps, "{spec}: where the running testsshd's timeline makes the client re-subscribe");
+    let want_restarts: Vec<u64> = sc.expect["restart_at_ms"].as_u64().into_iter().collect();
+    assert_eq!(restarts, want_restarts, "{spec}: restarts");
+    for (cp, want) in sc.expect["blocked_at_ms"].as_object().into_iter().flatten() {
+        let cp: u64 = cp.parse().unwrap();
+        let want: BTreeSet<String> = want.as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_owned()).collect();
+        let initial = {
+            let mut t = Table::default();
+            t.snapshot(h.seq, &h.terminals);
+            blocked(&t)
+        };
+        let got = blocked_after.iter().rev().find(|(at, _)| *at < cp).map(|(_, b)| b.clone()).unwrap_or(initial);
+        assert_eq!(got, want, "{spec}: blocked at {cp} ms");
+    }
+    drop(hc);
+    ssh.close().await;
+}
+
+#[tokio::test]
+async fn the_running_player_keeps_live_gap_and_blocked_promises() {
+    play_shipped("live", 4.0).await;
+}
+
+#[tokio::test]
+async fn the_running_player_keeps_restart_promises() {
+    play_shipped("restart", 2.0).await;
+}
+
+#[tokio::test]
+async fn the_running_player_keeps_future_hc_promises() {
+    play_shipped("future-hc", 1.0).await;
+}
+
+#[tokio::test]
+async fn the_running_player_keeps_default_promises() {
+    play_shipped("default", 1.0).await;
 }

@@ -40,6 +40,8 @@ struct Server {
     port: u16,
     pin: String,
     sandbox: PathBuf,
+    /// testsshd's stderr: the fake hc logs every terminal.send / terminal.keys it receives here.
+    log: PathBuf,
 }
 
 impl Drop for Server {
@@ -47,6 +49,7 @@ impl Drop for Server {
         let _ = self.child.kill();
         let _ = self.child.wait();
         let _ = std::fs::remove_dir_all(&self.sandbox);
+        let _ = std::fs::remove_file(&self.log);
     }
 }
 
@@ -57,10 +60,11 @@ fn tmp(tag: &str) -> PathBuf {
 
 fn hostile(tag: &str) -> Server {
     let sandbox = tmp(tag);
+    let log = sandbox.with_extension("stderr.log");
     let mut child = Command::new(env!("CARGO_BIN_EXE_donut-testsshd"))
         .args(["--port", "0", "--scenario", "hostile", "--sandbox", sandbox.to_str().unwrap()])
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(std::fs::File::create(&log).unwrap())
         .spawn()
         .unwrap();
     let mut lines = std::io::BufReader::new(child.stdout.take().unwrap()).lines();
@@ -77,10 +81,24 @@ fn hostile(tag: &str) -> Server {
     }
     assert!(port != 0 && !pin.is_empty(), "testsshd --scenario hostile did not start");
     std::thread::spawn(move || for _ in lines {});
-    Server { child, port, pin, sandbox: std::fs::canonicalize(&sandbox).unwrap() }
+    Server { child, port, pin, sandbox: std::fs::canonicalize(&sandbox).unwrap(), log }
 }
 
 impl Server {
+    /// The terminal.send / terminal.keys requests the fake hc received, as `(method, address)`.
+    fn sends(&self) -> Vec<(String, String)> {
+        std::fs::read_to_string(&self.log)
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|l| {
+                let mut w = l.splitn(3, ' ');
+                let m = w.next()?;
+                let a = w.next()?;
+                (m == "terminal.send" || m == "terminal.keys").then(|| (m.to_owned(), a.trim_matches('"').to_owned()))
+            })
+            .collect()
+    }
+
     async fn ssh(&self) -> Arc<SshSession> {
         let mut b = [9u8; 32];
         b[0] = 1;
@@ -168,8 +186,18 @@ async fn planted_and_misshaped_prompts_get_no_one_tap_answers() {
         assert_eq!(p, None, "{a}: an unsure prompt must offer no buttons, only Open terminal");
         // Even a forged fingerprint for a lasting option is refused before any key is sent.
         let e = within(10, "answer_prompt", hub.answer_prompt(a.into(), "forged".into(), 1, true)).await.expect_err("answered a hostile prompt");
-        assert!(!message(e).is_empty());
+        assert_eq!(message(e), DonutError::Network { detail: donut_hc::prompt::Refusal::NoPrompt.to_string() }.to_string(), "{a}: refused as unsure");
     }
+    // A control send proves the log records what the fake hc receives; then nothing may have
+    // reached t6, t7 or t8.
+    within(10, "send_reply", hub.send_reply("t4".into(), "control".into(), false)).await.expect("a reply to a working agent is sent");
+    let end = Instant::now() + Duration::from_secs(5);
+    while !s.sends().iter().any(|(_, a)| a == "t4") {
+        assert!(Instant::now() < end, "testsshd's log never showed the control send: {:?}", s.sends());
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let leaked: Vec<_> = s.sends().into_iter().filter(|(_, a)| ["t6", "t7", "t8"].contains(&a.as_str())).collect();
+    assert!(leaked.is_empty(), "keys reached a hostile prompt: {leaked:?}");
     // The planted "Do you want to proceed?" sits inside a command; no option may come from it.
     assert!(hub.read_prompt("t1; rm -rf ~".into()).await.is_err(), "a shell-unsafe address is refused");
     // Screens with OSC 52, OSC 8 and OSC 0 reach cards as text only.

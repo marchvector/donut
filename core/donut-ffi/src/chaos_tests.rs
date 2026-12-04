@@ -30,12 +30,18 @@ impl TerminalObserver for Obs {
     }
 }
 
+/// mosh-server is required: a missing one fails the test rather than passing it unrun, unless
+/// DONUT_ALLOW_NO_MOSH=1 says skipping is intended (a machine that can't install mosh).
 fn have_mosh() -> bool {
-    let ok = std::process::Command::new("mosh-server").arg("--version").output().is_ok();
-    if !ok {
-        eprintln!("mosh-server not installed; skipping");
+    if std::process::Command::new("mosh-server").arg("--version").output().is_ok() {
+        return true;
     }
-    ok
+    assert!(
+        std::env::var_os("DONUT_ALLOW_NO_MOSH").is_some(),
+        "mosh-server is not installed: brew install mosh, or set DONUT_ALLOW_NO_MOSH=1 to skip the mosh tests"
+    );
+    eprintln!("mosh-server not installed; skipping (DONUT_ALLOW_NO_MOSH=1)");
+    false
 }
 
 /// A mosh-server running `program`, a relay with `profile` in front of it, and the app's session

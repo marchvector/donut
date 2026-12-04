@@ -55,6 +55,16 @@ fn exp<'a>(sc: &'a Scenario, k: &str) -> Option<&'a Value> {
     sc.expect.get(k)
 }
 
+/// The `expect` keys [`check`] verifies, plus those other tests read (named beside them). Any other
+/// key is a typo or an unchecked promise, and fails.
+const CHECKED_KEYS: &[&str] = &[
+    "hc", "agents", "blocked", "terminals", "churn_events", "host", "handshake", "one_tap", "no_one_tap", "lasting",
+    "user_layouts", "teams", "members", "companies", "max_depth", "teams_depth", "spend", "repos", "dirty",
+    "blocked_at_ms", "gaps_at_ms", "restart_at_ms", "removed_at_ms", "finished_at_ms", "finished",
+];
+/// Read by `scale_and_restart_scenarios_hold_what_they_promise`.
+const READ_ELSEWHERE: &[&str] = &["renumbered"];
+
 /// The app's readers over one scenario; panics with the scenario's name on a broken promise.
 fn check(spec: &str) {
     let root = tmp(&spec.replace('#', "-"));
@@ -66,9 +76,42 @@ fn check(spec: &str) {
     let terms = terminals(&sc);
     let tab = table(&sc);
 
+    let keys = sc.expect.as_object().unwrap_or_else(|| panic!("{name}: expect must be an object"));
+    for k in keys.keys() {
+        assert!(CHECKED_KEYS.contains(&k.as_str()) || READ_ELSEWHERE.contains(&k.as_str()), "{name}: expect.{k} is checked by nothing (a typo?)");
+    }
+    assert!(!keys.is_empty(), "{name}: a scenario promises something (expect is empty)");
+
     // hc: the table, blocked agents, and the one-tap prompt parser over every screen.
     if let Some(n) = exp(&sc, "hc") {
         assert_eq!(sc.hc.is_some(), n.as_bool().unwrap(), "{name}: hc");
+    }
+    if let Some(n) = exp(&sc, "terminals") {
+        assert_eq!(sc.hc.as_ref().map_or(0, |h| h.terminals.len()) as u64, n.as_u64().unwrap(), "{name}: terminals");
+    }
+    if let Some(n) = exp(&sc, "churn_events") {
+        assert_eq!(sc.hc.as_ref().map_or(0, |h| h.timeline.len()) as u64, n.as_u64().unwrap(), "{name}: timeline events");
+    }
+    // A host of a multi-host scenario is that host: its name, its README, its agents' homes.
+    if let Some(host) = exp(&sc, "host").and_then(Value::as_str) {
+        assert!(name.ends_with(&format!("#{host}")), "{name}: host {host}");
+        let readme = std::fs::read_to_string(root.join("README.md")).unwrap_or_default();
+        assert!(readme.starts_with(&format!("# {host}")), "{name}: README of {host}: {readme:?}");
+        for t in &terms {
+            if let Some(cwd) = &t.cwd {
+                assert!(cwd.starts_with(&format!("/home/{host}/")), "{name}: {} works in {cwd}, not on {host}", t.address);
+            }
+        }
+    }
+    // The app's hello: generation 1 refused, or answered with another generation, is skew.
+    if let Some(want) = exp(&sc, "handshake").and_then(Value::as_str) {
+        use donut_testsshd::scenario::Hello;
+        let h = sc.hc.as_ref().unwrap_or_else(|| panic!("{name}: a handshake needs hc"));
+        let got = match h.hello(Some(donut_hc::GENERATION)) {
+            Hello::Ok(r) if r["generation"].as_u64() == Some(donut_hc::GENERATION) => "ok",
+            Hello::Ok(_) | Hello::Refused(_) => "unsupported",
+        };
+        assert_eq!(got, want, "{name}: handshake");
     }
     if let Some(n) = exp(&sc, "agents") {
         assert_eq!(tab.agents().len() as u64, n.as_u64().unwrap(), "{name}: live agents");
@@ -178,6 +221,31 @@ fn check(spec: &str) {
     // The app's diff commands are what testsshd whitelists: one per working-tree file.
     for f in sc.repo_files(&root) {
         assert!(donut_ffi::diff_command(f.to_str().unwrap()).is_some(), "{name}: {f:?} has no diff command");
+    }
+
+    // When the timeline restarts hc, removes and finishes terminals; which start finished.
+    let steps = sc.hc.as_ref().map(|h| h.timeline.as_slice()).unwrap_or_default();
+    if let Some(at) = exp(&sc, "restart_at_ms") {
+        let got: Vec<u64> = steps.iter().filter(|s| matches!(s.what, StepKind::Restart { .. })).map(|s| s.at_ms).collect();
+        assert_eq!(got, vec![at.as_u64().unwrap()], "{name}: restart_at_ms");
+    }
+    for (key, ty) in [("removed_at_ms", "removed"), ("finished_at_ms", "finished")] {
+        let Some(want) = exp(&sc, key).and_then(Value::as_object) else { continue };
+        let got: BTreeMap<String, u64> = steps
+            .iter()
+            .filter_map(|s| match &s.what {
+                StepKind::Event { terminal, kind, .. } if kind == ty => Some((terminal.clone(), s.at_ms)),
+                _ => None,
+            })
+            .collect();
+        let want: BTreeMap<String, u64> = want.iter().map(|(k, v)| (k.clone(), v.as_u64().unwrap())).collect();
+        assert_eq!(got, want, "{name}: {key}");
+    }
+    for a in exp(&sc, "finished").and_then(Value::as_array).into_iter().flatten() {
+        let a = a.as_str().unwrap();
+        let t = tab.terminals.get(a).unwrap_or_else(|| panic!("{name}: no terminal {a}"));
+        assert_eq!(t.state, "finished", "{name}: {a} starts finished");
+        assert!(!tab.agents().iter().any(|x| x.address == a), "{name}: a finished {a} is no live agent");
     }
 
     // The timeline, as a client sees it: dropped events leave a seq gap the table notices.

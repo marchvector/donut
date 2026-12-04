@@ -1,6 +1,7 @@
 {
  "description": "The historical fixture host: acme-eng-lead (t1) turns blocked on an AskUserQuestion list 300 ms after subscribe, lab-box/t9 (rory) is blocked on a Bash permission; teams.json, a spend.json around today, one Claude transcript and a few files to edit. The existing UI tests run against it.",
  "fresh": false,
+ "expect": {"hc": true, "agents": 2, "blocked": 1, "blocked_at_ms": {"299": ["lab-box/t9"], "301": ["t1", "lab-box/t9"]}, "one_tap": ["lab-box/t9"], "lasting": {"lab-box/t9": 2}, "teams": true, "spend": true, "gaps_at_ms": []},
  "hc": {
   "seq": 100,
   "terminals": [

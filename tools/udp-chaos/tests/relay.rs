@@ -112,12 +112,17 @@ async fn latency_delays_the_round_trip() {
 
 #[tokio::test]
 async fn blackout_goes_dark_then_recovers() {
-    let (_r, c, _) = setup("blackout:after=300,for=600", 1).await;
-    assert_eq!(ping(&c, b"before", Duration::from_millis(100)).await.len(), 1);
-    tokio::time::sleep(Duration::from_millis(300)).await; // into the window
-    assert!(ping(&c, b"during", Duration::from_millis(200)).await.is_empty());
-    tokio::time::sleep(Duration::from_millis(500)).await; // past it
-    assert_eq!(ping(&c, b"after", Duration::from_millis(200)).await, vec![b"after".to_vec()]);
+    // The window is 1-3 s after the relay started; each ping sits 500 ms clear of its edges,
+    // timed from just after the start (so never earlier than the relay's own clock).
+    let (_r, c, _) = setup("blackout:after=1000,for=2000", 1).await;
+    let t0 = tokio::time::Instant::now();
+    assert_eq!(ping(&c, b"before", Duration::from_millis(400)).await.len(), 1);
+    assert!(t0.elapsed() < Duration::from_millis(1000), "'before' took until {:?}, into the window", t0.elapsed());
+    tokio::time::sleep_until(t0 + Duration::from_millis(1500)).await;
+    assert!(ping(&c, b"during", Duration::from_millis(500)).await.is_empty());
+    assert!(t0.elapsed() < Duration::from_millis(3000), "'during' ran until {:?}, past the window", t0.elapsed());
+    tokio::time::sleep_until(t0 + Duration::from_millis(3500)).await;
+    assert_eq!(ping(&c, b"after", Duration::from_millis(1000)).await, vec![b"after".to_vec()]);
 }
 
 #[tokio::test]

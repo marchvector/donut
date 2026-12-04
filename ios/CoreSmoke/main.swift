@@ -111,10 +111,11 @@ Task {
         try await hub.answerPrompt(address: "t1", fingerprint: q.fingerprint, n: 1, confirmedLasting: false)
         guard let perm = try await hub.readPrompt(address: "lab-box/t9") else { fatalError("t9 prompt didn't parse") }
         precondition(perm.kind == "permission" && perm.options.map(\.lasting) == [false, true, true, false], "\(perm)")
+        // Each refusal is the specific one (any error, e.g. a timeout, would not prove no key went out).
         do { try await hub.answerPrompt(address: "lab-box/t9", fingerprint: perm.fingerprint, n: 2, confirmedLasting: false); fatalError("lasting sent unconfirmed") }
-        catch DonutError.Network {}
+        catch DonutError.Network(let why) { precondition(why == "That option grants a lasting permission; confirm it first", why) }
         do { try await hub.answerPrompt(address: "lab-box/t9", fingerprint: "fnv1a64:0", n: 1, confirmedLasting: false); fatalError("stale prompt answered") }
-        catch DonutError.Network {}
+        catch DonutError.Network(let why) { precondition(why == "The prompt changed; look again", why) }
         try await hub.answerPrompt(address: "lab-box/t9", fingerprint: perm.fingerprint, n: 4, confirmedLasting: false)
         let none = try await hub.readPrompt(address: "t3")
         precondition(none == nil, "t3 isn't blocked")

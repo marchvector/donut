@@ -22,12 +22,18 @@ const PROGRAM: &str = r#"stty -echo; printf 'chaos ready\n'; while IFS= read -r 
 /// mosh's own "no contact" threshold in donut-mosh (client.rs STALE_AFTER).
 const STALE_AFTER: Duration = Duration::from_millis(6500);
 
+/// mosh-server is required: a missing one fails the test rather than passing it unrun, unless
+/// DONUT_ALLOW_NO_MOSH=1 says skipping is intended (a machine that can't install mosh).
 fn have_mosh() -> bool {
-    let ok = std::process::Command::new("mosh-server").arg("--version").output().is_ok();
-    if !ok {
-        eprintln!("mosh-server not installed; skipping");
+    if std::process::Command::new("mosh-server").arg("--version").output().is_ok() {
+        return true;
     }
-    ok
+    assert!(
+        std::env::var_os("DONUT_ALLOW_NO_MOSH").is_some(),
+        "mosh-server is not installed: brew install mosh, or set DONUT_ALLOW_NO_MOSH=1 to skip the mosh tests"
+    );
+    eprintln!("mosh-server not installed; skipping (DONUT_ALLOW_NO_MOSH=1)");
+    false
 }
 
 /// A mosh-server running [`PROGRAM`] behind a relay with `profile`; the client talks to the relay.
@@ -229,12 +235,15 @@ async fn blackout_raises_no_contact_then_clears_and_resumes() {
     if !have_mosh() {
         return;
     }
-    // Issue #19: 10 s of 100 % loss, starting 2 s in.
-    let (relay, mut s) = session("blackout:after=2000,for=10000", 1).await;
-    let (dark, light) = (Duration::from_millis(2000), Duration::from_millis(12_000));
+    // Issue #19: 10 s of 100 % loss. It starts 5 s in: the two converges below are bounded at
+    // 2.3 s each, so 'before' has either arrived ahead of the blackout or failed as itself (a
+    // cold mosh-server or a loaded box must not push it into the dark).
+    let (relay, mut s) = session("blackout:after=5000,for=10000", 1).await;
+    let (dark, light) = (Duration::from_millis(5000), Duration::from_millis(15_000));
     s.converge(2).await;
     s.type_line("before", true);
     s.converge(2).await;
+    assert!(s.started.elapsed() < dark, "'before' converged at {:?}, inside the blackout", s.started.elapsed());
     s.pump_until("no contact", Duration::from_secs(15), |s| s.stale).await;
     let first = s.raised()[0];
     // The server's last heartbeat before the outage can be up to 3 s old when it starts.
