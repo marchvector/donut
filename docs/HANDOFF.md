@@ -26,6 +26,14 @@ The one failure the merge run found was the test fixture, not an app: testsshd k
 spend.json in UTC days while the apps sum local days, so after 16:00 PST the Spend screenshot showed
 half the 7-day total. Fixed in testsshd with a test; no golden re-recorded.
 
+Test-quality pass (2026-12-03, after the merge): 36 review findings addressed in 9a85024, 54629a1,
+954a884 and later. What changed: tests that passed without running now fail, mosh tests fail without
+mosh-server, every scenario `expect` key is checked, goldens carry columns and scrollback, iOS gained
+scenario, fleet, hostile and iPad UI tests, and the runners fail a run where no test ran. App bugs
+fixed along the way: an iOS host couldn't be deleted, a newline in a file name hid the rest of it on
+iOS, and an agent with an unusable session label was offered Chat. Open items are in docs/TESTING.md
+under known gaps.
+
 ## Next, in order
 1. Review the two test-acceptance changes in dfee8f4 (contrast findings overridden when the
    screenshot's own pixels measure at least 4.5:1, and the notifier change) before landing.

@@ -149,6 +149,13 @@ do {
     // White text on a near-black sidebar: high.
     let sidebar = solid(w, h, (20, 20, 22)) { b in for y in 30..<45 { for x in 10..<90 { set(&b, w: w, x: x, y: y, white) } } }
     check((SnapshotDiff.measuredContrast(sidebar, rect) ?? 0) > 12, "white on near-black")
+    // A small glyph: a black core (4 %) with a wider grey anti-aliased fringe (12 %, many shades):
+    // measured as the core's colour, not the fringe's.
+    let glyph = solid(w, h, white) { b in
+        for y in 40..<44 { for x in 0..<w { set(&b, w: w, x: x, y: y, (0, 0, 0)) } }
+        for y in 28..<40 { for x in 0..<w { let g = UInt8(60 + (y - 28) * 14 + x % 7); set(&b, w: w, x: x, y: y, (g, g, g)) } }
+    }
+    check((SnapshotDiff.measuredContrast(glyph, rect) ?? 0) > 15, "a glyph's core decides: \(String(describing: SnapshotDiff.measuredContrast(glyph, rect)))")
     // No text at all: no measurement (never an override).
     check(SnapshotDiff.measuredContrast(solid(w, h, white), rect) == nil, "a blank frame measures nothing")
 }

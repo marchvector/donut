@@ -127,7 +127,7 @@ enum SnapshotDiff {
     /// The contrast ratio (WCAG) of the text in `rect` (pixels) of `image`, or nil when the rect
     /// holds no clear text. The background is the median luminance (text covers less of its own
     /// frame than the space around it); the text is every pixel at least 1.25:1 from it, and its
-    /// luminance is that cluster's median, so a few dark pixels of an icon or separator beside
+    /// luminance is that cluster's most common value, so anti-aliased edges and a few dark pixels of an icon or separator beside
     /// faint text can't speak for the text. Nil when that cluster is under 2 % or over 60 % of
     /// the pixels.
     static func measuredContrast(_ image: CGImage, _ rect: CGRect) -> Double? {
@@ -146,7 +146,12 @@ enum SnapshotDiff {
         let text = lum.filter { ratio($0, bg) >= 1.25 }.sorted()
         let share = Double(text.count) / Double(lum.count)
         guard share >= 0.02, share <= 0.6 else { return nil }
-        return ratio(text[text.count / 2], bg)
+        // The text's colour: the most common luminance among those pixels (glyph cores share one
+        // colour; anti-aliased edges spread over many), so neither edges nor an icon decide it.
+        var counts: [Int: Int] = [:]
+        for l in text { counts[Int((l * 512).rounded()), default: 0] += 1 }
+        let mode = counts.max { a, b in a.value != b.value ? a.value < b.value : a.key > b.key }!.key
+        return ratio(Double(mode) / 512, bg)
     }
 
     static func loadPNG(_ url: URL) -> CGImage? {
