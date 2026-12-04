@@ -73,8 +73,13 @@ class FeatureUITests : DonutTest() {
         waitFor("a lasting permission went without a second ask", 5_000) { exists(confirm) }
         compose.onNode(hasText("Cancel") and hasAnyAncestor(isDialog())).performClick()
         waitGone(confirm, "the confirm dialog didn't close", 5_000)
-        Thread.sleep(1_000)
-        assertFalse("cancel still sent", exists(hasText("Sent \"Yes", substring = true)))
+        // Not sent, for 3 s (a late send would show its note). The host side can't be read from
+        // the emulator; tests/hostile.rs checks in the core that a refused answer sends no keys.
+        val end = System.currentTimeMillis() + 3_000
+        while (System.currentTimeMillis() < end) {
+            assertFalse("cancel still sent", exists(hasText("Sent \"Yes", substring = true)))
+            Thread.sleep(100)
+        }
     }
 
     @Test fun testOneTapLastingPermissionConfirmedSends() {
@@ -97,6 +102,12 @@ class FeatureUITests : DonutTest() {
             }).fetchSemanticsNodes().isNotEmpty()
         }
         assertTrue("no reply field", exists(hasTestTag("focus.reply")))
+        // Answer from the focus panel: a plain (not lasting) option of whichever agent it shows,
+        // and the send is confirmed there.
+        val plain = listOf("answer-t1-2" to "SQLite", "answer-lab-box/t9-1" to "Yes")
+            .firstOrNull { exists(hasTestTag(it.first)) } ?: error("no plain answer in the focus panel: ${screen()}")
+        compose.onAllNodes(hasTestTag(plain.first))[0].performClick()
+        assertTrue("the focus answer wasn't sent", reveal(hasText("Sent \"${plain.second}", substring = true), 10_000))
     }
 
     @Test fun testSpendView() {

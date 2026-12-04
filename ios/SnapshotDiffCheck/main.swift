@@ -113,5 +113,45 @@ do {
     check(SnapshotDiff.loadPNG(dir.appendingPathComponent("missing.png")) == nil, "a missing golden is nil")
 }
 
+// Masks that hide most of the screen (or all of it) fail the comparison, however well the
+// little that is left matches.
+do {
+    let all = SnapshotDiff.Options(masks: [CGRect(x: 0, y: 0, width: w, height: h)])
+    let r = SnapshotDiff.compare(golden: base, actual: base, options: all)
+    check(r.compared == 0 && !r.passes(all), "a fully masked image must not pass: \(r.summary)")
+    let third = SnapshotDiff.Options(masks: [CGRect(x: 0, y: 0, width: w, height: 30)])
+    check(SnapshotDiff.compare(golden: base, actual: base, options: third).passes(third) == false, "30 % masked is over the 25 % cap")
+    let fifth = SnapshotDiff.Options(masks: [CGRect(x: 0, y: 0, width: w, height: 20)])
+    let r5 = SnapshotDiff.compare(golden: base, actual: base, options: fifth)
+    check(r5.passes(fifth) && abs(r5.maskedFraction - 0.2) < 1e-9, "20 % masked passes: \(r5.summary)")
+    // Chrome (keyboard, status bar) doesn't count: 40 % keyboard + 20 % volatile of the rest passes.
+    let chrome = SnapshotDiff.Options(masks: [CGRect(x: 0, y: 0, width: w, height: 12)], fixedMasks: [CGRect(x: 0, y: 60, width: w, height: 40)])
+    let rc = SnapshotDiff.compare(golden: base, actual: base, options: chrome)
+    check(rc.passes(chrome) && abs(rc.maskedFraction - 0.2) < 1e-9, "chrome masks don't count: \(rc.summary)")
+}
+
+// measuredContrast (the accessibility audit's contrast override): text's own pixels, not
+// whatever else is in its frame.
+do {
+    let white: (UInt8, UInt8, UInt8) = (255, 255, 255)
+    let rect = CGRect(x: 0, y: 0, width: w, height: h)
+    // Black "glyphs" on white (10 % of the pixels): ~21:1.
+    let crisp = solid(w, h, white) { b in for y in 40..<50 { for x in 0..<w { set(&b, w: w, x: x, y: y, (0, 0, 0)) } } }
+    check((SnapshotDiff.measuredContrast(crisp, rect) ?? 0) > 15, "black on white: \(String(describing: SnapshotDiff.measuredContrast(crisp, rect)))")
+    // Faint grey text (#AAAAAA, ~2.3:1) beside a black icon in the same frame: still faint.
+    let faint = solid(w, h, white) { b in
+        for y in 40..<50 { for x in 0..<w { set(&b, w: w, x: x, y: y, (170, 170, 170)) } }
+        for y in 10..<14 { for x in 0..<w { set(&b, w: w, x: x, y: y, (0, 0, 0)) } }
+    }
+    let m = SnapshotDiff.measuredContrast(faint, rect) ?? 99
+    check(m < 4.5, "faint text beside a dark icon measured \(m)")
+    check(m > 2 && m < 2.6, "and as the faint text's own ratio (~2.3): \(m)")
+    // White text on a near-black sidebar: high.
+    let sidebar = solid(w, h, (20, 20, 22)) { b in for y in 30..<45 { for x in 10..<90 { set(&b, w: w, x: x, y: y, white) } } }
+    check((SnapshotDiff.measuredContrast(sidebar, rect) ?? 0) > 12, "white on near-black")
+    // No text at all: no measurement (never an override).
+    check(SnapshotDiff.measuredContrast(solid(w, h, white), rect) == nil, "a blank frame measures nothing")
+}
+
 if failures > 0 { print("snapshot diff: \(failures) failed"); exit(1) }
 print("snapshot diff ok")

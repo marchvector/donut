@@ -86,12 +86,31 @@ struct FolderScreen: View {
         return "New folder"
     }
 
+    /// A file name as text: a newline or other control character in it is shown as a visible
+    /// escape (`weird\nname.txt`), never as a line break that hides the rest of the name or makes
+    /// it look like another file's.
+    static func shown(_ name: String) -> String {
+        var out = ""
+        for u in name.unicodeScalars {
+            switch u {
+            case "\n": out += "\\n"
+            case "\r": out += "\\r"
+            case "\t": out += "\\t"
+            // Controls, and format characters (bidi overrides, zero-width) except the joiner emoji use.
+            case _ where u.properties.generalCategory == .control || (u.properties.generalCategory == .format && u != "\u{200D}"):
+                out += String(format: "\\u{%04X}", u.value)
+            default: out.unicodeScalars.append(u)
+            }
+        }
+        return out
+    }
+
     private func row(_ e: FileEntry) -> some View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
                 // One line normally; at the accessibility sizes a name wraps instead of losing
                 // its end (".donut-…"), since the end is what tells files apart.
-                Text(e.name).lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
+                Text(Self.shown(e.name)).lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
                 if !e.detail.isEmpty { Text(e.detail).font(.caption).foregroundStyle(Theme.dim) }
             }
         } icon: { Image(systemName: e.icon).foregroundStyle(e.isDir ? Theme.accent : .secondary) }

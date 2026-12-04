@@ -23,7 +23,8 @@
 # this Mac, which simulator tests may change directly), plus _DONUT_TEST_DROP_PORT / _PIN /
 # _AFTER for a server that cuts every TCP connection after DONUT_DROP_AFTER (20) seconds.
 # Screenshot failures leave golden / actual / diff PNGs and a report.html in ios/build/snapshots.
-# Exits non-zero if any run failed.
+# Exits non-zero if any run failed, ran no test at all, or skipped a test it was asked for by
+# name (--only, --snapshots) or a nightly test under --nightly.
 # DONUT_TESTSSHD_FLAGS="--mosh-chaos lossy --chaos-seed 3" adds flags to every scenario's testsshd
 # (scripts/soak.sh). Any TEST_RUNNER_X in the environment reaches the tests as X (xcodebuild).
 set -euo pipefail
@@ -212,8 +213,21 @@ for sc in "${scenarios[@]}"; do
     TEST_RUNNER_DONUT_SNAPSHOT_OUT="$snap_out" \
     xcodebuild test-without-building -project ios/Donut.xcodeproj -scheme Donut -destination "id=$d" \
       -derivedDataPath ios/build ${only[@]+"${only[@]}"} ${XCODEBUILD_EXTRA:-} 2>&1 | tee "$log" \
-      | grep -E "Test Case .*(passed|failed|skipped)|error:|\*\* TEST" || true
+      | grep -E "Test Case .*(passed|failed|skipped)|error:|\*\* TEST|DONUT-SOAK" || true
     grep -qE '\*\* TEST (EXECUTE )?SUCCEEDED' "$log" || failed+=("$sc@$name")
+    # "** TEST SUCCEEDED" also means "every test skipped": a scenario with no tests of its own, a
+    # typo in --only, a lost TEST_RUNNER_ variable or a renamed simulator. Count what ran.
+    ran=$(grep -cE "Test Case '.*' passed" "$log" || true)
+    skipped=$(grep -E "Test Case '.*' skipped" "$log" | sed -E "s/.*Test Case '-\[[^ ]+ ([A-Za-z0-9_]+)\]'.*/\1/" | sort -u | tr '\n' ' ' || true)
+    echo "   $sc on $name: $ran passed, $(echo "$skipped" | wc -w | tr -d ' ') skipped"
+    if [ "$ran" -eq 0 ]; then
+      failed+=("$sc@$name(no test ran)")
+    elif [ -n "$skipped" ] && { [ ${#only[@]} -gt 0 ] || [ -n "$snap_mode" ]; }; then
+      # Asked for by name (--only, --snapshots): each must run, not skip.
+      failed+=("$sc@$name(skipped: $skipped)")
+    elif [ -n "$nightly" ] && echo "$skipped" | grep -q 'testNightly'; then
+      failed+=("$sc@$name(nightly skipped: $skipped)")
+    fi
   done
   kill "$spid" 2>/dev/null || true
 done

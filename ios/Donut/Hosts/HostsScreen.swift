@@ -142,11 +142,15 @@ struct HostsScreen: View {
             }
             ForEach(store.hosts) { h in
                 NavigationLink(value: Route.host(h.id)) { hostRow(h, selected: selection != nil && window.hostSelection == h.id) }
+                // Custom swipe actions replace .onDelete's swipe, so Delete is one of them: without
+                // it a saved host could not be removed on iOS at all.
                 .swipeActions {
+                    Button("Delete", role: .destructive) { store.remove(id: h.id) }
                     Button("Edit") { editing = h }.tint(.gray)
                 }
                 .contextMenu {
                     Button("Edit", systemImage: "pencil") { editing = h }
+                    Button("Delete", systemImage: "trash", role: .destructive) { store.remove(id: h.id) }
                     if UIApplication.shared.supportsMultipleScenes {
                         Button("Open in New Window", systemImage: "macwindow.badge.plus") {
                             openWindow(id: DonutWindowID.host, value: h.id)

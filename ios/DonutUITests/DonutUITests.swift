@@ -27,7 +27,8 @@ final class DonutUITests: XCTestCase {
     /// CamelCase: testInNeedsYou… → needs-you) runs only against that scenario; every other test
     /// is a `default` test.
     static func camel(_ scenario: String) -> String {
-        scenario.split(separator: "-").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined()
+        // multi-host#alpha → MultiHostAlpha: a method name can't hold '#'.
+        scenario.split(whereSeparator: { $0 == "-" || $0 == "#" }).map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined()
     }
 
     /// The scenarios screenshot goldens (#27) are taken in: one of each kind of screen content

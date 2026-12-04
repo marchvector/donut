@@ -119,7 +119,9 @@ b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
 chaos_profile() {
   case "$1" in
     lossy) echo "lossy:rate=0.3" ;;
-    blackout) echo "blackout:after=8000,for=10000" ;;
+    # Longer than iOS's: typing on the emulator waits up to 10 s for focus and the IME, and the
+    # line typed in the dark must land inside the window (ChaosUITests.kt).
+    blackout) echo "blackout:after=15000,for=20000" ;;
     *) echo "$1" ;;
   esac
 }
@@ -155,16 +157,31 @@ for sc in "${scenarios[@]}"; do
   fi
   # Keep this scenario's XML (the next scenario's run replaces it) for DONUT_UI_LOGS.
   cp android/app/build/outputs/androidTest-results/connected/debug/*.xml "$work/results-$safe.log" 2>/dev/null || true
-  # Per-test results, from the runner's XML (what was skipped as another scenario's is left out).
-  python3 -I - android/app/build/outputs/androidTest-results/connected/debug <<'PY' || true
+  # Per-test results, from the runner's XML (what was skipped as another scenario's is left out),
+  # then the counts: Gradle succeeds when every test skipped (a scenario with no Android tests, a
+  # typo, a fleet server missing from the manifest), so a run of 0 tests fails, and so does a
+  # skipped default-scenario test under --fleet (requireFleet's skip: the manifest lacked it).
+  counts=$(python3 -I - android/app/build/outputs/androidTest-results/connected/debug <<'PY' || true
 import glob, os, sys, xml.etree.ElementTree as ET
+ran, skipped = 0, []
 for f in glob.glob(os.path.join(sys.argv[1], "**", "*.xml"), recursive=True):
     for tc in ET.parse(f).getroot().iter("testcase"):
-        if tc.find("skipped") is not None: continue
+        if tc.find("skipped") is not None:
+            skipped.append(tc.get("name")); continue
+        ran += 1
         bad = tc.find("failure") if tc.find("failure") is not None else tc.find("error")
-        print(f"  {'FAIL' if bad is not None else 'ok  '} {tc.get('classname').split('.')[-1]}.{tc.get('name')} ({tc.get('time')}s)")
-        if bad is not None: print("       " + (bad.get("message") or bad.text or "").strip().splitlines()[0][:300])
+        print(f"  {'FAIL' if bad is not None else 'ok  '} {tc.get('classname').split('.')[-1]}.{tc.get('name')} ({tc.get('time')}s)", file=sys.stderr)
+        if bad is not None: print("       " + (bad.get("message") or bad.text or "").strip().splitlines()[0][:300], file=sys.stderr)
+print(ran, " ".join(n for n in skipped if not n.startswith("testIn")))
 PY
+)
+  read -r ran default_skipped <<<"${counts:-0}"
+  echo "   $sc: ${ran:-0} ran"
+  if [ "${ran:-0}" -eq 0 ]; then
+    failed+=("$sc(no test ran)")
+  elif [ -n "$fleet" ] && [ "$sc" = default ] && [ -z "$class_filter" ] && [ -n "$default_skipped" ]; then
+    failed+=("$sc(skipped under --fleet: $default_skipped)")
+  fi
   kill "$spid" 2>/dev/null || true
 done
 

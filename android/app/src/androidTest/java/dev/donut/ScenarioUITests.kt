@@ -18,9 +18,15 @@ class ScenarioUITests : DonutTest() {
         openHost()
         // The hub is up (its Live rows are there) …
         waitText("Start agent")
-        // … and an empty host has no one blocked.
-        Thread.sleep(3_000)
-        assertFalse("an empty host has no one blocked", exists(hasText("Needs you")))
+        // … and an empty host has no agents at all: no Needs you, and no agent rows under Agents
+        // (every agent row carries a Pin button), checked over 3 s so a late row shows.
+        waitText("Agents", 10_000)
+        val end = System.currentTimeMillis() + 3_000
+        while (System.currentTimeMillis() < end) {
+            assertFalse("an empty host has no one blocked", exists(hasText("Needs you")))
+            assertFalse("an empty host lists an agent: ${screen()}", exists(hasText("Pin") and hasClickAction()))
+            Thread.sleep(100)
+        }
         tapCell("Shell")
         waitTerminal("donut mosh ok")
     }

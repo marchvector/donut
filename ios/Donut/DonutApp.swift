@@ -24,6 +24,9 @@ struct DonutApp: App {
             DonutWindow(hosts: hosts, lock: lock, initialHost: host)
                 .environment(hosts)
                 .environment(lock)
+            #if DEBUG
+            if ProcessInfo.processInfo.environment["DONUT_TEST_MEMORY_PROBE"] == "1" { MemoryWarningProbe() }
+            #endif
         }
         .preferredColorScheme(.dark)
         .tint(Theme.accent)
@@ -51,6 +54,26 @@ enum DebugHooks {
                 NotificationCenter.default.post(name: UIApplication.didReceiveMemoryWarningNotification, object: UIApplication.shared)
             }
         }, memoryWarning as CFString, nil, .deliverImmediately)
+    }
+}
+
+/// DONUT_TEST_MEMORY_PROBE=1 only: a 1-pt element whose accessibility value is how many memory
+/// warnings arrived, so the memory-warning test can prove its warning was delivered before it
+/// checks that nothing was lost.
+struct MemoryWarningProbe: View {
+    @State private var count = 0
+
+    var body: some View {
+        Text("memory warnings")
+            .font(.system(size: 1))
+            .opacity(0.02)
+            .frame(width: 1, height: 1)
+            .accessibilityIdentifier("debug.memory-warnings")
+            .accessibilityValue("\(count)")
+            .allowsHitTesting(false)
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification).receive(on: RunLoop.main)) { _ in
+                count += 1
+            }
     }
 }
 #endif

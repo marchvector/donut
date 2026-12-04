@@ -1,5 +1,5 @@
 {
- "description": "Real git repositories in the sandbox (built with git on every start): alpha on main with two commits, an uncommitted edit, a deletion and an untracked file; beta on feature/login with an uncommitted edit; gamma clean on main. Agents sit in them (one in a subfolder) and one outside any repo. Git lookups and the app's diff command run for real against these repos only.",
+ "description": "Real git repositories in the sandbox (built with git on every start): alpha on main with two commits, an uncommitted edit, a deletion and an untracked file; beta on feature/login with an uncommitted edit; gamma clean on main. Agents sit in them (one in a subfolder) and one outside any repo. Git lookups and the app's diff command run for real against these repos only. alpha-agent's Claude transcript (claude.cwd /home/fake/alpha) edited src/app.py and wrote notes/new.md, so its Changes tab lists them and their diffs come from the real repo.",
  "repos": [
   {
    "path": "repos/alpha",
@@ -60,7 +60,11 @@
     "name": "alpha-agent",
     "agent": true,
     "cwd": "${SANDBOX}/repos/alpha",
-    "status": "working"
+    "status": "working",
+    "labels": {
+     "claude.session": "00000000-0000-4000-8000-0000000000a1",
+     "claude.cwd": "/home/fake/alpha"
+    }
    },
    {
     "address": "t2",
@@ -117,5 +121,11 @@
    ],
    "repos/gamma": []
   }
- }
+ },
+ "files": [
+  {
+   "path": ".claude/projects/-home-fake-alpha/00000000-0000-4000-8000-0000000000a1.jsonl",
+   "text": "{\"type\": \"user\", \"message\": {\"content\": \"Make main say hello and drop old.txt\"}, \"timestamp\": \"2026-12-02T10:00:00Z\"}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"Editing app.py.\"}, {\"type\": \"tool_use\", \"name\": \"Edit\", \"input\": {\"file_path\": \"${SANDBOX}/repos/alpha/src/app.py\", \"old_string\": \"print('hi')\", \"new_string\": \"print('hello, donut')\"}}]}, \"timestamp\": \"2026-12-02T10:00:05Z\"}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"name\": \"Write\", \"input\": {\"file_path\": \"${SANDBOX}/repos/alpha/notes/new.md\", \"content\": \"untracked\\n\"}}]}, \"timestamp\": \"2026-12-02T10:00:09Z\"}\n"
+  }
+ ]
 }

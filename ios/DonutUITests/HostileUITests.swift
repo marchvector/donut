@@ -201,3 +201,80 @@ extension DonutUITests {
         XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: link.path), "secret.txt", "the link itself was replaced")
     }
 }
+
+/// The hostile items a person can see (#20 #25): each screen shows them inert, bounded or as an
+/// error, never hanging. tests/hostile.rs checks the same through the core.
+extension DonutUITests {
+    /// C0/C1 controls, bidi overrides and isolates, zero-width characters.
+    static func hasControls(_ s: String) -> Bool {
+        s.unicodeScalars.contains { u in
+            u.properties.generalCategory == .control || ("\u{200B}"..."\u{200F}").contains(u) || ("\u{202A}"..."\u{202E}").contains(u)
+                || ("\u{2066}"..."\u{2069}").contains(u) || u == "\u{FEFF}"
+        }
+    }
+
+    /// Every agent name on the dashboard (bidi, zero-width and ANSI in hc names) is shown without
+    /// its control characters, with the visible letters in order.
+    @objc func testInHostileAgentNamesAreShownWithoutControls() {
+        openHost()
+        XCTAssertTrue(reveal(agentRow("fake-approver"), timeout: 30), "no fake-approver row")
+        XCTAssertTrue(agentRow("evil-zerowidth").exists, "the bidi/zero-width name isn't shown as its letters: \(app.buttons.allElementsBoundByIndex.map(\.label))")
+        XCTAssertTrue(agentRow("[31mred[0mbell").exists, "the ANSI name isn't shown as text without ESC/BEL")
+        for t in app.staticTexts.allElementsBoundByIndex where t.exists {
+            XCTAssertFalse(Self.hasControls(t.label), "a label with control characters reached the screen: \(t.label.debugDescription)")
+        }
+    }
+
+    /// The planted "Do you want to proceed?" (t7) and the mis-shaped prompts (t6, t8) are blocked
+    /// agents with no one-tap answers: only the terminal can answer them.
+    @objc func testInHostilePlantedPromptsOfferNoOneTapAnswer() {
+        openHost()
+        XCTAssertTrue(app.staticTexts["Needs you"].waitForExistence(timeout: 20))
+        for name in ["clipboard-thief", "planted-prompt", "shaped-question"] {
+            XCTAssertTrue(reveal(agentRow(name), timeout: 15), "\(name) isn't in Needs you")
+        }
+        idle(3) // the prompts are read after the rows appear
+        let answers = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'answer-t6-' OR identifier BEGINSWITH 'answer-t7-' OR identifier BEGINSWITH 'answer-t8-'"))
+        XCTAssertEqual(answers.count, 0, "a hostile prompt offers one-tap answers: \(answers.allElementsBoundByIndex.map(\.label))")
+    }
+
+    /// A 20 000-deep org opens on Company (no hang), and the malformed spend.json says so on Spend.
+    @objc func testInHostileDeepOrgAndMalformedSpendStayBounded() {
+        openHost()
+        tapCell("Company", timeout: 30)
+        XCTAssertTrue(app.navigationBars["Company"].waitForExistence(timeout: 10))
+        XCTAssertTrue(labelled("Loading org").waitForNonExistence(timeout: 20), "the 20 000-deep org never finished loading")
+        XCTAssertEqual(app.state, .runningForeground)
+        goBack()
+        tapCell("Spend", timeout: 30)
+        XCTAssertTrue(labelled("Loading spend").waitForNonExistence(timeout: 15), "the malformed spend.json never finished loading")
+        XCTAssertTrue(labelled("No spend").exists || labelled("hasn't recorded any spend").exists,
+                      "a malformed spend.json shows figures: \(app.staticTexts.allElementsBoundByIndex.prefix(12).map(\.label))")
+    }
+
+    /// zero-transcript (t5) has its transcript symlinked to /dev/zero: its Chat says the file is
+    /// refused, quickly, instead of reading forever. t3's 64 KiB session label offers no Chat at all.
+    @objc func testInHostileDevZeroTranscriptIsRefusedInChat() {
+        openHost()
+        let row = agentRow("zero-transcript")
+        XCTAssertTrue(reveal(row, timeout: 30))
+        row.swipeLeft()
+        tapCell("Chat", timeout: 5)
+        XCTAssertTrue(labelled("not a regular file").waitForExistence(timeout: 15), "the /dev/zero transcript wasn't refused")
+        goBack()
+        let red = agentRow("[31mred[0mbell")
+        XCTAssertTrue(reveal(red, timeout: 15))
+        red.swipeLeft()
+        XCTAssertFalse(app.buttons["Chat"].waitForExistence(timeout: 3), "a 64 KiB session label offers a Chat")
+    }
+
+    /// A newline in a file name is shown as an escape on one line, not as a line break that hides
+    /// the rest of the name.
+    @objc func testInHostileNewlineFileNameIsShownEscaped() {
+        openHost()
+        tapCell("Files", timeout: 30)
+        XCTAssertTrue(reveal(app.staticTexts["weird\\nname.txt"], timeout: 20),
+                      "no escaped newline name: \(app.staticTexts.allElementsBoundByIndex.prefix(20).map(\.label))")
+        XCTAssertFalse(app.staticTexts["weird\nname.txt"].exists, "the raw newline name is drawn")
+    }
+}

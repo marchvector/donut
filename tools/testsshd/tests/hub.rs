@@ -418,3 +418,23 @@ async fn scale_stays_responsive_under_churn() {
     }
     hub.stop();
 }
+
+// ------------------------------------------------------------------ repos: Changes over real git
+
+/// repos.json: alpha-agent's transcript edited src/app.py and wrote notes/new.md in the real
+/// alpha repo. Changes lists both (newest first), and each diff comes from git in the sandbox.
+#[tokio::test]
+async fn repos_changes_list_the_transcripts_edits_with_real_diffs() {
+    let s = start("repos-changes", &["--scenario", "repos"]);
+    let (_ssh, hub, _) = open_hub(&s).await;
+    assert!(until(5.0, || row(&hub.agents(), "alpha-agent").is_some_and(|a| a.has_transcript)).await, "alpha-agent offers no Changes");
+    let ch = hub.changes("t1".into()).await.expect("changes");
+    let names: Vec<&str> = ch.files.iter().map(|f| f.path.rsplit("/repos/").next().unwrap()).collect();
+    assert_eq!(names, ["alpha/notes/new.md", "alpha/src/app.py"], "{:?}", ch.files);
+    let app = ch.files.iter().find(|f| f.path.ends_with("src/app.py")).unwrap();
+    let diff = hub.file_diff(app.path.clone()).await.expect("diff of app.py");
+    let text: Vec<String> = diff.hunks.iter().flat_map(|h| &h.lines).map(|l| l.spans.iter().map(|s| s.text.as_str()).collect()).collect();
+    assert!(text.iter().any(|l| l.contains("hello, donut")), "{text:?}");
+    assert_eq!((diff.added, diff.removed), (2, 2), "{text:?}");
+    hub.stop();
+}

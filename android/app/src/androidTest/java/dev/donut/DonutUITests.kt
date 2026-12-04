@@ -48,13 +48,12 @@ class DonutUITests : DonutTest() {
         compose.onNodeWithTag("compose.text").performTextInput("inserted only")
         compose.onNodeWithTag("compose.insert").performClick()
         waitGone(hasTestTag("compose.text"), "the compose sheet didn't close")
-        // The text is typed into the line but not entered: with `stty -echo; cat` nothing shows
-        // until Enter.
-        Thread.sleep(3_000)
+        // The text is typed into the line but not entered: what is typed next joins the same
+        // line. Had Insert pressed Enter, `cat` would print "inserted only" and "-tail" apart.
+        typeInTerminal("-tail\n")
+        waitFor("the inserted text never reached the shell") { (terminalText() ?: "").contains("-tail") }
         val t = terminalText() ?: ""
-        assertTrue("Insert ran the line: $t", !t.contains("inserted only"))
-        typeInTerminal("\n")
-        waitFor("the inserted text never reached the shell") { (terminalText() ?: "").contains("inserted only") }
+        assertTrue("Insert ran the line (\"inserted only\" and \"-tail\" on separate lines): $t", t.contains("inserted only-tail"))
     }
 
     @Test fun testFilesEditAndSave() {

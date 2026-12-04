@@ -84,8 +84,10 @@ class SkewUITests : DonutTest() {
         openHost()
         waitText("Needs you", 20_000)
         waitText("agent-0", 10_000, substring = true)
+        // Filled: the last of the 200 agents (agent-0001 … agent-0200) is in the list too, not only the first few rows.
+        assertTrue("agent-0200 (the last of 200) never appeared: the dashboard didn't fill", reveal(hasText("agent-0200"), 15_000))
         val filled = (System.currentTimeMillis() - start) / 1000.0
-        assertTrue("1,000 terminals took ${filled}s to show", filled < 15)
+        assertTrue("1,000 terminals took ${filled}s to show", filled < 25)
 
         // Scroll the 200-agent list during churn, down and back, three times; each within budget.
         val list = hasScrollToNodeAction()
@@ -104,10 +106,14 @@ class SkewUITests : DonutTest() {
         // an error from its own cancelled reloads (or a crash).
         compose.onAllNodes(list)[0].performScrollToIndex(0)
         tapCell("Company")
+        // It settles: the scale host has no teams.json, so its answer is the no-org state, not
+        // "Loading org…" forever, a blank screen, or an error from its own cancelled reloads.
+        waitText("No herdr-teams org on this host", 15_000, substring = true)
         val cancelled = hasText("cancel", substring = true, ignoreCase = true)
         val end = System.currentTimeMillis() + 4_000
         while (System.currentTimeMillis() < end) {
             assertFalse("Company showed a cancelled reload as an error: ${screen()}", exists(cancelled))
+            assertFalse("Company went back to loading under churn", exists(hasText("Loading org…")))
             Thread.sleep(50)
         }
         back()

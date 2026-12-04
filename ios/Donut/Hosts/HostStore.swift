@@ -74,6 +74,8 @@ final class HostStore {
 
     func remove(at offsets: IndexSet) { hosts.remove(atOffsets: offsets) }
 
+    func remove(id: UUID) { hosts.removeAll { $0.id == id } }
+
     func setPin(_ pin: String, for id: UUID) {
         guard let i = hosts.firstIndex(where: { $0.id == id }) else { return }
         hosts[i].pin = pin

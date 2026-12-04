@@ -117,6 +117,7 @@ do {
 
         for (what, junk) in [("junk bytes", Data("not a key".utf8)), ("an empty item", Data()), ("a truncated key", Data(repeating: 7, count: 31))] {
             let before = load()?.publicKeyOpenssh()
+            DeviceKey.forgetRecoveryNotice() // so this case's check sees only this case's load
             try? Keychain.write(tag, junk)
             check((try? Keychain.read(tag)) == junk, "\(what) is in the Keychain now")
             guard let k3 = load() else { continue }
@@ -128,9 +129,11 @@ do {
         }
 
         let before = load()?.publicKeyOpenssh()
+        DeviceKey.forgetRecoveryNotice()
         Keychain.delete(tag)
         if let k5 = load() {
             check(k5.recovered == DeviceKey.missingNotice, "a key that went missing is replaced, and it says so: \(k5.recovered ?? "nil")")
+            check(DeviceKey.recoveryNotice == DeviceKey.missingNotice, "missing: the notice is there for the authorized_keys error")
             check(k5.publicKeyOpenssh() != before && signs(k5), "missing: a new, working key")
             check(load()?.recovered == nil, "missing: the new key loads quietly next time")
         }

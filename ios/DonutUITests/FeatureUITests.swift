@@ -72,12 +72,18 @@ extension DonutUITests {
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Sent \"Yes'")).firstMatch.exists, "cancel still sent")
     }
 
-    @objc func testFocusLayoutAnswersThroughPromptAnswers() {
+    @objc func testFocusLayoutAnswersThroughPromptAnswers() throws {
         openLayout("Focus")
         // The focus layout pages through blocked agents; each shows the shared one-tap answers.
         let answer = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'answer-'")).firstMatch
         XCTAssertTrue(answer.waitForExistence(timeout: 15), "focus panel has no one-tap answers")
         XCTAssertTrue(app.textFields["focus.reply"].exists || app.textViews["focus.reply"].exists)
+        // Answer from the focus panel (a plain, not lasting, option of whichever agent it shows),
+        // and the send is confirmed there.
+        let plain = [("answer-t1-2", "SQLite"), ("answer-lab-box/t9-1", "Yes")].first { app.buttons[$0.0].exists }
+        let (id, label) = try XCTUnwrap(plain, "no plain answer in the focus panel")
+        app.buttons[id].firstMatch.tap()
+        XCTAssertTrue(reveal(labelled("Sent \"\(label)"), timeout: 10), "the focus answer wasn't sent")
     }
 
     @objc func testSpendView() {

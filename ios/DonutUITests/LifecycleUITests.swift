@@ -255,6 +255,11 @@ extension DonutUITests {
     /// asks the app to post it, since a test can't ask the simulator for one) leaves every session alive:
     /// both tabs, the same mosh screen, a live hub.
     @objc func testMemoryWarningKeepsSessions() {
+        relaunch(environment: ["DONUT_TEST_MEMORY_PROBE": "1"])
+        let probe = app.descendants(matching: .any)["debug.memory-warnings"].firstMatch
+        XCTAssertTrue(probe.waitForExistence(timeout: 10), "no memory-warning probe (DEBUG build?)")
+        let warnings = { Int(self.app.descendants(matching: .any)["debug.memory-warnings"].firstMatch.value as? String ?? "") ?? -1 }
+        XCTAssertEqual(warnings(), 0)
         openHost()
         assertHubLive()
         tapCell("acme-eng-lead")
@@ -271,6 +276,9 @@ extension DonutUITests {
         // DebugHooks in the app turns this Darwin notification into UIKit's memory warning.
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
                                              CFNotificationName("co.tyev.donut.debug.memory-warning" as CFString), nil, nil, true)
+        // The app got it: UIKit's memory warning reached its observers. Without this, "nothing
+        // happened" would also pass when the warning never arrived.
+        waitFor("the memory warning to arrive", timeout: 10) { warnings() == 1 }
         idle(2)
         XCTAssertEqual(app.state, .runningForeground, "the app died on a memory warning")
 

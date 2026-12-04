@@ -38,6 +38,11 @@ final class DeviceKey: DeviceSigner, @unchecked Sendable {
     /// messages such as an "authorized_keys refused this key" error.
     static var recoveryNotice: String? { lock.lock(); defer { lock.unlock() }; return lastRecovery }
 
+    #if DEBUG
+    /// Tests: forget the last replacement, so each case checks the notice its own load left.
+    static func forgetRecoveryNotice() { lock.lock(); defer { lock.unlock() }; lastRecovery = nil }
+    #endif
+
     /// Load the stored key for `tag`, or create one. A stored key that can't be read (corrupted,
     /// or an enclave key this device can't use) is replaced, and so is one that went missing
     /// after a key was made (`defaults` remembers that one was); the new key says so in

@@ -51,10 +51,17 @@ extension DonutUITests {
             round += 1
             let elapsed = Int(seconds - end.timeIntervalSinceNow)
             assertAppAlive("after \(elapsed)s")
+            // Every tab stays open: one that closed mid-soak is a failure (as in donut-soak), not
+            // a smaller pool to pick from.
+            XCTAssertEqual(chips.count, 8, "a tab closed after \(elapsed)s: \(chips.allElementsBoundByIndex.map(\.label))")
             // Another tab, picked by the seed; its stream must still be moving.
-            let i = Int(rng.next() % UInt64(max(chips.count, 1)))
+            let i = Int(rng.next() % 8)
             let chip = chips.element(boundBy: i)
-            if chip.exists { tapChipInStrip(chip) }
+            guard chip.exists else {
+                XCTFail("tab \(i) is gone after \(elapsed)s")
+                break
+            }
+            tapChipInStrip(chip)
             waitSoak()
             let before = soakCounter() ?? -1
             let moved = NSPredicate { _, _ in (self.soakCounter() ?? -1) > before }
@@ -70,6 +77,8 @@ extension DonutUITests {
             Thread.sleep(forTimeInterval: min(30, max(0, end.timeIntervalSinceNow)))
         }
         assertAppAlive("at the end")
+        // scripts/soak-report.py: the app vanishing after this moment is the run ending.
+        print("DONUT-SOAK alive_at_end \(Int(Date().timeIntervalSince1970))")
     }
 }
 

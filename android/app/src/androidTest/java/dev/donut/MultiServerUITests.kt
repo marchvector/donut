@@ -2,6 +2,7 @@ package dev.donut
 
 import androidx.compose.ui.test.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONArray
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -53,6 +54,17 @@ class MultiServerUITests : DonutTest() {
         compose.onNodeWithTag("host.save").performClick()
         waitText("renamed box", 5_000)
         assertFalse(exists(hasText("second box")))
+        // The add, the trusted pin and the rename reached disk (SharedPreferences writes with
+        // apply(), so poll its file; the relaunch below stays in this process and its cache)...
+        val prefs = java.io.File(InstrumentationRegistry.getInstrumentation().targetContext.dataDir, "shared_prefs/donut.xml")
+        waitFor("the rename and pin never reached ${prefs.path}", 10_000) {
+            prefs.exists() && prefs.readText().let { "renamed box" in it && second.presented!! in it && "second box" !in it }
+        }
+        // ...and a relaunch with no seed lists "renamed box" and opens it with no Trust prompt.
+        activity?.close(); activity = null
+        launch(seed = null)
+        waitText("renamed box", 10_000)
+        assertFalse(exists(hasText("second box")))
         openHost("renamed box")
         waitText("Needs you", 30_000)
         assertFalse("asked to trust a pinned host again", exists(hasText("Trust and connect")))
@@ -60,6 +72,7 @@ class MultiServerUITests : DonutTest() {
 
         tapTag("host.delete:renamed box", 5_000)
         waitGone(hasText("renamed box"), "the host wasn't deleted")
+        waitFor("the delete never reached ${prefs.path}", 10_000) { "renamed box" !in prefs.readText() }
         // Saved: a fresh launch (no seed) has the seeded host and not the deleted one.
         activity?.close(); activity = null
         launch(seed = null)

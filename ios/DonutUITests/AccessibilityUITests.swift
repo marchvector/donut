@@ -14,39 +14,52 @@ extension DonutUITests {
     /// by `testLargestDynamicType`, which walks the same screens at that size). Clipping anywhere
     /// else (buttons, toolbars, fixed-size views) still fails.
     ///
-    /// Contrast is checked against the pixels: a contrast finding stands unless the element's
-    /// own pixels on the screenshot taken just before the audit measure at least 4.5:1 (WCAG AA
-    /// for small text). On an iPad the audit (iOS 27) reports a white sidebar row on a near-black
-    /// sidebar, ~15:1 on screen, and one digit out of four identical ones; a colour that really is
-    /// too faint still measures under 4.5 and fails. Each override is attached to the run.
+    /// Contrast is checked against the pixels, on an iPad only, for a leaf text element or a
+    /// sidebar row: on an iPad the audit (iOS 27) reports a white sidebar row on a near-black
+    /// sidebar, ~15:1 on screen, and one digit out of four identical ones. Such a finding stands
+    /// unless `SnapshotDiff.measuredContrast` (the text's own pixel cluster against the frame's
+    /// background, on the screenshot taken just before the audit) says at least 4.5:1 (WCAG AA for
+    /// small text). A colour that really is too faint measures under it, even beside an icon
+    /// (scripts/snapshot-diff-check.sh tests the measurement). At most `maxContrastOverrides` per
+    /// screen; each override is attached to the run.
+    static let maxContrastOverrides = 3
+
     func auditIgnores(_ issue: XCUIAccessibilityAuditIssue, screenshot: XCUIScreenshot? = nil, overridden: inout [String]) -> Bool {
-        if issue.auditType == .contrast, issue.element?.identifier != "terminal", let e = issue.element, let shot = screenshot,
-           let ratio = Self.measuredContrast(shot, e.frame), ratio >= 4.5 {
+        if issue.auditType == .contrast, UIDevice.current.userInterfaceIdiom == .pad, overridden.count < Self.maxContrastOverrides,
+           let e = issue.element, e.identifier != "terminal", e.elementType == .staticText || inSidebar(e),
+           let shot = screenshot, let ratio = Self.measuredContrast(shot, e.frame), ratio >= 4.5 {
             overridden.append(String(format: "contrast \"%@\" %@: the audit failed it, its pixels measure %.1f:1", e.label, "\(e.frame)", ratio))
             return true
         }
         return auditIgnores(issue)
     }
 
-    /// The contrast of the text in `frame` (points) on `shot`: relative luminance of its 2nd and
-    /// 98th percentile pixels (background and glyph cores; anti-aliased edges fall between).
+    /// A row of the iPad sidebar (UIKit names its list "Sidebar").
+    func inSidebar(_ e: XCUIElement) -> Bool {
+        let sidebar = app.collectionViews["Sidebar"]
+        return sidebar.exists && sidebar.frame.contains(e.frame)
+    }
+
     static func measuredContrast(_ shot: XCUIScreenshot, _ frame: CGRect) -> Double? {
         guard let cg = shot.image.cgImage, !frame.isEmpty else { return nil }
         let s = shot.image.scale
+        return SnapshotDiff.measuredContrast(cg, CGRect(x: frame.minX * s, y: frame.minY * s, width: frame.width * s, height: frame.height * s))
+    }
+
+    /// The share of pixels in `frame` (points) that differ clearly from the frame's background
+    /// (its median luminance): glyphs.
+    static func ink(_ shot: XCUIScreenshot, _ frame: CGRect) -> Double {
+        guard let cg = shot.image.cgImage else { return 0 }
+        let s = shot.image.scale
         let px = CGRect(x: frame.minX * s, y: frame.minY * s, width: frame.width * s, height: frame.height * s).integral
             .intersection(CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
-        guard !px.isEmpty, let crop = cg.cropping(to: px) else { return nil }
-        let bytes = SnapshotDiff.rgba(crop)
-        func lin(_ c: UInt8) -> Double { let v = Double(c) / 255; return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
-        var lum: [Double] = []
-        lum.reserveCapacity(bytes.count / 4)
-        for i in stride(from: 0, to: bytes.count, by: 4) {
-            lum.append(0.2126 * lin(bytes[i]) + 0.7152 * lin(bytes[i + 1]) + 0.0722 * lin(bytes[i + 2]))
-        }
-        guard lum.count > 10 else { return nil }
-        lum.sort()
-        let lo = lum[lum.count * 2 / 100], hi = lum[lum.count * 98 / 100]
-        return (hi + 0.05) / (lo + 0.05)
+        guard !px.isEmpty, let crop = cg.cropping(to: px) else { return 0 }
+        let b = SnapshotDiff.rgba(crop)
+        var lum: [Int] = []
+        for i in stride(from: 0, to: b.count, by: 4) { lum.append((Int(b[i]) * 2 + Int(b[i + 1]) * 7 + Int(b[i + 2])) / 10) }
+        guard !lum.isEmpty else { return 0 }
+        let bg = lum.sorted()[lum.count / 2]
+        return Double(lum.filter { abs($0 - bg) > 60 }.count) / Double(lum.count)
     }
 
     func auditIgnores(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
@@ -269,8 +282,10 @@ extension DonutUITests {
         let back = app.navigationBars.buttons.element(boundBy: 0)
         XCTAssertTrue(back.waitForExistence(timeout: 5))
         XCTAssertGreaterThan(back.frame.midX, window.midX, "Back isn't on the right: the layout didn't mirror")
-        // A row's name is the agent's, unmirrored.
-        XCTAssertTrue(app.staticTexts["acme-eng-lead"].exists)
+        // A row's name is the agent's, unmirrored, and laid out from the right as RTL text is.
+        let name = app.staticTexts["acme-eng-lead"].firstMatch
+        XCTAssertTrue(name.exists)
+        XCTAssertGreaterThan(name.frame.midX, window.midX, "the agent name isn't on the leading (right) side of its row: \(name.frame)")
         let answer = app.buttons["answer-t1-2"]
         XCTAssertTrue(reveal(answer, timeout: 15))
         XCTAssertTrue(answer.label.contains("SQLite"))
@@ -279,6 +294,14 @@ extension DonutUITests {
         waitTerminal("donut mosh ok")
         typeInTerminal("abc 123\n")
         waitTerminal("abc 123")
+        // The terminal grid is not mirrored: its short lines ("donut mosh ok", the prompt, "abc
+        // 123") start at the left edge, so the left quarter holds far more ink than the right.
+        let shot = XCUIScreen.main.screenshot()
+        let f = terminal.frame
+        let quarter = f.width / 4
+        let left = Self.ink(shot, CGRect(x: f.minX, y: f.minY, width: quarter, height: f.height))
+        let right = Self.ink(shot, CGRect(x: f.maxX - quarter, y: f.minY, width: quarter, height: f.height))
+        XCTAssertGreaterThan(left, max(right * 3, 0.002), "the terminal's text isn't on the left (mirrored?): ink left \(left), right \(right)")
         goBack()
 
         tapCell("Spend")

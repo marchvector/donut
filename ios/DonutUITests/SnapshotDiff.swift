@@ -16,6 +16,12 @@ enum SnapshotDiff {
         var channelTolerance: Int = 16
         var maxDifferingFraction: Double = 0.002
         var masks: [CGRect] = []
+        /// Left out too, but system chrome of a known place (the status bar, the keyboard): these
+        /// don't count towards `maxMaskedFraction`.
+        var fixedMasks: [CGRect] = []
+        /// Most of the image `masks` may hide (beyond `fixedMasks`): past it (or with nothing left to compare) a
+        /// comparison fails, since a screen masked away compares nothing but chrome.
+        var maxMaskedFraction: Double = 0.25
     }
 
     struct Result {
@@ -26,6 +32,14 @@ enum SnapshotDiff {
         let differing: Int
         /// Unmasked pixels compared.
         let compared: Int
+        /// Pixels left out by `masks` only (not also by `fixedMasks`), and by `fixedMasks`.
+        var masked: Int = 0
+        var fixedMasked: Int = 0
+        /// The share of the non-chrome image that `masks` hid.
+        var maskedFraction: Double {
+            let room = width * height - fixedMasked
+            return room <= 0 ? 1 : Double(masked) / Double(room)
+        }
         /// The largest channel delta seen (0...255).
         let maxDelta: Int
         /// Changed pixels in red over a dimmed copy of the actual image (nil on a size mismatch).
@@ -33,11 +47,13 @@ enum SnapshotDiff {
 
         var fraction: Double { compared == 0 ? 0 : Double(differing) / Double(compared) }
 
-        func passes(_ o: Options) -> Bool { !sizeMismatch && fraction <= o.maxDifferingFraction }
+        func passes(_ o: Options) -> Bool {
+            !sizeMismatch && compared > 0 && maskedFraction <= o.maxMaskedFraction && fraction <= o.maxDifferingFraction
+        }
 
         var summary: String {
             sizeMismatch ? "size mismatch" :
-                String(format: "%d of %d pixels differ (%.4f%%), max channel delta %d", differing, compared, fraction * 100, maxDelta)
+                String(format: "%d of %d pixels differ (%.4f%%), max channel delta %d, %.1f%% masked", differing, compared, fraction * 100, maxDelta, maskedFraction * 100)
         }
     }
 
@@ -68,19 +84,23 @@ enum SnapshotDiff {
             return Result(width: w, height: h, sizeMismatch: true, differing: 0, compared: 0, maxDelta: 255, diffImage: nil)
         }
         let a = rgba(golden), b = rgba(actual)
-        // Mask rects are top-down pixel rects, clamped to the image.
-        var masked = [Bool](repeating: false, count: w * h)
-        for r in o.masks {
-            let x0 = max(0, Int(r.minX.rounded(.down))), x1 = min(w, Int(r.maxX.rounded(.up)))
-            let y0 = max(0, Int(r.minY.rounded(.down))), y1 = min(h, Int(r.maxY.rounded(.up)))
-            guard x0 < x1, y0 < y1 else { continue }
-            for y in y0..<y1 { for x in x0..<x1 { masked[y * w + x] = true } }
+        // Mask rects are top-down pixel rects, clamped to the image. 1 = masks, 2 = fixedMasks.
+        var masked = [UInt8](repeating: 0, count: w * h)
+        for (rects, kind) in [(o.masks, UInt8(1)), (o.fixedMasks, UInt8(2))] {
+            for r in rects {
+                let x0 = max(0, Int(r.minX.rounded(.down))), x1 = min(w, Int(r.maxX.rounded(.up)))
+                let y0 = max(0, Int(r.minY.rounded(.down))), y1 = min(h, Int(r.maxY.rounded(.up)))
+                guard x0 < x1, y0 < y1 else { continue }
+                for y in y0..<y1 { for x in x0..<x1 { masked[y * w + x] = max(masked[y * w + x], kind) } }
+            }
         }
+        let volatileMasked = masked.reduce(0) { $0 + ($1 == 1 ? 1 : 0) }
+        let fixedMasked = masked.reduce(0) { $0 + ($1 == 2 ? 1 : 0) }
         var diff = [UInt8](repeating: 0, count: w * h * 4)
         var differing = 0, compared = 0, maxDelta = 0
         for p in 0..<(w * h) {
             let i = p * 4
-            if masked[p] {
+            if masked[p] != 0 {
                 diff[i] = 0; diff[i + 1] = 0; diff[i + 2] = 96; diff[i + 3] = 255
                 continue
             }
@@ -97,8 +117,36 @@ enum SnapshotDiff {
                 diff[i] = grey; diff[i + 1] = grey; diff[i + 2] = grey; diff[i + 3] = 255
             }
         }
-        return Result(width: w, height: h, sizeMismatch: false, differing: differing, compared: compared,
-                      maxDelta: maxDelta, diffImage: image(rgba: diff, width: w, height: h))
+        var r = Result(width: w, height: h, sizeMismatch: false, differing: differing, compared: compared,
+                       maxDelta: maxDelta, diffImage: image(rgba: diff, width: w, height: h))
+        r.masked = volatileMasked
+        r.fixedMasked = fixedMasked
+        return r
+    }
+
+    /// The contrast ratio (WCAG) of the text in `rect` (pixels) of `image`, or nil when the rect
+    /// holds no clear text. The background is the median luminance (text covers less of its own
+    /// frame than the space around it); the text is every pixel at least 1.25:1 from it, and its
+    /// luminance is that cluster's median, so a few dark pixels of an icon or separator beside
+    /// faint text can't speak for the text. Nil when that cluster is under 2 % or over 60 % of
+    /// the pixels.
+    static func measuredContrast(_ image: CGImage, _ rect: CGRect) -> Double? {
+        let px = rect.integral.intersection(CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        guard !px.isEmpty, let crop = image.cropping(to: px) else { return nil }
+        let bytes = rgba(crop)
+        func lin(_ c: UInt8) -> Double { let v = Double(c) / 255; return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        var lum: [Double] = []
+        lum.reserveCapacity(bytes.count / 4)
+        for i in stride(from: 0, to: bytes.count, by: 4) {
+            lum.append(0.2126 * lin(bytes[i]) + 0.7152 * lin(bytes[i + 1]) + 0.0722 * lin(bytes[i + 2]))
+        }
+        guard lum.count > 10 else { return nil }
+        func ratio(_ a: Double, _ b: Double) -> Double { (max(a, b) + 0.05) / (min(a, b) + 0.05) }
+        let bg = lum.sorted()[lum.count / 2]
+        let text = lum.filter { ratio($0, bg) >= 1.25 }.sorted()
+        let share = Double(text.count) / Double(lum.count)
+        guard share >= 0.02, share <= 0.6 else { return nil }
+        return ratio(text[text.count / 2], bg)
     }
 
     static func loadPNG(_ url: URL) -> CGImage? {

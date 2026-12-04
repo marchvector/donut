@@ -5,12 +5,15 @@ Usage: soak-report.py samples.csv [--out DIR] [--max-growth-mb N] [--run-status 
 
 Memory growth is the median RSS of the last tenth of the run minus the median of the tenth after
 warm-up (10-20 %), so start-up allocation and one-off spikes don't count. A pid that changes, or
-vanishes and comes back, between samples is a crash (the app restarted). Exits 1 when the run
+vanishes and comes back, between samples is a crash (the app restarted); so is one that vanishes
+at the end before the run log's `alive_at_end` time (a crash in the last moments). Exits 1 when the run
 failed (--run-status != 0), anything crashed, or growth exceeds --max-growth-mb.
 Stdlib only.
 """
 import argparse
 import csv
+import datetime
+import re
 import os
 import statistics
 import sys
@@ -27,6 +30,7 @@ def load(path):
                 except ValueError:
                     return None
             rows.append({
+                "time": (r.get("time") or "").strip(),
                 "t": num("elapsed_s") or 0.0,
                 "pid": (r.get("pid") or "").strip(),
                 "rss_mb": (num("rss_kb") / 1024) if num("rss_kb") is not None else None,
@@ -38,23 +42,50 @@ def load(path):
     return rows
 
 
-def crashes(rows):
-    """Times at which the sampled process changed or disappeared after it first appeared."""
+def alive_at_end(log):
+    """When the run said the process was still alive at its end (unix seconds), from the run log:
+    donut-soak's `alive_at_end N`, or SoakUITests' `DONUT-SOAK alive_at_end N`. None without one."""
+    if not log or not os.path.exists(log):
+        return None
+    found = None
+    with open(log, errors="replace") as f:
+        for line in f:
+            m = re.search(r"alive_at_end (\d+)", line)
+            if m:
+                found = int(m.group(1))
+    return found
+
+
+def unix(iso):
+    try:
+        return datetime.datetime.strptime(iso, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc).timestamp()
+    except ValueError:
+        return None
+
+
+def crashes(rows, alive_at=None):
+    """Times at which the sampled process changed or disappeared after it first appeared. A
+    trailing disappearance is the run finishing only when it was sampled after the run said the
+    process was alive at its end (`alive_at`); otherwise it is a crash near the end."""
     seen, last, events = False, None, []
     for r in rows:
         if r["pid"]:
             if seen and last is None:
-                events.append((r["t"], "came back as pid %s" % r["pid"]))
+                events.append((r["t"], "came back as pid %s" % r["pid"], r["time"]))
             elif seen and r["pid"] != last:
-                events.append((r["t"], "pid %s replaced by %s" % (last, r["pid"])))
+                events.append((r["t"], "pid %s replaced by %s" % (last, r["pid"]), r["time"]))
             seen, last = True, r["pid"]
         elif seen and last is not None:
-            events.append((r["t"], "pid %s gone" % last))
+            events.append((r["t"], "pid %s gone" % last, r["time"]))
             last = None
-    # Gone for good at the end is the run finishing (a crash then fails the run itself).
-    if events and events[-1][1].endswith("gone"):
-        events.pop()
-    return events
+    if events and events[-1][1].endswith("gone") and rows and not rows[-1]["pid"]:
+        gone_at = unix(events[-1][2])
+        if alive_at is not None and gone_at is not None and gone_at >= alive_at:
+            events.pop()
+        else:
+            t, what, iso = events[-1]
+            events[-1] = (t, what + " before the run reported it alive at its end", iso)
+    return [(t, what) for t, what, _ in events]
 
 
 def window_median(vals, lo, hi):
@@ -105,7 +136,7 @@ def main():
         problems.append("the run itself failed (exit %d)" % a.run_status)
     if len(live) < 3:
         problems.append("only %d samples of a live process" % len(live))
-    events = crashes(rows)
+    events = crashes(rows, alive_at_end(a.log))
     for t, what in events:
         problems.append("crash at %ds: %s" % (t, what))
     base, end = window_median(rss, 0.1, 0.2), window_median(rss, 0.9, 1.0)

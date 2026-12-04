@@ -32,6 +32,12 @@ extension DonutUITests {
 
     var snapshotRecording: Bool { env["DONUT_SNAPSHOT_MODE"] == "record" }
 
+    /// (screen, scenario) pairs that legitimately have no screen: gamma has no hc, so no Company,
+    /// Spend or layouts.
+    static let snapshotExpectedAbsent: Set<String> = [
+        "company.multi-host#gamma", "spend.multi-host#gamma", "kanban.multi-host#gamma", "wall.multi-host#gamma",
+    ]
+
     var goldensRoot: URL {
         if let d = env["DONUT_GOLDENS_DIR"], !d.isEmpty { return URL(fileURLWithPath: d) }
         return URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Goldens")
@@ -75,12 +81,16 @@ extension DonutUITests {
             XCUIDevice.shared.appearance = v.dark ? .dark : .light
             relaunch(arguments: v.arguments)
             guard open() else {
-                // Not every scenario has every screen (no hc, no teams): that's only a failure
-                // when a golden says the screen was there.
+                // Not every scenario has every screen (no hc, no teams), but only the pairs named
+                // in snapshotExpectedAbsent may be missing; any other unreachable screen fails,
+                // with a golden or without one (which would otherwise never be recorded).
                 if fm.fileExists(atPath: golden.path) { problems.append("\(name): screen not reachable, but it has a golden") }
+                else if !Self.snapshotExpectedAbsent.contains("\(screen).\(scenario)") {
+                    problems.append("\(name): screen not reachable and no golden (if this scenario really lacks it, add it to snapshotExpectedAbsent)")
+                }
                 continue
             }
-            let (image, masks) = settledScreenshot()
+            let (image, masks) = settledScreenshot(largeText: v.largeText)
             if snapshotRecording {
                 do { try SnapshotDiff.writePNG(image, to: golden) } catch { problems.append("\(name): can't write \(golden.path): \(error)") }
                 continue
@@ -90,7 +100,7 @@ extension DonutUITests {
                 problems.append("\(name): no golden (new screen? record it with scripts/update-goldens.sh)")
                 continue
             }
-            let options = SnapshotDiff.Options(masks: masks)
+            let options = SnapshotDiff.Options(masks: masks.volatile, fixedMasks: masks.chrome)
             let result = SnapshotDiff.compare(golden: expected, actual: image, options: options)
             if !result.passes(options) {
                 problems.append("\(name): \(result.summary)")
@@ -99,6 +109,11 @@ extension DonutUITests {
                 try? SnapshotDiff.writePNG(image, to: out.appendingPathComponent(name + ".actual.png"))
                 if let d = result.diffImage { try? SnapshotDiff.writePNG(d, to: out.appendingPathComponent(name + ".diff.png")) }
                 try? Data("\(name)\t\(result.summary)\n".utf8).write(to: out.appendingPathComponent(name + ".txt"))
+                let maskNote = XCTAttachment(string: "masks (pixels):\n" + masks.volatile.map { "\($0)" }.joined(separator: "\n")
+                                             + "\nchrome:\n" + masks.chrome.map { "\($0)" }.joined(separator: "\n"))
+                maskNote.name = "\(name).masks.txt"
+                maskNote.lifetime = .keepAlways
+                add(maskNote)
                 for (label, img) in [("golden", expected), ("actual", image), ("diff", result.diffImage)] {
                     guard let img, let png = SnapshotDiff.pngData(img) else { continue }
                     let a = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
@@ -114,7 +129,7 @@ extension DonutUITests {
 
     /// A screenshot once two in a row agree (animations done, the feed's first events in), and the
     /// pixel rects to leave out: the status bar (its clock) and the system keyboard.
-    func settledScreenshot() -> (CGImage, [CGRect]) {
+    func settledScreenshot(largeText: Bool = false) -> (CGImage, (chrome: [CGRect], volatile: [CGRect])) {
         var last: CGImage?
         var shot = XCUIScreen.main.screenshot()
         for _ in 0..<8 {
@@ -140,16 +155,27 @@ extension DonutUITests {
         // tolerance. No XCUI element for it, so its place; an iPhone SE has none, and masking a
         // sliver of empty bottom margin there costs nothing.
         masks.append(CGRect(x: image.size.width / 2 - 85, y: image.size.height - 18, width: 170, height: 15))
+        let chrome = masks
+        masks = []
         // Text that depends on the clock or on what earlier tests did, not on the screen's code:
         // file ages and sizes ("9 seconds ago", "156 bytes · 44 minutes ago"), agent ages ("3m ago"),
         // and the host's address, whose port testsshd picks afresh on every run.
+        // Only the text leaves themselves: a whole row (or a container whose label carries the
+        // address) hid most of the Files and hosts screens. SnapshotDiff fails past 25 % masked.
         let volatile = NSPredicate(format: "label MATCHES %@", #"(?s).*(\bago\b|\bbytes\b|127\.0\.0\.1:[0-9]+).*"#)
-        // The whole row, not only its text: at AX5 "9 seconds ago" and "33 seconds ago" wrap onto
-        // different lines, so the row's height (and the text's frame) moves with the clock.
-        let rows = app.descendants(matching: .any).matching(volatile).allElementsBoundByIndex
-        for t in rows where t.exists && !t.frame.isEmpty && t.frame.height < image.size.height * 0.4 { masks.append(t.frame) }
-        let pixels = masks.map { CGRect(x: $0.minX * scale, y: $0.minY * scale, width: $0.width * scale, height: $0.height * scale) }
-        return (image.cgImage!, pixels)
+        for t in app.staticTexts.matching(volatile).allElementsBoundByIndex where t.exists && !t.frame.isEmpty && t.frame.height < image.size.height * 0.4 {
+            masks.append(t.frame)
+        }
+        // At AX5 "9 seconds ago" and "33 seconds ago" wrap onto different lines, so the row's
+        // height moves with the clock: there, the row that holds an age is masked whole.
+        if largeText {
+            let ages = NSPredicate(format: "label MATCHES %@", #"(?s).*\bago\b.*"#)
+            for c in app.cells.matching(ages).allElementsBoundByIndex where c.exists && !c.frame.isEmpty && c.frame.height < image.size.height * 0.4 {
+                masks.append(c.frame)
+            }
+        }
+        let px = { (r: [CGRect]) in r.map { CGRect(x: $0.minX * scale, y: $0.minY * scale, width: $0.width * scale, height: $0.height * scale) } }
+        return (image.cgImage!, (px(chrome), px(masks)))
     }
 
     // MARK: screens
@@ -211,8 +237,26 @@ extension DonutUITests {
             let bar = app.buttons["keybar.compose"].frame
             XCTAssertLessThan(bar.minY - terminal.frame.maxY, 12,
                               "the terminal stops \(Int(bar.minY - terminal.frame.maxY)) pt above the key bar (terminal \(terminal.frame), key bar \(bar), keyboard \(app.keyboards.firstMatch.frame))")
-            let p = NSPredicate { _, _ in self.terminalText().contains("donut mosh ok") }
-            return XCTWaiter().wait(for: [expectation(for: p, evaluatedWith: nil)], timeout: 15) == .completed
+            // The hostile shell answers the first resize with 4 MiB of R, which scrolls the banner
+            // away (as waitForHostileBanner accepts): the flood on screen means the banner went by.
+            let hostile = scenario == "hostile"
+            let p = NSPredicate { _, _ in
+                let t = self.terminalText()
+                return t.contains("donut mosh ok") || (hostile && t.contains(String(repeating: "R", count: 40)))
+            }
+            guard XCTWaiter().wait(for: [expectation(for: p, evaluatedWith: nil)], timeout: 15) == .completed else { return false }
+            // The flood keeps arriving for a while: shoot it once the screen text stops changing,
+            // or each run catches a different last line.
+            if hostile {
+                var last = ""
+                for _ in 0..<20 {
+                    let now = terminalText()
+                    if now == last { break }
+                    last = now
+                    idle(1.5)
+                }
+            }
+            return true
         }
     }
 

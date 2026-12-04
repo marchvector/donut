@@ -56,7 +56,36 @@ iPhone simulator, `mosh-server` and `xcodegen`.
 `ci.yml` runs the Rust, Swift and type-check lines plus the 3-minute soak smoke on every push.
 The UI lines run locally (one simulator at a time) and in `nightly.yml`.
 
+What counts as a pass (2026-12-03):
+
+- The mosh-backed Rust tests (udp-chaos `real_mosh.rs`, testsshd `server.rs` / `hub.rs`, donut-ffi
+  `chaos_tests.rs`) **fail** when `mosh-server` is missing. `DONUT_ALLOW_NO_MOSH=1` skips them on a
+  machine that can't install mosh. `ci.yml` installs mosh before `cargo test`.
+- `ios-ui-tests.sh` fails a scenario where no test ran ("** TEST SUCCEEDED **" is also what an
+  all-skipped run prints). It also fails one that skipped a test asked for by name (`--only`,
+  `--snapshots`) or a `testNightly…` under `--nightly`. `android-ui-tests.sh` fails a scenario
+  where no test ran, and a skipped default-scenario test under `--fleet` (that is the skip
+  `requireFleet` gives when the manifest lacks a server).
+- Every scenario has a test of its own on iOS. `testIn<Scenario>` maps `multi-host#alpha` to
+  `MultiHostAlpha`. On Android, `live`, `multi-host`, `repos`, `*-hc` and `soak` still have none,
+  so the Android list leaves them out.
+- Every `expect` key of a scenario is checked by `tests/scenarios.rs`; an unknown key fails.
+  `tests/server.rs` also plays the shipped `live`, `restart`, `future-hc` and `default` timelines on the
+  running testsshd and checks their `gaps_at_ms` / `blocked_at_ms` / `restart_at_ms`.
+- Screenshot comparison fails when masks hide more than 25 % of the screen or everything. A screen
+  that can't be reached and has no golden fails, unless it is in `snapshotExpectedAbsent` (gamma's
+  Company, Spend, Kanban and Wall).
+- The terminal goldens (`core/donut-term/tests/golden`) are column-faithful. A gap or overlap
+  between runs shows as `⟦gap N⟧` / `⟦overlap N⟧`. Each checkpoint also records the scrollback: its
+  length, plus its oldest 3 and newest 8 lines.
+
 Known gaps (2026-12-03, Xcode beta / iOS 27.0 simulators):
+
+- No UI test closes an iPad window and then checks that its sessions, hub feeds and SFTP end
+  (`SceneLifetime`). XCUITest has no way to close one scene of an app. The iPad tests cover ⌘T,
+  ⌘W, ⌘1-9, the ⌘K palette and a second window with its own sessions and lock cover.
+- At AX5 the key bar's labels are wider than its keys and overlap (in the terminal goldens since
+  ff9185c).
 
 - The iPhone SE and the iPad Pro 13-inch pass the whole `default` suite with the fleet (the iPad
   runs it in its split view). `ios-ui-tests.sh` uninstalls any other build that claims `donut://`

@@ -208,10 +208,13 @@ mod tests {
 
     #[test]
     fn rows_show_ended_terminals() {
-        let t = HcTerminal::from_value(&json!({"address": "t2", "name": "web", "state": "finished", "turn": 3,
-            "labels": {"claude.session": "s"}, "status": {"app": "claude", "state": "blocked"}}))
+        let t = HcTerminal::from_value(&json!({"address": "t2", "name": "web", "state": "finished", "turn": 3, "cwd": "/home/u/web",
+            "labels": {"claude.session": "00000000-0000-4000-8000-000000000001"}, "status": {"app": "claude", "state": "blocked"}}))
         .unwrap();
         let r = row(&t);
         assert_eq!((r.state.as_str(), r.blocked, r.has_transcript, r.turn), ("finished", false, true, 3));
+        // A session label that names no transcript file (not a session id) offers no Chat.
+        let bad = HcTerminal::from_value(&json!({"address": "t3", "cwd": "/home/u/web", "labels": {"claude.session": "s; rm"}})).unwrap();
+        assert!(!row(&bad).has_transcript);
     }
 }

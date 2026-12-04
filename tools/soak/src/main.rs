@@ -9,7 +9,8 @@
 //!            [--stall 120] [--scenario soak]
 //! ```
 //! Prints `ready pid <pid>` once every tab streams, one `tick …` line per interval, and a final
-//! `result ok|FAIL …` line; exits 1 when a tab stalled, closed or stopped echoing.
+//! `result ok|FAIL …` line; exits 1 when a tab stalled, closed, stopped echoing, could not be
+//! typed into, or never echoed at all.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -194,9 +195,15 @@ async fn main() {
             for (i, t) in tabs.iter().enumerate() {
                 let word = format!("ping{i}x{k}z");
                 let mut st = t.stats.lock().unwrap();
-                if st.ping.is_none() && t.client.send_keys(format!("{word}\r").into_bytes()).is_ok() {
-                    st.ping = Some((word, now));
-                    st.pings_sent += 1;
+                if st.ping.is_none() {
+                    // Typing that can't be sent is a failure, not a ping skipped.
+                    match t.client.send_keys(format!("{word}\r").into_bytes()) {
+                        Ok(_) => {
+                            st.ping = Some((word, now));
+                            st.pings_sent += 1;
+                        }
+                        Err(e) => failure = Some(format!("tab {i}: typing {word} failed: {e}")),
+                    }
                 }
             }
             report(&tabs, start.elapsed());
@@ -236,6 +243,8 @@ fn report(tabs: &[Tab], elapsed: Duration) {
 
 async fn finish(tabs: &[Tab], a: &Args, dir: &std::path::Path, elapsed: Duration, failure: Option<String>) -> ! {
     report(tabs, elapsed);
+    // soak-report.py: this process vanishing after this line is the run ending, not a crash.
+    println!("alive_at_end {}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs());
     for t in tabs {
         t.client.close();
     }
@@ -249,6 +258,10 @@ async fn finish(tabs: &[Tab], a: &Args, dir: &std::path::Path, elapsed: Duration
     let _ = std::fs::remove_dir_all(dir);
     let stale: u64 = tabs.iter().map(|t| t.stats.lock().unwrap().stale_events).sum();
     let echoed: u64 = tabs.iter().map(|t| t.stats.lock().unwrap().pings_echoed).sum();
+    // Every tab must have echoed at least once: a run where no typing was ever checked is no pass.
+    let failure = failure.or_else(|| {
+        tabs.iter().position(|t| t.stats.lock().unwrap().pings_echoed == 0).map(|i| format!("tab {i} never echoed what was typed"))
+    });
     match failure {
         None => {
             println!("result ok tabs {} seconds {} chaos {} echoed {echoed} stale_events {stale}", a.tabs, a.seconds, a.chaos);
