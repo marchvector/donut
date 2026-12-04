@@ -21,6 +21,11 @@ class AppLock(private val activity: FragmentActivity) {
      * test can see what waits behind the lock.
      */
     var manual = false
+    /**
+     * DEBUG UI tests only (TestHooks.TEST_LOCKED): lock as if the device had a screen lock, so a
+     * test on an emulator without one sees the lock hold (it can't be passed there).
+     */
+    var forceSecure = false
     private var backgroundedAt: Long? = null
     private val prefs = activity.getSharedPreferences("donut", 0)
     var enabled: Boolean
@@ -31,7 +36,7 @@ class AppLock(private val activity: FragmentActivity) {
         if (!enabled || bypass || manual) { locked = false; return }
         val keyguard = activity.getSystemService(android.app.KeyguardManager::class.java)
         // No screen lock at all: there is nothing to unlock with. Anything else fails closed.
-        if (!keyguard.isDeviceSecure) { locked = false; return }
+        if (!keyguard.isDeviceSecure && !forceSecure) { locked = false; return }
         val callback = object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { locked = false }
         }

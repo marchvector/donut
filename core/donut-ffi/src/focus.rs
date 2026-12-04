@@ -40,6 +40,14 @@ fn bad(e: ReplyError) -> DonutError {
     DonutError::Network { detail: e.to_string() }
 }
 
+/// A `send_reply` failure's detail is hc's refusal of a blocked agent: the one failure a forced
+/// send (`force: true`) can get past. Too long, empty, a transport error or any other refusal is
+/// not, so the app offers "Send anyway" only for this.
+#[uniffi::export]
+pub fn reply_refused_as_blocked(detail: String) -> bool {
+    detail == focus::send_error("blocked")
+}
+
 /// hc error kinds (`blocked`, `finished` …) become words; transport errors pass through.
 fn words(e: DonutError) -> DonutError {
     match e {
@@ -185,6 +193,20 @@ impl HcHub {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_blocked_refusal_can_be_forced() {
+        let detail = |e: DonutError| match e {
+            DonutError::Network { detail } => detail,
+            _ => unreachable!(),
+        };
+        assert!(reply_refused_as_blocked(detail(words(DonutError::Network { detail: "blocked".into() }))));
+        assert!(!reply_refused_as_blocked(detail(bad(ReplyError::TooLong))));
+        assert!(!reply_refused_as_blocked(detail(bad(ReplyError::Empty))));
+        assert!(!reply_refused_as_blocked(detail(words(DonutError::Network { detail: "finished".into() }))));
+        assert!(!reply_refused_as_blocked("hc terminal.send timed out".into()));
+        assert!(!reply_refused_as_blocked(String::new()));
+    }
 
     #[test]
     fn kinds_become_words_and_transport_errors_pass() {

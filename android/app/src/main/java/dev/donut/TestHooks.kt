@@ -30,6 +30,9 @@ object TestHooks {
      */
     const val QR_PASTE = "DONUT_QR_PASTE"
 
+    /** "1": the app lock holds as on a device with a screen lock (an emulator has none), so only the prompt opens it. */
+    const val TEST_LOCKED = "DONUT_TEST_LOCKED"
+
     private fun flag(intent: Intent?, name: String) = BuildConfig.DEBUG && intent?.getStringExtra(name) == "1"
 
     fun noLock(intent: Intent?) = flag(intent, NO_LOCK)
@@ -39,6 +42,7 @@ object TestHooks {
     fun noPush(intent: Intent?) = flag(intent, NO_PUSH)
     fun fcmToken(intent: Intent?): String? = if (BuildConfig.DEBUG) intent?.getStringExtra(FCM_TOKEN) else null
     fun qrPaste(intent: Intent?) = flag(intent, QR_PASTE)
+    fun testLocked(intent: Intent?) = flag(intent, TEST_LOCKED)
 
     fun seedHosts(intent: Intent?): List<Host>? {
         if (!BuildConfig.DEBUG) return null
