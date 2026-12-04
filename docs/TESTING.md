@@ -448,12 +448,14 @@ so a scenario can repeat: `DONUT_SCENARIOS="removed removed removed"` hunts a fl
 | `DeepLinkUITests` | `donut://` links (#30): parseRoute accepts every iOS route and refuses an unknown or unpinned host, a lenient UUID, another scheme or authority and any address that isn't shell-safe; each route opens its screen against testsshd (host, shell, agent terminal on exactly the linked address, files, company, forwards, focus, the full-screen chat); a link sent the way another app sends it (an implicit VIEW from its own task, no NEW_TASK) reaches the running MainActivity and starts no second one (singleTask); a launch link Recents replays after Back (FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) opens and connects nothing; a refused link opens and connects nothing; a link at launch, or to the running app, while locked waits behind the lock and opens after Unlock, and survives a recreate without opening twice |
 | `PushUITests` | push (#31): a donut-notifier data message posted by `Push.show` and tapped through its own PendingIntent opens the agent's chat (from the host list and over an open host); taps for a deleted host or a bad address open nothing; lock-screen text cleaned and bounded; on connect the phone is in the host's devices.json (android, debug, this host's id as route), and a rotated token replaces the old one |
 | `TabletUITests` | #33, the display resized with `wm size` (put back after each test): two panes at medium width (hosts beside the host; its agents beside the terminal, and one tapped there opens in its place), fold / unfold keeps the same activity and session, Ctrl+Shift+T / W / 1-9 / [, Meta+1, Ctrl+Tab switch and close sessions while plain Ctrl+W stays the terminal's, the Ctrl+Shift+K palette ranks (`paletteRank`), opens with Enter and closes with Escape. Written and compiled; not yet run on a device |
+| `EnrolmentUITests` | enrolment QR through the DEBUG text entry (`DONUT_QR_PASTE=1`; the Play services scanner can't be fed by a test), same parse and confirmation as a scan: the host's real code is shown (pin included), Cancel saves nothing, Save then opens the live dashboard with no Trust prompt; a malformed pin, a newer version (asks to update) and garbage (URL, not JSON, extra field, bad host/home/port/user, over 1 KiB) are refused with nothing saved; a well-formed wrong pin is refused on the host screen and in the shell (#34) |
+| `SensitiveCopyUITests` | the key bar's copy (the whole screen, as iOS) and a copy from the file editor's selection put a clip marked `ClipDescription.EXTRA_IS_SENSITIVE` (#35) |
 | `NetworkUITests` | a name that doesn't resolve, an unrouted address (names Tailscale), `--fleet` captive portal ("sign in"), a 30 s handshake (times out at 20 s); each with a clear message in time |
 
 The tests launch `MainActivity` with DEBUG-only intent extras (`TestHooks.kt`; a release build
 ignores them): `DONUT_SEED_HOSTS` (start from exactly these hosts), `DONUT_NO_LOCK=1`,
 `DONUT_TEST_CLEAR_FOCUS=1`, `DONUT_TEST_MANUAL_LOCK=1` (start locked; only the Unlock button
-unlocks, with no biometric prompt, so a test can see what waits behind the lock), `DONUT_ALLOW_SCREENSHOTS=1` (no `FLAG_SECURE`, for a debug run that
+unlocks, with no biometric prompt, so a test can see what waits behind the lock), `DONUT_QR_PASTE=1` (Scan QR opens a text field instead of the scanner), `DONUT_ALLOW_SCREENSHOTS=1` (no `FLAG_SECURE`, for a debug run that
 wants screenshots; release always sets it), `DONUT_NO_PUSH=1` (no notification-permission prompt
 in a Firebase build) and `DONUT_TEST_FCM_TOKEN` (a stand-in FCM token, so a build without
 Firebase still registers with hosts). Key UI has `testTag`s named like the iOS identifiers
@@ -470,7 +472,7 @@ iPhone matrix. Scenarios with no Android tests yet: `live`, `multi-host`, `repos
 Known gaps (2026-12-03, API 37 emulator): the IPv6 fleet server (the emulator's NAT maps only
 IPv4 loopback); the symlink swap during save (the tests don't get the sandbox path yet); real FCM
 delivery (needs the Firebase project, to-do #2920: `PushUITests` start at the data message);
-enrolment QR codes (the app scans with the Play services scanner, which a test can't feed); the memory-warning,
+scanning a real QR code with the camera (`EnrolmentUITests` enter the code as text); the memory-warning,
 accessibility, soak, monkey and screenshot suites. Lifecycle tests stop the activity
 (`ActivityScenario.moveToState`) rather than kill the process, which runs the tests too.
 

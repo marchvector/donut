@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -127,6 +128,7 @@ fun FilesScreen(host: Host, onClose: () -> Unit) {
 @Composable
 private fun EditorScreen(files: RemoteFiles, entry: FileEntry, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var text by remember { mutableStateOf<String?>(null) }
     var original by remember { mutableStateOf("") }
     var opened by remember { mutableStateOf<UInt?>(null) }
@@ -158,9 +160,14 @@ private fun EditorScreen(files: RemoteFiles, entry: FileEntry, onClose: () -> Un
         Box(Modifier.padding(pad).fillMaxSize().padding(8.dp)) {
             val t = text
             if (t == null) Text(message ?: "Loading…")
-            else BasicTextField(t, { text = it }, Modifier.fillMaxSize().testTag("editor"),
-                textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = Color.White),
-                cursorBrush = SolidColor(Accent))
+            // Copy and Cut from a remote file are marked sensitive (#35): no clipboard preview.
+            else CompositionLocalProvider(LocalClipboardManager provides remember {
+                SensitiveClipboardManager(context.getSystemService(android.content.ClipboardManager::class.java), "file")
+            }) {
+                BasicTextField(t, { text = it }, Modifier.fillMaxSize().testTag("editor"),
+                    textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = Color.White),
+                    cursorBrush = SolidColor(Accent))
+            }
         }
     }
     if (conflict) AlertDialog(onDismissRequest = { conflict = false },

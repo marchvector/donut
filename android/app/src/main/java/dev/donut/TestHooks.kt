@@ -24,6 +24,12 @@ object TestHooks {
     /** A stand-in FCM token, so a build without Firebase still registers with hosts (PushUITests). */
     const val FCM_TOKEN = "DONUT_TEST_FCM_TOKEN"
 
+    /**
+     * "1": Scan QR opens a text field instead of the Play services scanner (which a test can't
+     * feed), as iOS's DONUT_QR_PASTE. The text goes through the same parse and confirmation.
+     */
+    const val QR_PASTE = "DONUT_QR_PASTE"
+
     private fun flag(intent: Intent?, name: String) = BuildConfig.DEBUG && intent?.getStringExtra(name) == "1"
 
     fun noLock(intent: Intent?) = flag(intent, NO_LOCK)
@@ -32,6 +38,7 @@ object TestHooks {
     fun clearFocus(intent: Intent?) = flag(intent, CLEAR_FOCUS)
     fun noPush(intent: Intent?) = flag(intent, NO_PUSH)
     fun fcmToken(intent: Intent?): String? = if (BuildConfig.DEBUG) intent?.getStringExtra(FCM_TOKEN) else null
+    fun qrPaste(intent: Intent?) = flag(intent, QR_PASTE)
 
     fun seedHosts(intent: Intent?): List<Host>? {
         if (!BuildConfig.DEBUG) return null
