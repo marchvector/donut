@@ -1,5 +1,5 @@
 //! `~/.config/donut/devices.json`: phones that want pushes. The app adds itself over SFTP; the
-//! notifier drops tokens APNs reports as dead.
+//! notifier drops tokens APNs or FCM reports as dead.
 
 use serde::{Deserialize, Serialize};
 
@@ -11,7 +11,8 @@ pub struct Device {
     /// What the phone calls itself ("Tyler's iPhone").
     #[serde(default)]
     pub label: String,
-    /// "sandbox" or "production" for iOS (which APNs host the token belongs to).
+    /// iOS: "sandbox" or "production" (which APNs host the token belongs to). Android: "debug" or
+    /// "release" (which `[fcm.env]` project, if any, sends to it).
     #[serde(default)]
     pub env: String,
     /// The phone's own id for this host, echoed in the push so the tap opens this host.

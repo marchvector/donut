@@ -15,6 +15,7 @@ path. Everything binds to loopback only. None of it is shipped.
 | `scripts/ios-ui-tests.sh` | XCUITests (`ios/DonutUITests`) per scenario, optionally with a fleet | #17 #18 |
 | `scripts/android-ui-tests.sh` | the same flows on an Android emulator (`android/app/src/androidTest`, Compose UI testing), per scenario, optionally with a fleet. See [Android UI tests](#android-ui-tests) | #29 |
 | `notifier/tests/dry_run.rs` | `donut-notifier --dry-run` against a scenario timeline: the exact pushes | #26 |
+| `notifier/tests/fcm.rs` | the FCM HTTP v1 sender against a fake Google (OAuth token endpoint + FCM): the service-account JWT, token cache and refresh, per-env projects, only UNREGISTERED prunes | #31 |
 | `scripts/swift-state-tests.sh` | the app's stored state on macOS: hosts saved by every earlier version (`ios/StateTests/fixtures`), push taps for deleted hosts, a missing or corrupted Keychain key | #26 |
 | lifecycle + accessibility UI tests | background → resume, kill → relaunch, memory warning, rotation, iPhone SE / iPad, accessibility audit, VoiceOver, largest text, right to left | #23 |
 | screenshot goldens | every screen × scenario × light/dark × small/large text, diffed with a tolerance | #27 |
@@ -443,14 +444,17 @@ so a scenario can repeat: `DONUT_SCENARIOS="removed removed removed"` hunts a fl
 | `SkewUITests` | `testInRestart…` (the dashboard comes back after hc restarts and renumbers; Peek follows builder to t2), `testInRemoved…` (a terminal removed while open ends with hc's note; a peek of a removed agent says it is gone), `testInScale…` (1,000 terminals fill within 15 s; scrolling, Company and opening an agent stay within budget under churn) |
 | `ChaosUITests` | `testInChaosLossy…` (30 % loss: every line arrives once), `testInChaosBlackout…` (the no-contact banner appears, clears, and what was typed in the dark arrives once) |
 | `LifecycleUITests` | background past the `--fleet` `flaky` server's cut (mosh is the same session and the hc feed reconnects; plain SSH offers Reconnect), finish and relaunch connects afresh, a recreate (any configuration change the manifest doesn't claim) keeps the open terminal and its session, rotation sends the PTY a wider window change |
-| `DeepLinkUITests` | `donut://` links (#30): parseRoute accepts every iOS route and refuses an unknown or unpinned host, a lenient UUID, another scheme or authority and any address that isn't shell-safe; each route opens its screen against testsshd (host, shell, agent terminal on exactly the linked address, files, company, forwards, focus, chat); a link sent the way another app sends it (an implicit VIEW from its own task, no NEW_TASK) reaches the running MainActivity and starts no second one (singleTask); a launch link Recents replays after Back (FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) opens and connects nothing; a refused link opens and connects nothing; a link at launch, or to the running app, while locked waits behind the lock and opens after Unlock, and survives a recreate without opening twice |
+| `DeepLinkUITests` | `donut://` links (#30): parseRoute accepts every iOS route and refuses an unknown or unpinned host, a lenient UUID, another scheme or authority and any address that isn't shell-safe; each route opens its screen against testsshd (host, shell, agent terminal on exactly the linked address, files, company, forwards, focus, the full-screen chat); a link sent the way another app sends it (an implicit VIEW from its own task, no NEW_TASK) reaches the running MainActivity and starts no second one (singleTask); a launch link Recents replays after Back (FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) opens and connects nothing; a refused link opens and connects nothing; a link at launch, or to the running app, while locked waits behind the lock and opens after Unlock, and survives a recreate without opening twice |
+| `PushUITests` | push (#31): a donut-notifier data message posted by `Push.show` and tapped through its own PendingIntent opens the agent's chat (from the host list and over an open host); taps for a deleted host or a bad address open nothing; lock-screen text cleaned and bounded; on connect the phone is in the host's devices.json (android, debug, this host's id as route), and a rotated token replaces the old one |
 | `NetworkUITests` | a name that doesn't resolve, an unrouted address (names Tailscale), `--fleet` captive portal ("sign in"), a 30 s handshake (times out at 20 s); each with a clear message in time |
 
 The tests launch `MainActivity` with DEBUG-only intent extras (`TestHooks.kt`; a release build
 ignores them): `DONUT_SEED_HOSTS` (start from exactly these hosts), `DONUT_NO_LOCK=1`,
 `DONUT_TEST_CLEAR_FOCUS=1`, `DONUT_TEST_MANUAL_LOCK=1` (start locked; only the Unlock button
-unlocks, with no biometric prompt, so a test can see what waits behind the lock) and `DONUT_ALLOW_SCREENSHOTS=1` (no `FLAG_SECURE`, for a debug run that
-wants screenshots; release always sets it). Key UI has `testTag`s named like the iOS identifiers
+unlocks, with no biometric prompt, so a test can see what waits behind the lock), `DONUT_ALLOW_SCREENSHOTS=1` (no `FLAG_SECURE`, for a debug run that
+wants screenshots; release always sets it), `DONUT_NO_PUSH=1` (no notification-permission prompt
+in a Firebase build) and `DONUT_TEST_FCM_TOKEN` (a stand-in FCM token, so a build without
+Firebase still registers with hosts). Key UI has `testTag`s named like the iOS identifiers
 (`keybar.compose`, `compose.send`, `editor.save`, `answer-<address>-<n>`, `wall-card-<address>`,
 `fleet-needs-you-count`, `host.edit:<name>` …). The terminal's text is `TerminalGridView`'s
 content description. A wait clicks Wait on the system's own "isn't responding" dialog, which a
@@ -462,8 +466,9 @@ iPhone matrix. Scenarios with no Android tests yet: `live`, `multi-host`, `repos
 `*-hc` skew scenarios and `soak`.
 
 Known gaps (2026-12-03, API 37 emulator): the IPv6 fleet server (the emulator's NAT maps only
-IPv4 loopback); the symlink swap during save (the tests don't get the sandbox path yet); push
-taps and enrolment QR codes (the Android app has no push, and scans with the Play services scanner, which a test can't feed); the memory-warning,
+IPv4 loopback); the symlink swap during save (the tests don't get the sandbox path yet); real FCM
+delivery (needs the Firebase project, to-do #2920: `PushUITests` start at the data message);
+enrolment QR codes (the app scans with the Play services scanner, which a test can't feed); the memory-warning,
 accessibility, soak, monkey and screenshot suites. Lifecycle tests stop the activity
 (`ActivityScenario.moveToState`) rather than kill the process, which runs the tests too.
 
@@ -501,6 +506,14 @@ scratch dir whose `.local/bin/hc` is `ssh` over one multiplexed OpenSSH connecti
 so a re-subscribe after a gap reaches the same fake hc. It checks every push payload (title,
 body, badge, address) of `notifier/tests/fixtures/push-timeline.json` (already blocked at start,
 the quiet period, badges) and of `live` (gap recovery).
+
+`notifier/tests/fcm.rs` (#31) runs the FCM sender against one local HTTP server playing both the
+service account's `token_uri` and `fcm.googleapis.com`: the RS256 assertion verifies with the test
+key's public half (and a flipped bit doesn't), the access token is cached and replaced once on a
+401, a device's `env` picks its Firebase project, and of UNREGISTERED, INVALID_ARGUMENT,
+SENDER_ID_MISMATCH, a bare 404 and 503 only UNREGISTERED removes the phone from devices.json
+(a malformed token is never sent and never removed). `fixtures/fcm-test-key.pem` is a throwaway
+key made for the test.
 
 `ios/StateTests/fixtures/hosts-<commit>.json` are the bytes HostStore saved at each commit that
 changed `Host`'s saved format, made by compiling that commit's own `Host`

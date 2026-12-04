@@ -66,8 +66,26 @@ class MainActivity : FragmentActivity() {
      * opens behind the lock (iOS WindowModel.go / applyPending).
      */
     private var pending by mutableStateOf<DeepLink?>(null)
+    /** A push's tap (route, address) not yet acted on; read once the app is unlocked. */
+    private var pushTap by mutableStateOf<Pair<String?, String?>?>(null)
 
     override fun onStart() { super.onStart(); lock.onStart() }
+
+    private fun takePushTap(i: Intent?) {
+        if (i?.action == Push.ACTION_TAP) pushTap = i.getStringExtra(Push.EXTRA_ROUTE) to i.getStringExtra(Push.EXTRA_ADDRESS)
+    }
+
+    /** Push (#31): Firebase's token, and on Android 13+ the permission to show notifications. */
+    private fun startPush() {
+        Push.load(applicationContext)
+        TestHooks.fcmToken(intent)?.let { Push.storeToken(applicationContext, it) }
+        if (!FcmBridge.AVAILABLE) return
+        FcmBridge.start(applicationContext)
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !TestHooks.noPush(intent) &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 31)
+        }
+    }
     override fun onStop() { super.onStop(); lock.onStop() }
 
     // Handed over only now, after onStart has decided whether to lock again (60 s away): a link
@@ -80,7 +98,9 @@ class MainActivity : FragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         receive(intent)
+        takePushTap(intent)
     }
 
     /**
@@ -116,6 +136,9 @@ class MainActivity : FragmentActivity() {
         else savedInstanceState.getString(HELD_LINK)?.let { parseRoute(Uri.parse(it), store.hosts) }?.let { incoming = it }
         FocusPins.load(applicationContext)
         if (TestHooks.clearFocus(intent)) FocusPins.clearForTest()
+        startPush()
+        // A recreated activity (a configuration change) still holds the tap's intent: act on it once.
+        if (savedInstanceState == null) takePushTap(intent)
         // Keep terminals and files out of Recents thumbnails and screenshots (a DEBUG test run may
         // ask for screenshots; a release build always sets it).
         if (!TestHooks.allowScreenshots(intent)) {
@@ -138,6 +161,10 @@ class MainActivity : FragmentActivity() {
                 var fleet by rememberSaveable { mutableStateOf(false) }
                 // A screen under the host that a link asked for; HostScreen opens it and clears it.
                 var hostEntry by remember { mutableStateOf<DeepLink.Dest?>(null) }
+                // The agent whose chat is open over its host (a push's tap or a chat link).
+                var chat by rememberSaveable { mutableStateOf<String?>(null) }
+                // Counts taps, so a tap for the chat that is already open still brings it to the front.
+                var chatTap by rememberSaveable { mutableStateOf(0) }
                 // Only reached unlocked (the lock screen returns above), so a held link opens now.
                 LaunchedEffect(pending) {
                     val l = pending ?: return@LaunchedEffect
@@ -152,8 +179,19 @@ class MainActivity : FragmentActivity() {
                         is DeepLink.Dest.Agent -> attachCommand(to.address)
                         else -> null
                     }
+                    chat = (l.to as? DeepLink.Dest.Chat)?.address
+                    if (chat != null) chatTap++
                     hostEntry = l.to.takeIf { it is DeepLink.Dest.Company || it is DeepLink.Dest.Forwards ||
-                        it is DeepLink.Dest.Focus || it is DeepLink.Dest.Chat }
+                        it is DeepLink.Dest.Focus }
+                }
+                // A push's tap: only a saved, pinned host's id and a valid address open anything,
+                // and only once unlocked (this is the unlocked branch).
+                LaunchedEffect(pushTap) {
+                    val (route, address) = pushTap ?: return@LaunchedEffect
+                    pushTap = null
+                    val (id, addr) = Push.target(route, address, store.hosts) ?: return@LaunchedEffect
+                    fleet = false; browsing = false; terminal = null
+                    openId = id; chat = addr; chatTap++
                 }
                 val current = store.hosts.firstOrNull { it.id == openId }
                 // The open host's hc dashboard lives as long as the host is open, not just while its
@@ -177,7 +215,7 @@ class MainActivity : FragmentActivity() {
                 when {
                     fleet && current == null -> FleetScreen(store, onAttach = { h, cmd -> openId = h.id; terminal = cmd },
                         onBack = { fleet = false })
-                    current == null -> HostsScreen(store, onFleet = { fleet = true }) { openId = it.id }
+                    current == null -> HostsScreen(store, onFleet = { fleet = true }) { openId = it.id; chat = null }
                     browsing -> FilesScreen(current) { browsing = false }
                     terminal != null -> {
                         BackHandler { terminal = null; if (fleet) openId = null }
@@ -186,11 +224,15 @@ class MainActivity : FragmentActivity() {
                             onClose = { terminal = null; if (fleet) openId = null })
                     }
                     else -> {
-                        BackHandler { openId = null }
+                        BackHandler { openId = null; chat = null }
+                        // Keyed by host: a push's tap switches straight from one open host to another,
+                        // and none of one host's screen state (an open Changes, Voice or peek of its
+                        // agents) may carry over to the next one's hub.
                         if (hub != null) key(current.id) {
                             HostScreen(current, hub, onPin = { store.setPin(current.id, it) },
-                                onOpen = { cmd -> terminal = cmd ?: "" }, onFiles = { browsing = true }, onBack = { openId = null },
-                                entry = hostEntry, onEntryTaken = { hostEntry = null })
+                                onOpen = { cmd -> terminal = cmd ?: "" }, onFiles = { browsing = true }, onBack = { openId = null; chat = null },
+                                entry = hostEntry, onEntryTaken = { hostEntry = null },
+                                chat = chat, chatTap = chatTap, onChatClosed = { chat = null })
                         }
                     }
                 }

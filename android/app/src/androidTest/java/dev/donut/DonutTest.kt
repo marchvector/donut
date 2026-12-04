@@ -90,15 +90,19 @@ abstract class DonutTest {
     fun seed(port: Int, pin: String?, useMosh: Boolean = true) = JSONArray().put(hostJson(port = port, pin = pin, useMosh = useMosh)).toString()
 
     /**
-     * (Re)launch MainActivity with these hosts and the test hooks (no lock, no stale focus pin);
-     * with [link], as a `donut://` link would open it (ACTION_VIEW with the link as its data);
+     * (Re)launch MainActivity with these hosts and the test hooks (no lock, no stale focus pin,
+     * no notification prompt); with [link], as a `donut://` link would open it (ACTION_VIEW with
+     * the link as its data); with [action], an intent of that action (a push's tap);
      * [flags] are added to the launch intent (Recents' FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY).
      */
-    fun launch(seed: String?, extra: Map<String, String> = emptyMap(), link: String? = null, flags: Int = 0) {
+    fun launch(seed: String?, extra: Map<String, String> = emptyMap(), link: String? = null, flags: Int = 0,
+               action: String? = null) {
         activity?.close()
         val intent = Intent(ApplicationProvider.getApplicationContext(), MainActivity::class.java)
             .putExtra(TestHooks.NO_LOCK, "1")
+            .putExtra(TestHooks.NO_PUSH, "1")
             .addFlags(flags)
+        action?.let { intent.setAction(it) }
         link?.let { intent.setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse(it)) }
         seed?.let { intent.putExtra(TestHooks.SEED_HOSTS, it) }
         intent

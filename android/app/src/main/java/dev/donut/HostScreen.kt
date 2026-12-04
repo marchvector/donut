@@ -16,8 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import uniffi.donut_ffi.AgentRow
 
@@ -25,7 +23,8 @@ import uniffi.donut_ffi.AgentRow
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: (command: String?) -> Unit, onFiles: () -> Unit, onBack: () -> Unit,
-               entry: DeepLink.Dest? = null, onEntryTaken: () -> Unit = {}) {
+               entry: DeepLink.Dest? = null, onEntryTaken: () -> Unit = {},
+               chat: String? = null, chatTap: Int = 0, onChatClosed: () -> Unit = {}) {
     var showCompany by remember { mutableStateOf(false) }
     var showForwards by remember { mutableStateOf(false) }
     var showLayouts by remember { mutableStateOf(false) }
@@ -36,28 +35,28 @@ fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: 
     var peeking by remember { mutableStateOf<AgentRow?>(null) }
     var voicing by remember { mutableStateOf<AgentRow?>(null) }
     var changesOf by remember { mutableStateOf<AgentRow?>(null) }
-    // A link's chat (donut://host/<id>/chat/<address>): its peek sheet opens on the agent's
-    // conversation once hc lists it (iOS ChatRoot waits the same way, saying Connecting...).
-    var chatFor by remember { mutableStateOf<String?>(null) }
     // A link asked for a screen under this host: that screen alone, whatever was open before.
+    // (A link's chat goes through [chat], as a push's tap does.)
     LaunchedEffect(entry) {
         val e = entry ?: return@LaunchedEffect
         showCompany = false; showForwards = false; showLayouts = false; showFocus = false
-        showStart = false; showSpend = false; peeking = null; voicing = null; changesOf = null; chatFor = null
+        showStart = false; showSpend = false; peeking = null; voicing = null; changesOf = null
         when (e) {
             DeepLink.Dest.Company -> showCompany = true
             DeepLink.Dest.Forwards -> showForwards = true
             DeepLink.Dest.Focus -> showFocus = true
-            is DeepLink.Dest.Chat -> chatFor = e.address
             else -> {}
         }
         onEntryTaken()
     }
-    LaunchedEffect(chatFor) {
-        val address = chatFor ?: return@LaunchedEffect
-        val a = snapshotFlow { hub.agents.firstOrNull { it.address == address }.takeIf { hub.phase == HubPhase.Live } }
-            .filterNotNull().first()
-        peeking = a; chatFor = null
+    // A push's tap (or a chat link) opens the chat over whatever this host was showing, including
+    // an agent's Changes, Voice or peek sheet: left open, those hide the chat or come back over it.
+    // Keyed by the tap too, so a second tap for the agent whose chat is already open still clears them.
+    LaunchedEffect(chat, chatTap) {
+        if (chat != null) {
+            showCompany = false; showForwards = false; showLayouts = false; showFocus = false; showStart = false; showSpend = false
+            changesOf = null; voicing = null; peeking = null
+        }
     }
     if (showForwards) { ForwardsScreen(host) { showForwards = false }; return }
     // Once live, as iOS's CompanyRoot: a link can ask for Company while the hub is still
@@ -81,6 +80,13 @@ fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: 
         return
     }
     voicing?.let { a -> VoiceScreen(host, hub, a, onPin) { voicing = null }; return }
+    // An agent's chat, opened by a push's tap (#31). Changes and Voice open over it and come back
+    // to it; a host that can't connect shows the host screen with its problem instead.
+    if (chat != null && (hub.phase == HubPhase.Live || hub.phase == HubPhase.Connecting)) {
+        ChatScreen(hub, chat, onTerminal = { onOpen(hub.attachCommand(chat)) }, onChanges = { changesOf = it },
+            onVoice = { voicing = it }, onBack = onChatClosed)
+        return
+    }
 
     Scaffold(topBar = { TopAppBar(title = { Text(host.name) }, navigationIcon = { TextButton(onClick = onBack) { Text("Back") } }) }) { pad ->
         LazyColumn(Modifier.padding(pad)) {
@@ -193,7 +199,7 @@ private fun AgentItem(a: AgentRow, onOpen: () -> Unit, onPeek: () -> Unit, pinne
 }
 
 @Composable
-private fun ChatBubble(b: uniffi.donut_ffi.Bubble) {
+internal fun ChatBubble(b: uniffi.donut_ffi.Bubble) {
     when (b.kind) {
         uniffi.donut_ffi.BubbleKind.TOOL -> Text("🔧 " + b.text, Modifier.padding(4.dp), fontFamily = FontFamily.Monospace,
             style = MaterialTheme.typography.bodySmall, color = Color.Gray)

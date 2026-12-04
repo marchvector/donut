@@ -172,10 +172,13 @@ class DeepLinkUITests : DonutTest() {
 
     @Test fun testDeepLinkOpensTheAgentsChat() {
         open("$base/chat/t1")
-        waitTag("peek.sheet", 30_000)
-        assertTrue("the chat isn't acme-eng-lead's", exists(hasText("acme-eng-lead") and hasAnyAncestor(hasTestTag("peek.sheet")))
-            || textsOf(hasTestTag("peek.sheet")).any { "acme-eng-lead" in it })
-        waitText("Can you make the login page load faster?")
+        // The full-screen chat, as iOS's ChatRoot opens ChatView (not a peek sheet over the host).
+        waitTag("chat.screen", 30_000)
+        val inChat = hasAnyAncestor(hasTestTag("chat.screen"))
+        waitFor("the chat isn't acme-eng-lead's", 30_000) { exists(hasText("acme-eng-lead") and inChat) }
+        waitFor("acme-eng-lead's transcript never showed", 30_000) {
+            exists(hasText("Can you make the login page load faster?") and inChat)
+        }
     }
 
     /** A link to the running app replaces what is open (here a shell) with what it asks for. */
