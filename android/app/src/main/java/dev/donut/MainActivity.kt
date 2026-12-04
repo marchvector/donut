@@ -53,6 +53,15 @@ class DonutModel : androidx.lifecycle.ViewModel() {
 class MainActivity : FragmentActivity() {
     private lateinit var lock: AppLock
     private val model by lazy { androidx.lifecycle.ViewModelProvider(this)[DonutModel::class.java] }
+    private lateinit var store: HostStore
+    /** An agent's chat to open (a notification tap, #32), held until the app is unlocked. */
+    private var pendingChat by mutableStateOf<ChatRoute.Target?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        ChatRoute.from(intent, store.hosts)?.let { pendingChat = it }
+    }
 
     override fun onStart() { super.onStart(); lock.onStart() }
     override fun onStop() { super.onStop(); lock.onStop() }
@@ -61,6 +70,9 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val store = HostStore(applicationContext, TestHooks.seedHosts(intent))
+        this.store = store
+        // A recreated activity (a configuration change) has already taken its launch intent's route.
+        if (savedInstanceState == null) pendingChat = ChatRoute.from(intent, store.hosts)
         // A recreated activity (a configuration change) gets the same sessions back; before, it
         // made new ones and the old terminals ran on where nothing could reach them.
         val sessions = model.sessions
@@ -88,6 +100,16 @@ class MainActivity : FragmentActivity() {
                 var browsing by rememberSaveable { mutableStateOf(false) }
                 // Every saved host at once (#6); an agent opened from it returns to it.
                 var fleet by rememberSaveable { mutableStateOf(false) }
+                // The open host's agent whose chat is showing (#32); a terminal opened from it returns to it.
+                var chatAddress by rememberSaveable { mutableStateOf<String?>(null) }
+                pendingChat?.let { t ->
+                    LaunchedEffect(t) {
+                        if (openId != t.hostId) chatAddress = null
+                        fleet = false; browsing = false; terminal = null
+                        openId = t.hostId; chatAddress = t.address
+                        pendingChat = null
+                    }
+                }
                 val current = store.hosts.firstOrNull { it.id == openId }
                 // The open host's hc dashboard lives as long as the host is open, not just while its
                 // screen shows: a terminal opened from it and closed again comes back to the same
@@ -110,7 +132,7 @@ class MainActivity : FragmentActivity() {
                 when {
                     fleet && current == null -> FleetScreen(store, onAttach = { h, cmd -> openId = h.id; terminal = cmd },
                         onBack = { fleet = false })
-                    current == null -> HostsScreen(store, onFleet = { fleet = true }) { openId = it.id }
+                    current == null -> HostsScreen(store, onFleet = { fleet = true }) { openId = it.id; chatAddress = null }
                     browsing -> FilesScreen(current) { browsing = false }
                     terminal != null -> {
                         BackHandler { terminal = null; if (fleet) openId = null }
@@ -118,10 +140,13 @@ class MainActivity : FragmentActivity() {
                         TerminalScreen(sessions, h, onPin = { store.setPin(current.id, it) },
                             onClose = { terminal = null; if (fleet) openId = null })
                     }
+                    chatAddress != null && hub != null -> ChatScreen(current, hub, chatAddress!!,
+                        onOpen = { cmd -> terminal = cmd }, onPin = { store.setPin(current.id, it) }, onBack = { chatAddress = null })
                     else -> {
-                        BackHandler { openId = null }
+                        BackHandler { openId = null; chatAddress = null }
                         if (hub != null) HostScreen(current, hub, onPin = { store.setPin(current.id, it) },
-                            onOpen = { cmd -> terminal = cmd ?: "" }, onFiles = { browsing = true }, onBack = { openId = null })
+                            onOpen = { cmd -> terminal = cmd ?: "" }, onFiles = { browsing = true },
+                            onChat = { chatAddress = it }, onBack = { openId = null; chatAddress = null })
                     }
                 }
             }

@@ -436,11 +436,12 @@ so a scenario can repeat: `DONUT_SCENARIOS="removed removed removed"` hunts a fl
 | Class | What |
 |---|---|
 | `DonutUITests` | dashboard / Needs you, mosh shell typing, compose Send and Insert (`stty -echo; cat` shows a line only once Enter reaches it), files edit-save-reopen, company, chat bubbles, two tabs, a port forward fetched through the phone's port |
+| `ChatUITests` | the full-screen chat (#32): from a Needs-you row (transcript, tool line, one-tap answers in its bottom bar), only agents with a transcript offer it, its terminal button and back to the chat, a chat route (`ChatRoute`, the notification-tap intent) cold and into the running app, and routes that go nowhere (unknown or unpinned host, malformed address, extras without the action). `ChatMarkdownTests`: inline Markdown keeps a link's label only, never a URL or link annotation |
 | `FeatureUITests` | Kanban and Wall layouts, Focus layout answers, one-tap answers (a lasting permission asks again; Cancel sends nothing, Yes sends), spend, Fleet, start an agent |
 | `ScenarioUITests` | `testInEmpty…`, `testInNeedsYou…`, `testInBigOrg…` |
-| `HostileUITests` | `testInHostile…`: OSC 52 doesn't reach the clipboard, a remote title never replaces the host's name, agent names without bidi or control characters, fake Approve links in a transcript are inert |
+| `HostileUITests` | `testInHostile…`: OSC 52 doesn't reach the clipboard, a remote title never replaces the host's name, agent names without bidi or control characters, fake Approve links in a transcript are inert (peek and full-screen chat), a /dev/zero transcript is refused in the chat and a 64 KiB session label offers none |
 | `MultiServerUITests` | `--fleet`: add / trust / rename / delete a host (saved across launches), a changed host key blocked on the host screen and in the shell, a refused key says what to do, no hc, no mosh (SSH fallback), unreachable, the Fleet view over four hosts |
-| `SkewUITests` | `testInRestart…` (the dashboard comes back after hc restarts and renumbers; Peek follows builder to t2), `testInRemoved…` (a terminal removed while open ends with hc's note; a peek of a removed agent says it is gone), `testInScale…` (1,000 terminals fill within 15 s; scrolling, Company and opening an agent stay within budget under churn) |
+| `SkewUITests` | `testInRestart…` (the dashboard comes back after hc restarts and renumbers; Peek follows builder to t2), `testInRemoved…` (a terminal removed while open ends with hc's note; a peek or full-screen chat of a removed agent says it is gone), `testInScale…` (1,000 terminals fill within 15 s; scrolling, Company and opening an agent stay within budget under churn) |
 | `ChaosUITests` | `testInChaosLossy…` (30 % loss: every line arrives once), `testInChaosBlackout…` (the no-contact banner appears, clears, and what was typed in the dark arrives once) |
 | `LifecycleUITests` | background past the `--fleet` `flaky` server's cut (mosh is the same session and the hc feed reconnects; plain SSH offers Reconnect), finish and relaunch connects afresh, a recreate (any configuration change the manifest doesn't claim) keeps the open terminal and its session, rotation sends the PTY a wider window change |
 | `NetworkUITests` | a name that doesn't resolve, an unrouted address (names Tailscale), `--fleet` captive portal ("sign in"), a 30 s handshake (times out at 20 s); each with a clear message in time |
@@ -450,7 +451,7 @@ ignores them): `DONUT_SEED_HOSTS` (start from exactly these hosts), `DONUT_NO_LO
 `DONUT_TEST_CLEAR_FOCUS=1` and `DONUT_ALLOW_SCREENSHOTS=1` (no `FLAG_SECURE`, for a debug run that
 wants screenshots; release always sets it). Key UI has `testTag`s named like the iOS identifiers
 (`keybar.compose`, `compose.send`, `editor.save`, `answer-<address>-<n>`, `wall-card-<address>`,
-`fleet-needs-you-count`, `host.edit:<name>` …). The terminal's text is `TerminalGridView`'s
+`fleet-needs-you-count`, `host.edit:<name>`, `agent.chat:<address>`, `chat.screen`, `chat.terminal`, `chat.error` …). The terminal's text is `TerminalGridView`'s
 content description. A wait clicks Wait on the system's own "isn't responding" dialog, which a
 loaded emulator sometimes shows over the app.
 

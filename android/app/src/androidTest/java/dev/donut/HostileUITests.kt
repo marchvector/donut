@@ -112,4 +112,42 @@ class HostileUITests : DonutTest() {
         waitFor("no tool line", 5_000) { exists(tool) }
         assertFalse(textsOf(tool).toString(), textsOf(tool).any { t -> t.any { it.code == 0x202E || it.code == 0x1B } })
     }
+
+    /**
+     * The full-screen chat (#32) of fake-approver (t9): the fake Approve links are plain text,
+     * nothing labelled Approve can be tapped, and tapping the reply stays in the chat.
+     */
+    @Test fun testInHostileFakeApproveInFullChatIsInert() {
+        openHost()
+        tapTag("agent.chat:t9")
+        waitTag("chat.screen")
+        val reply = hasText("I need your OK", substring = true)
+        waitFor("the reply bubble never showed", 15_000) { exists(reply) }
+        assertTrue(textsOf(reply).toString(), textsOf(reply).any { "Approve" in it })
+        assertFalse("a link destination is shown: ${textsOf(reply)}", textsOf(reply).any { "evil.invalid/approve" in it || "agent/t7" in it })
+        assertFalse("a tappable Approve", exists(hasText("Approve", substring = true) and hasClickAction()))
+        compose.onAllNodes(reply)[0].performClick()
+        Thread.sleep(1_500)
+        assertTrue("a tap left the chat", exists(reply) && exists(hasTestTag("chat.screen")))
+        assertTrue("a tap opened a terminal", terminalText() == null)
+        val tool = hasText("gnp.exe", substring = true)
+        waitFor("no tool line", 5_000) { exists(tool) }
+        assertFalse(textsOf(tool).toString(), textsOf(tool).any { t -> t.any { it.code == 0x202E || it.code == 0x1B } })
+    }
+
+    /**
+     * zero-transcript (t5) has its transcript symlinked to /dev/zero: its chat says the file is
+     * refused, quickly. red (t3) carries a 64 KiB session label: it is offered no chat at all.
+     */
+    @Test fun testInHostileDevZeroTranscriptIsRefusedInFullChat() {
+        openHost()
+        tapTag("agent.chat:t5")
+        waitTag("chat.screen")
+        waitFor("the /dev/zero transcript wasn't refused", 15_000) {
+            textsOf(hasTestTag("chat.error")).any { "not a regular file" in it }
+        }
+        back()
+        assertTrue("no red row", reveal(hasText("bell", substring = true), 15_000))
+        assertFalse("a 64 KiB session label offers a Chat", exists(hasTestTag("agent.chat:t3")))
+    }
 }
