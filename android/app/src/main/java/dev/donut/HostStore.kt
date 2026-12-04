@@ -45,6 +45,7 @@ private fun JSONObject.str(key: String): String? = if (isNull(key)) null else op
 
 /** [seed]: UI tests start from exactly these hosts (TestHooks.SEED_HOSTS), replacing what's saved. */
 class HostStore(context: Context, seed: List<Host>? = null) {
+    private val app = context.applicationContext
     private val prefs = context.getSharedPreferences("donut", Context.MODE_PRIVATE)
     val hosts = mutableStateListOf<Host>()
 
@@ -53,7 +54,7 @@ class HostStore(context: Context, seed: List<Host>? = null) {
     }
 
     private fun load() {
-        val arr = JSONArray(prefs.getString("hosts.v1", "[]"))
+        val arr = JSONArray(prefs.getString(KEY, "[]"))
         for (i in 0 until arr.length()) hosts += Host.fromJson(arr.getJSONObject(i))
     }
 
@@ -71,6 +72,21 @@ class HostStore(context: Context, seed: List<Host>? = null) {
     }
 
     private fun save() {
-        prefs.edit().putString("hosts.v1", JSONArray(hosts.map { it.toJson() }).toString()).apply()
+        prefs.edit().putString(KEY, JSONArray(hosts.map { it.toJson() }).toString()).apply()
+        // The file pickers' roots are the pinned hosts (DonutDocumentsProvider).
+        DonutDocumentsProvider.rootsChanged(app)
+    }
+
+    companion object {
+        private const val KEY = "hosts.v1"
+
+        /** The saved hosts, read straight from storage (the Documents provider, off the main thread). */
+        fun saved(context: Context): List<Host> {
+            val prefs = context.getSharedPreferences("donut", Context.MODE_PRIVATE)
+            return runCatching {
+                val arr = JSONArray(prefs.getString(KEY, "[]"))
+                (0 until arr.length()).mapNotNull { runCatching { Host.fromJson(arr.getJSONObject(it)) }.getOrNull() }
+            }.getOrDefault(emptyList())
+        }
     }
 }

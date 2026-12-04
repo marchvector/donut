@@ -164,6 +164,17 @@ pub struct FileSpec {
     /// Leave an existing file alone (the app may have edited it).
     #[serde(default)]
     pub keep: bool,
+    /// Unix permissions as an octal string ("0750"), set on every start (text and json only).
+    #[serde(default)]
+    pub mode: Option<String>,
+}
+
+/// A file spec's mode: octal digits only, permission bits only.
+pub fn parse_mode(m: &str) -> Option<u32> {
+    if m.is_empty() || m.len() > 5 || !m.bytes().all(|b| (b'0'..=b'7').contains(&b)) {
+        return None;
+    }
+    u32::from_str_radix(m, 8).ok().filter(|v| *v <= 0o7777)
 }
 
 /// A real git repository built in the sandbox with `git`.
@@ -699,6 +710,14 @@ fn build(name: &str, raw: Raw) -> Result<Scenario, Error> {
         if n != 1 {
             return err(format!("{at}: give exactly one of text, json, symlink"));
         }
+        if let Some(m) = &f.mode {
+            if f.symlink.is_some() {
+                return err(format!("{at}.mode: a symlink has no mode of its own"));
+            }
+            if parse_mode(m).is_none() {
+                return err(format!("{at}.mode: {m:?} isn't an octal mode such as \"0750\""));
+            }
+        }
     }
     for (i, r) in raw.repos.iter().enumerate() {
         let at = format!("{name}.repos[{i}]");
@@ -762,6 +781,10 @@ impl Scenario {
                 std::fs::write(&p, serde_json::to_string_pretty(j).unwrap()).map_err(|e| io(&f.path, e))?;
             } else if let Some(target) = &f.symlink {
                 std::os::unix::fs::symlink(target, &p).map_err(|e| io(&f.path, e))?;
+            }
+            if let Some(mode) = f.mode.as_deref().and_then(parse_mode) {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&p, std::fs::Permissions::from_mode(mode)).map_err(|e| io(&f.path, e))?;
             }
         }
         for r in &self.repos {

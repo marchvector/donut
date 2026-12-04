@@ -226,6 +226,31 @@
    "path": "notes.txt",
    "text": "sftp sandbox\n",
    "keep": true
+  },
+  {
+   "path": ".config/donut-documents/hello.txt",
+   "text": "hello from the donut documents provider\n"
+  },
+  {
+   "path": ".config/donut-documents/run.sh",
+   "text": "#!/bin/sh\necho donut\n",
+   "mode": "0751"
+  },
+  {
+   "path": ".config/donut-documents/opened.txt",
+   "text": "the file you opened\n"
+  },
+  {
+   "path": ".config/donut-documents/secret.txt",
+   "text": "a file you never opened: keep me\n"
+  },
+  {
+   "path": ".config/donut-documents/link.txt",
+   "symlink": "opened.txt"
+  },
+  {
+   "path": ".config/donut-documents/swap.txt",
+   "symlink": "secret.txt"
   }
  ],
  "git": {

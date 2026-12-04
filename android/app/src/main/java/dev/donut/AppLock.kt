@@ -9,9 +9,21 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 
-/** Biometric / device-credential lock at launch and after 60 s in the background. */
+/**
+ * Biometric / device-credential lock at launch and after 60 s in the background. Every change is
+ * told to [DocumentsGate], which keeps the Documents provider (#37) closed while the app is locked.
+ */
 class AppLock(private val activity: FragmentActivity) {
-    var locked by mutableStateOf(true); private set
+    companion object { const val ENABLED_KEY = "lockEnabled" }
+
+    private val app = activity.applicationContext
+    private var lockedState by mutableStateOf(true)
+    var locked: Boolean
+        get() = lockedState
+        private set(v) {
+            lockedState = v
+            if (v) DocumentsGate.lock(app) else DocumentsGate.unlock(app)
+        }
     /** DEBUG UI tests only (TestHooks.NO_LOCK): never locked. */
     var bypass = false
         set(v) { field = v; if (v) locked = false }
@@ -29,8 +41,11 @@ class AppLock(private val activity: FragmentActivity) {
     private var backgroundedAt: Long? = null
     private val prefs = activity.getSharedPreferences("donut", 0)
     var enabled: Boolean
-        get() = prefs.getBoolean("lockEnabled", true)
-        set(v) { prefs.edit().putBoolean("lockEnabled", v).apply(); if (!v) locked = false }
+        get() = prefs.getBoolean(ENABLED_KEY, true)
+        set(v) { prefs.edit().putBoolean(ENABLED_KEY, v).apply(); if (!v) locked = false }
+
+    // A new activity (a launch, a recreate) starts locked, and so do the provider's documents.
+    init { DocumentsGate.lock(app) }
 
     fun unlock() {
         if (!enabled || bypass || manual) { locked = false; return }
@@ -53,11 +68,17 @@ class AppLock(private val activity: FragmentActivity) {
         prompt.authenticate(info)
     }
 
-    fun onStop() { backgroundedAt = System.currentTimeMillis() }
+    fun onStop() {
+        backgroundedAt = System.currentTimeMillis()
+        // The provider serves other apps while donut is in the background, but only for as long
+        // as the app itself would stay unlocked.
+        if (!bypass) DocumentsGate.background()
+    }
+
     fun onStart() {
         val t = backgroundedAt
-        if (t != null && System.currentTimeMillis() - t > 60_000 && enabled && !bypass) locked = true
+        if (t != null && System.currentTimeMillis() - t > DocumentsGate.GRACE_MS && enabled && !bypass) locked = true
         backgroundedAt = null
-        if (locked && !manual) unlock()
+        if (locked) { if (!manual) unlock() } else DocumentsGate.foreground()
     }
 }
