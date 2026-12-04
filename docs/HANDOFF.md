@@ -38,7 +38,8 @@ under known gaps.
 1. Review the two test-acceptance changes in dfee8f4 (contrast findings overridden when the
    screenshot's own pixels measure at least 4.5:1, and the notifier change) before landing.
 2. Android parity still missing (docs/TESTING.md, Android UI tests, known gaps): IPv6 fleet server,
-   symlink swap during save, push / deep links / enrolment QR (no Android support yet), memory
+   symlink swap during save, push / enrolment QR (no Android support yet; deep links landed in
+   #30, DeepLinkUITests, not yet run on the emulator), memory
    warning, accessibility, soak, monkey, screenshot goldens, and tests for the `live`,
    `multi-host`, `repos`, `*-hc` and `soak` scenarios.
 3. Goldens for the iPhone SE and iPad (the screenshot tests skip devices with no folder).

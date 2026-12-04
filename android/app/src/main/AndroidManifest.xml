@@ -3,10 +3,21 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <application android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules" android:label="donut" android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
-        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden|keyboard">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden|keyboard">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- donut://host/<id>[/shell|/agent/<addr>|/files|/company|/chat/<addr>|/forwards|/focus]
+                 (DeepLink.kt parseRoute: saved, pinned hosts and valid addresses only; opened
+                 after unlock). singleTask: a link always reaches the one MainActivity in donut's
+                 own task (onNewIntent when it runs), never a second copy in the sending app's task
+                 with its own hosts list, sessions and lock (singleTop only caught a link to the top). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="donut" android:host="host" />
             </intent-filter>
         </activity>
     </application>

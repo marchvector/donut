@@ -13,6 +13,8 @@ object TestHooks {
     const val SEED_HOSTS = "DONUT_SEED_HOSTS"
     /** "1": no biometric lock at launch or on return. */
     const val NO_LOCK = "DONUT_NO_LOCK"
+    /** "1": start locked; only tapping Unlock unlocks (AppLock.manual). Wins over NO_LOCK. */
+    const val MANUAL_LOCK = "DONUT_TEST_MANUAL_LOCK"
     /** "1": leave FLAG_SECURE off so screenshots of a debug test run aren't black. */
     const val ALLOW_SCREENSHOTS = "DONUT_ALLOW_SCREENSHOTS"
     /** "1": forget the pinned focus agent, so one test's pin can't open every later launch on it. */
@@ -21,6 +23,7 @@ object TestHooks {
     private fun flag(intent: Intent?, name: String) = BuildConfig.DEBUG && intent?.getStringExtra(name) == "1"
 
     fun noLock(intent: Intent?) = flag(intent, NO_LOCK)
+    fun manualLock(intent: Intent?) = flag(intent, MANUAL_LOCK)
     fun allowScreenshots(intent: Intent?) = flag(intent, ALLOW_SCREENSHOTS)
     fun clearFocus(intent: Intent?) = flag(intent, CLEAR_FOCUS)
 
