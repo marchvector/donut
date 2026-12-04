@@ -83,9 +83,15 @@ class MainActivity : FragmentActivity() {
         receive(intent)
     }
 
-    /** A link from outside: parsed and checked now, against the saved hosts; anything else is dropped. */
+    /**
+     * A link from outside: parsed and checked now, against the saved hosts; anything else is dropped.
+     * An intent Recents replays is not a link anyone tapped: reopening donut from Recents after
+     * leaving it with Back starts a new activity with the task's original intent (the old link)
+     * and no saved state, so without this an old shell or agent link would connect again.
+     */
     private fun receive(intent: Intent?) {
         if (intent?.action != Intent.ACTION_VIEW) return
+        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
         intent.data?.let { parseRoute(it, store.hosts) }?.let { incoming = it }
     }
 

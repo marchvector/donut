@@ -91,12 +91,14 @@ abstract class DonutTest {
 
     /**
      * (Re)launch MainActivity with these hosts and the test hooks (no lock, no stale focus pin);
-     * with [link], as a `donut://` link would open it (ACTION_VIEW with the link as its data).
+     * with [link], as a `donut://` link would open it (ACTION_VIEW with the link as its data);
+     * [flags] are added to the launch intent (Recents' FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY).
      */
-    fun launch(seed: String?, extra: Map<String, String> = emptyMap(), link: String? = null) {
+    fun launch(seed: String?, extra: Map<String, String> = emptyMap(), link: String? = null, flags: Int = 0) {
         activity?.close()
         val intent = Intent(ApplicationProvider.getApplicationContext(), MainActivity::class.java)
             .putExtra(TestHooks.NO_LOCK, "1")
+            .addFlags(flags)
         link?.let { intent.setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse(it)) }
         seed?.let { intent.putExtra(TestHooks.SEED_HOSTS, it) }
         intent

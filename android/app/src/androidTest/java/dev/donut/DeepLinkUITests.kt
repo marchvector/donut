@@ -2,7 +2,12 @@ package dev.donut
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.*
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONArray
@@ -35,13 +40,25 @@ class DeepLinkUITests : DonutTest() {
 
     private fun open(link: String, extra: Map<String, String> = emptyMap()) = launch(hosts(), extra, link)
 
-    /** The link as another app sends it to the running activity (onNewIntent: singleTop). */
+    /** The link sent explicitly to the running activity (onNewIntent). */
     private fun send(link: String) {
         activity!!.onActivity { a ->
             a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link), a, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
         }
         compose.waitForIdle()
+    }
+
+    /** Every MainActivity that exists now (any stage short of destroyed). */
+    private fun mainActivities(): List<MainActivity> {
+        val out = mutableListOf<MainActivity>()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val reg = ActivityLifecycleMonitorRegistry.getInstance()
+            for (stage in Stage.values()) if (stage != Stage.DESTROYED) {
+                reg.getActivitiesInStage(stage).filterIsInstance<MainActivity>().forEach { if (it !in out) out += it }
+            }
+        }
+        return out
     }
 
     /** For [ms], none of [what] shows (a late navigation would). */
@@ -168,6 +185,57 @@ class DeepLinkUITests : DonutTest() {
         send("$base/company")
         waitText("Acme Robotics")
         assertNull("the shell is still on screen", terminalText())
+    }
+
+    /**
+     * A link as another app sends it: an implicit VIEW from an activity in a task of its own, with
+     * no FLAG_ACTIVITY_NEW_TASK. It reaches the running MainActivity in donut's task; no second
+     * MainActivity (its own hosts, sessions and lock) starts in the sender's task.
+     */
+    @Test fun testDeepLinkFromAnotherTaskReachesTheRunningApp() {
+        launch(hosts())
+        waitText(unpinnedName, 10_000)
+        var running: MainActivity? = null
+        activity!!.onActivity { running = it }
+        // The sender: an activity in a task of its own (another app's), not donut's.
+        val sender = ActivityScenario.launch<ComponentActivity>(
+            Intent(ApplicationProvider.getApplicationContext(), ComponentActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK))
+        try {
+            var senderTask = -1
+            sender.onActivity { a ->
+                senderTask = a.taskId
+                val view = Intent(Intent.ACTION_VIEW, Uri.parse("$base/company"))
+                    .addCategory(Intent.CATEGORY_BROWSABLE).setPackage(a.packageName)
+                assertEquals("the sender's intent asks for a new task", 0, view.flags and Intent.FLAG_ACTIVITY_NEW_TASK)
+                a.startActivity(view)
+            }
+            assertTrue("the sender shares donut's task", senderTask != running!!.taskId)
+            waitText("Acme Robotics")
+            val all = mainActivities()
+            assertEquals("a second MainActivity started: $all", listOf(running), all)
+            assertTrue("the link opened outside donut's task", all.single().taskId != senderTask)
+        } finally {
+            sender.close()
+        }
+    }
+
+    /**
+     * Reopened from Recents after Back finished it, the activity gets the task's original link
+     * again (FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY, no saved state): nobody tapped it, so it opens
+     * and connects nothing.
+     */
+    @Test fun testDeepLinkNotReplayedFromRecents() {
+        open("$base/shell")
+        waitTerminal("donut mosh ok")
+        // launch() finishes the activity first, as Back does, then starts the same intent again.
+        launch(hosts(), link = "$base/shell", flags = Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+        waitText(unpinnedName, 10_000) // the host list
+        neverShows(3_000,
+            hasText("Connecting…") to "the replayed link connected",
+            hasText("First connection to", substring = true) to "the replayed link asked to trust a key",
+            hasText("Needs you") to "the replayed link opened the host")
+        assertNull("the replayed link opened a terminal", terminalText())
     }
 
     // ---- refused links open nothing
