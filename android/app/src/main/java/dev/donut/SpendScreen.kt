@@ -29,7 +29,7 @@ fun SpendScreen(hub: HubController, onBack: () -> Unit) {
     LaunchedEffect(hub) {
         val now = System.currentTimeMillis()
         val offset = TimeZone.getDefault().getOffset(now) / 60_000
-        runCatching { hub.spend(now, offset) }.onSuccess { spend = it; error = null }.onFailure { error = describe(it) }
+        runCatching { hub.spend(now, offset) }.onSuccess { spend = it; error = null }.onError { error = describe(it) }
     }
     BackHandler { onBack() }
 

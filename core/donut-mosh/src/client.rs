@@ -258,7 +258,14 @@ impl Loop {
             return false;
         }
         if inst.new_num == SHUTDOWN_NUM {
-            // Server is going away (the remote shell exited): ack it, then stop.
+            // Server is going away (the remote shell exited): ack it, then stop. Its shutdown
+            // state is the final screen, so the instruction carries the last diff: show it first
+            // (what the shell printed as it exited, such as hc's "t1 was removed", was lost).
+            if inst.old_num == self.remote_num && self.remote_num != SHUTDOWN_NUM {
+                if let Ok(evs) = decode_host_message(&inst.diff) {
+                    self.emit(evs);
+                }
+            }
             self.remote_num = SHUTDOWN_NUM;
             let _ = self.events.send(MoshEvent::Closed);
             return false;
@@ -267,15 +274,7 @@ impl Loop {
             if inst.old_num == self.remote_num {
                 match decode_host_message(&inst.diff) {
                     Ok(evs) => {
-                        // An echo ack describes the state the whole diff produces, but mosh-server
-                        // puts it before the diff's bytes. Report it after them, or a prediction
-                        // is checked against a screen that doesn't show its echo yet (and is
-                        // wrongly dropped whenever the ack and echo share a diff, as under latency).
-                        let (acks, rest): (Vec<_>, Vec<_>) =
-                            evs.into_iter().partition(|e| matches!(e, HostEvent::EchoAck(_)));
-                        for e in rest.into_iter().chain(acks) {
-                            let _ = self.events.send(MoshEvent::Host(e));
-                        }
+                        self.emit(evs);
                         self.remote_num = inst.new_num;
                     }
                     Err(_) => return true,
@@ -285,6 +284,18 @@ impl Loop {
             self.ack_due.get_or_insert(Instant::now() + ACK_DELAY);
         }
         true
+    }
+
+    /// A host message's events, in the order the screen needs them.
+    fn emit(&self, evs: Vec<HostEvent>) {
+        // An echo ack describes the state the whole diff produces, but mosh-server puts it before
+        // the diff's bytes. Report it after them, or a prediction is checked against a screen that
+        // doesn't show its echo yet (and is wrongly dropped whenever the ack and echo share a diff,
+        // as under latency).
+        let (acks, rest): (Vec<_>, Vec<_>) = evs.into_iter().partition(|e| matches!(e, HostEvent::EchoAck(_)));
+        for e in rest.into_iter().chain(acks) {
+            let _ = self.events.send(MoshEvent::Host(e));
+        }
     }
 
     async fn run(mut self, mut cmds: mpsc::UnboundedReceiver<Cmd>) {

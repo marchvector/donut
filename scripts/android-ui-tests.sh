@@ -7,6 +7,10 @@
 #   --serial SERIAL   the emulator or device (default: $ANDROID_SERIAL, else the only one adb lists).
 #   --scenario NAME   run against this testsshd scenario (repeat for a matrix; default: default).
 #                     Also DONUT_SCENARIOS="default needs-you" (space or comma separated).
+#                     chaos-PROFILE (chaos-lossy, chaos-blackout) serves the default scenario
+#                     with its mosh traffic through a udp-chaos relay (--mosh-chaos, #19).
+#                     Every scenario with Android tests: default empty needs-you big-org hostile
+#                     restart removed scale chaos-lossy chaos-blackout (add --fleet for the rest).
 #   --fleet           also start tools/testsshd/fleet.sh (its standard servers, or the SPECs that
 #                     follow up to the next flag) and pass its manifest to the tests.
 #   --only TEST       one test class or method: DonutUITests, DonutUITests#testPortForward or just
@@ -40,7 +44,7 @@ while [ $# -gt 0 ]; do
     --fleet) fleet=1; shift; while [ $# -gt 0 ] && [ "${1#--}" = "$1" ]; do fleet_specs+=("$1"); shift; done ;;
     --only) only+=("$2"); shift 2 ;;
     --no-build) build=""; shift ;;
-    -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
     *) echo "unknown argument $1"; exit 2 ;;
   esac
 done
@@ -109,10 +113,26 @@ start_sshd() {
 
 b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
 
+# chaos-PROFILE pseudo-scenarios (#19): the default scenario with its mosh traffic through a
+# tools/udp-chaos relay, at the settings ChaosUITests.kt is written against (as on iOS); any other
+# udp-chaos profile name runs with its defaults.
+chaos_profile() {
+  case "$1" in
+    lossy) echo "lossy:rate=0.3" ;;
+    blackout) echo "blackout:after=8000,for=10000" ;;
+    *) echo "$1" ;;
+  esac
+}
+
 failed=()
+n=0
 for sc in "${scenarios[@]}"; do
-  safe=$(echo "$sc" | tr '#/' '__')
-  start_sshd "$work/sshd-$safe.log" --scenario "$sc" --sandbox "$work/sandbox-$safe" ${DONUT_TESTSSHD_FLAGS:-}
+  n=$((n + 1))
+  safe="$n-$(echo "$sc" | tr '#/' '__')" # numbered: a scenario may repeat (flake hunting)
+  sshd_args=(--scenario "$sc")
+  case "$sc" in chaos-*) sshd_args=(--scenario default --mosh-chaos "$(chaos_profile "${sc#chaos-}")") ;; esac
+  # shellcheck disable=SC2086 # DONUT_TESTSSHD_FLAGS is a word list
+  start_sshd "$work/sshd-$safe.log" "${sshd_args[@]}" --sandbox "$work/sandbox-$safe" ${DONUT_TESTSSHD_FLAGS:-}
   spid=$sshd_pid
   echo "== scenario $sc (port $sshd_port) on $serial"
   args=(
@@ -123,6 +143,8 @@ for sc in "${scenarios[@]}"; do
     "-Pandroid.testInstrumentationRunnerArguments.donutHttpPort=$http_port"
   )
   [ -n "$manifest" ] && args+=("-Pandroid.testInstrumentationRunnerArguments.donutManifest=$(b64 "$manifest")")
+  # DONUT_STACKS=1: a timed-out wait logs every thread's stack to logcat (DONUTSTACK).
+  [ -n "${DONUT_STACKS:-}" ] && args+=("-Pandroid.testInstrumentationRunnerArguments.donutStacks=1")
   [ -n "$class_filter" ] && args+=("-Pandroid.testInstrumentationRunnerArguments.class=$class_filter")
   log="$work/test-$safe.log"
   if (cd android && ./gradlew connectedDebugAndroidTest "${args[@]}") >"$log" 2>&1; then
@@ -131,6 +153,8 @@ for sc in "${scenarios[@]}"; do
     grep -E "FAILED|Exception|Error|AssertionError|tests completed" "$log" | head -40 || true
     failed+=("$sc")
   fi
+  # Keep this scenario's XML (the next scenario's run replaces it) for DONUT_UI_LOGS.
+  cp android/app/build/outputs/androidTest-results/connected/debug/*.xml "$work/results-$safe.log" 2>/dev/null || true
   # Per-test results, from the runner's XML (what was skipped as another scenario's is left out).
   python3 -I - android/app/build/outputs/androidTest-results/connected/debug <<'PY' || true
 import glob, os, sys, xml.etree.ElementTree as ET

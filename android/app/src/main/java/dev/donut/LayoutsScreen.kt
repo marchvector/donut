@@ -42,12 +42,12 @@ fun LayoutsScreen(hub: HubController, onAttach: (String) -> Unit, onBack: () -> 
         runCatching { hub.layouts() }.onSuccess { c ->
             catalog = c
             if (c.layouts.none { it.id == selected }) c.layouts.firstOrNull()?.let { selected = it.id }
-        }.onFailure { error = describe(it) }
+        }.onError { error = describe(it) }
     }
     // Re-render on a new layout and on hub events (coalesced: hub.agents changes in bursts).
     LaunchedEffect(selected, hub.agents) {
         delay(if (view?.id == selected) 1000 else 0)
-        runCatching { hub.render(selected) }.onSuccess { view = it; error = null }.onFailure { error = describe(it) }
+        runCatching { hub.render(selected) }.onSuccess { view = it; error = null }.onError { error = describe(it) }
     }
 
     val name = catalog?.layouts?.firstOrNull { it.id == selected }?.name ?: "Layouts"

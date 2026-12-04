@@ -189,6 +189,9 @@ abstract class DonutTest {
             }.filter { it.isNotBlank() }.joinToString(" | ").take(4000)
     }.getOrDefault("?")
 
+    /** The system back key, to whichever window has focus (a bottom sheet closes on it). */
+    fun pressBack() { device.pressBack(); compose.waitForIdle() }
+
     fun back() { activity!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }; compose.waitForIdle() }
 
     // ---- hosts and the terminal
@@ -212,14 +215,53 @@ abstract class DonutTest {
         return null
     }
 
+    /** Every terminal view in the window, for failure messages (shown, size, text). */
+    fun terminalViews(): String {
+        val out = mutableListOf<String>()
+        fun walk(v: View) {
+            if (v is TerminalGridView) out += "[shown=${v.isShown} ${v.width}x${v.height}: ${v.contentDescription?.toString()?.trimEnd()?.takeLast(300)}]"
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        activity!!.onActivity { walk(it.window.decorView) }
+        return out.joinToString(" ").ifEmpty { "(no terminal view)" }
+    }
+
     fun waitTerminal(needle: String, timeoutMs: Long = 30_000) =
-        waitFor("terminal never showed \"$needle\"", timeoutMs, { "; had: ${terminalText()?.trimEnd() ?: "(no terminal)"}" }) {
+        waitFor("terminal never showed \"$needle\"", timeoutMs, { "; had: ${terminalViews()}" }) {
             terminalText()?.contains(needle) == true
         }
 
-    /** Type as a hardware keyboard would, into the focused terminal (its onKeyDown). */
+    /**
+     * Wait until the terminal view's size has held for a second (the soft keyboard has finished
+     * coming up). Keys typed while the IME is still binding to a new view arrive out of order
+     * ("after" came through as "afrte" right after a recreate).
+     */
+    fun settleTerminal() {
+        var last = -1; var since = System.currentTimeMillis()
+        waitFor("the terminal never settled", 10_000) {
+            var h = -1
+            activity!!.onActivity { a -> h = findTerminal(a.window.decorView)?.height ?: -1 }
+            if (h != last) { last = h; since = System.currentTimeMillis() }
+            h > 0 && System.currentTimeMillis() - since > 1_000
+        }
+    }
+
+    /**
+     * Type as a hardware keyboard would, into the focused terminal (its onKeyDown). Only once the
+     * window has focus and the IME is bound to the terminal: keys injected while the IME is still
+     * (re)binding, as after a resume or a recreate, are dropped or reordered by the framework.
+     */
     fun typeInTerminal(text: String) {
         activity!!.onActivity { a -> findTerminal(a.window.decorView)?.requestFocus() }
+        waitFor("the terminal never got keyboard focus", 10_000) {
+            var ready = false
+            activity!!.onActivity { a ->
+                val v = findTerminal(a.window.decorView)
+                val imm = a.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                ready = v != null && v.hasWindowFocus() && v.isFocused && imm.isActive(v)
+            }
+            ready
+        }
         InstrumentationRegistry.getInstrumentation().sendStringSync(text)
     }
 
@@ -232,12 +274,12 @@ abstract class DonutTest {
     /**
      * Long-press an agent row to peek (its chat or screen in a sheet). Rows above it still grow
      * while their one-tap answers load, so a press can land on a moving row: press again until the
-     * sheet (its Screen chip or Changes) is up.
+     * sheet is up.
      */
     fun peek(name: String) {
         val row = hasText(name) and hasClickAction()
         assertTrue("no $name row", reveal(row, 30_000))
-        val sheet = hasText("Screen") or hasText("Changes")
+        val sheet = hasTestTag("peek.sheet")
         repeat(3) {
             compose.onAllNodes(row)[0].performTouchInput { longClick() }
             val end = System.currentTimeMillis() + 5_000

@@ -2,6 +2,7 @@ package dev.donut
 
 import android.os.Handler
 import android.os.Looper
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -30,15 +31,21 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
     val hcHub: HcHub? get() = hub
     private val main = Handler(Looper.getMainLooper())
 
+    private var started = false
+    private var reconnecting = false
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+
     suspend fun start() {
+        started = true
         phase = HubPhase.Connecting
+        problem = null
         try {
             val s = SshSession.connect(host.target, KeystoreSigner.loadOrCreate())
             ssh = s
             try {
                 hub = s.openHub(object : HubObserver {
                     override fun onAgentsChanged() { main.post { agents = hub?.agents() ?: emptyList() } }
-                    override fun onHubStatus(problem: String?) { main.post { this@HubController.problem = problem } }
+                    override fun onHubStatus(problem: String?) { main.post { status(problem) } }
                 })
                 agents = hub?.agents() ?: emptyList()
                 phase = HubPhase.Live
@@ -48,13 +55,42 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
         } catch (e: DonutException.HostKeyUnpinned) {
             phase = HubPhase.ConfirmPin(e.fingerprint)
         } catch (e: Exception) {
-            phase = HubPhase.Failed(describe(e))
+            // Cancelled (the host closed mid-connect) is not a failure to show.
+            if (e !is kotlinx.coroutines.CancellationException) phase = HubPhase.Failed(describe(e))
         }
+        // Stopped while connecting (the host was closed): don't leave this connection running.
+        if (!started) { hub?.stop(); ssh?.disconnect(); hub = null; ssh = null }
     }
 
     suspend fun trust(fp: String) { host = host.copy(pin = fp); onPin(fp); start() }
 
-    suspend fun stop() { hub?.stop(); ssh?.disconnect(); hub = null; ssh = null }
+    suspend fun stop() { started = false; hub?.stop(); ssh?.disconnect(); hub = null; ssh = null }
+
+    /**
+     * The core gives up on a closed SSH connection (it can't make a new one): we do, as iOS's
+     * HubController does. Without this the host screen sat on "SSH connection closed" over a
+     * stale list once the connection under the feed died (a NAT forgot it, the phone slept).
+     */
+    private fun status(p: String?) {
+        problem = p
+        if (p != null && ssh?.isClosed() == true) reconnect()
+    }
+
+    /** The app came back to the foreground: reconnect if the connection died while away. */
+    fun resume() { if (started && ssh?.isClosed() == true) reconnect() }
+
+    private fun reconnect() {
+        if (!started || reconnecting) return
+        reconnecting = true
+        scope.launch {
+            try {
+                kotlinx.coroutines.delay(500)
+                if (!started) return@launch
+                hub?.stop(); ssh?.disconnect(); hub = null; ssh = null
+                start()
+            } finally { reconnecting = false }
+        }
+    }
 
     suspend fun peek(address: String): String =
         runCatching { hub?.readScreen(address, 60u) }.getOrNull() ?: "Couldn't read the screen."

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -39,22 +40,30 @@ import uniffi.donut_ffi.parseEnrolment
 
 val Accent = Color(0xFFF28CBF)
 
+/**
+ * What outlives a configuration change (dark mode, font size, language, a window resize the
+ * manifest doesn't claim): the open terminals. Cleared when the activity is finished for good,
+ * which ends them instead of leaving mosh/SSH connections running in the background.
+ */
+class DonutModel : androidx.lifecycle.ViewModel() {
+    val sessions = SessionStore()
+    override fun onCleared() = sessions.closeAll()
+}
+
 class MainActivity : FragmentActivity() {
     private lateinit var lock: AppLock
-    private var sessions: SessionStore? = null
+    private val model by lazy { androidx.lifecycle.ViewModelProvider(this)[DonutModel::class.java] }
 
     override fun onStart() { super.onStart(); lock.onStart() }
     override fun onStop() { super.onStop(); lock.onStop() }
-
-    // The sessions belong to this activity: once it is finished nothing can reach them again, so
-    // end them instead of leaving mosh/SSH connections running in the background.
-    override fun onDestroy() { if (isFinishing) sessions?.closeAll(); super.onDestroy() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val store = HostStore(applicationContext, TestHooks.seedHosts(intent))
-        val sessions = SessionStore().also { this.sessions = it }
+        // A recreated activity (a configuration change) gets the same sessions back; before, it
+        // made new ones and the old terminals ran on where nothing could reach them.
+        val sessions = model.sessions
         lock = AppLock(this)
         lock.bypass = TestHooks.noLock(intent)
         FocusPins.load(applicationContext)
@@ -73,12 +82,12 @@ class MainActivity : FragmentActivity() {
                     return@MaterialTheme
                 }
                 // A pinned agent survives relaunch: open its host (pinned host keys only), which opens focus.
-                var openId by remember { mutableStateOf(FocusPins.takeLaunchHost()?.takeIf { id -> store.hosts.any { it.id == id && it.pin != null } }) }
+                var openId by rememberSaveable { mutableStateOf(FocusPins.takeLaunchHost()?.takeIf { id -> store.hosts.any { it.id == id && it.pin != null } }) }
                 // null = no terminal; "" = shell; else the command (e.g. hc attach t3)
-                var terminal by remember { mutableStateOf<String?>(null) }
-                var browsing by remember { mutableStateOf(false) }
+                var terminal by rememberSaveable { mutableStateOf<String?>(null) }
+                var browsing by rememberSaveable { mutableStateOf(false) }
                 // Every saved host at once (#6); an agent opened from it returns to it.
-                var fleet by remember { mutableStateOf(false) }
+                var fleet by rememberSaveable { mutableStateOf(false) }
                 val current = store.hosts.firstOrNull { it.id == openId }
                 // The open host's hc dashboard lives as long as the host is open, not just while its
                 // screen shows: a terminal opened from it and closed again comes back to the same
@@ -90,6 +99,13 @@ class MainActivity : FragmentActivity() {
                 DisposableEffect(hub) {
                     // On a scope of its own: the composition's scopes are cancelled as this runs.
                     onDispose { hub?.let { CoroutineScope(Dispatchers.Main).launch { it.stop() } } }
+                }
+                // Back in the foreground: a feed whose SSH connection died meanwhile reconnects.
+                val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+                DisposableEffect(hub, lifecycle) {
+                    val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_START) hub?.resume() }
+                    lifecycle.addObserver(o)
+                    onDispose { lifecycle.removeObserver(o) }
                 }
                 when {
                     fleet && current == null -> FleetScreen(store, onAttach = { h, cmd -> openId = h.id; terminal = cmd },

@@ -64,7 +64,7 @@ fun StartAgentScreen(hub: HubController, host: Host, onStarted: (StartedAgent) -
     LaunchedEffect(Unit) {
         runCatching { hub.templates() }
             .onSuccess { templates = it.templates; templatesProblem = it.problem }
-            .onFailure { templatesProblem = describe(it) }
+            .onError { templatesProblem = describe(it) }
     }
 
     if (picking) {

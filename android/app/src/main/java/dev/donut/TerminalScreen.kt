@@ -39,8 +39,14 @@ fun TerminalScreen(sessions: SessionStore, host: Host, onPin: (String) -> Unit, 
         onDispose { cm.unregisterNetworkCallback(cb) }
     }
 
+    // A phone in landscape with the keyboard up has ~280 px above the keyboard: the session chips
+    // and the key bar took all of it and the terminal was 0 px high (one row, which showed only the
+    // prompt: what you typed scrolled away at once). There, the chips give way to the terminal.
+    @OptIn(ExperimentalLayoutApi::class)
+    val compact = WindowInsets.isImeVisible &&
+        androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     Column(Modifier.fillMaxSize().background(Color(TerminalGridView.BACKGROUND)).systemBarsPadding().imePadding()) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
+        if (!compact) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             sessions.sessions.forEach { s ->
                 // The remote sets titles: keep them short and say which host they're on.
