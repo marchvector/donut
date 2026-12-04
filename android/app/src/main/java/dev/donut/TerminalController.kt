@@ -72,7 +72,7 @@ class TerminalController(private var host: Host, private val onPin: (String) -> 
         } catch (e: DonutException.AuthRejected) {
             phase = Phase.Failed("The host refused this phone's key for ${e.user}. Add it to ~/.ssh/authorized_keys.")
         } catch (e: Exception) {
-            phase = Phase.Failed(e.message ?: e.toString())
+            phase = Phase.Failed(describe(e))
         }
     }
 

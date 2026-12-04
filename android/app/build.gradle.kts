@@ -13,8 +13,13 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        // UI tests (scripts/android-ui-tests.sh, docs/TESTING.md): the testsshd port, pin and
+        // scenario arrive as instrumentation arguments.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    buildFeatures { compose = true }
+    // BuildConfig.DEBUG gates the UI-test hooks (TestHooks.kt): a release build ignores them.
+    buildFeatures { compose = true; buildConfig = true }
+    testOptions { animationsDisabled = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -33,4 +38,15 @@ dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.fragment:fragment-ktx:1.8.5")
     implementation("androidx.appcompat:appcompat:1.7.0")
+
+    androidTestImplementation(platform("androidx.compose:compose-bom:2024.12.01"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    // API 37 dropped InputManager.getInstance(), which Espresso before 3.7 calls on every input.
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test:rules:1.7.0")
+    androidTestImplementation("androidx.test:core-ktx:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
 }

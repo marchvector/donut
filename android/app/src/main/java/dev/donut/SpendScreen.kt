@@ -1,5 +1,8 @@
 package dev.donut
 
+import java.text.NumberFormat
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,7 +29,7 @@ fun SpendScreen(hub: HubController, onBack: () -> Unit) {
     LaunchedEffect(hub) {
         val now = System.currentTimeMillis()
         val offset = TimeZone.getDefault().getOffset(now) / 60_000
-        runCatching { hub.spend(now, offset) }.onSuccess { spend = it; error = null }.onFailure { error = it.message }
+        runCatching { hub.spend(now, offset) }.onSuccess { spend = it; error = null }.onError { error = describe(it) }
     }
     BackHandler { onBack() }
 
@@ -89,7 +92,11 @@ private fun AgentSpendItem(a: SpendAgent) {
 
 @Composable
 private fun Figures(today: ULong, week: ULong) {
-    Column(horizontalAlignment = Alignment.End) {
+    // Read out as whole numbers ("1,500 tokens today, 9,000 this week"), not "1.5k".
+    val n = NumberFormat.getIntegerInstance()
+    Column(Modifier.semantics(mergeDescendants = true) {
+        contentDescription = "${n.format(today.toLong())} tokens today, ${n.format(week.toLong())} this week"
+    }, horizontalAlignment = Alignment.End) {
         Text(formatTokens(today))
         Text("${formatTokens(week)} / 7d", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
     }

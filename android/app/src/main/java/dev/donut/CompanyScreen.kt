@@ -26,7 +26,7 @@ fun CompanyScreen(hub: HubController, onAttach: (String) -> Unit, onBack: () -> 
     var error by remember { mutableStateOf<String?>(null) }
     var companyId by remember { mutableStateOf<String?>(null) }
     var openTeam by remember { mutableStateOf<OrgTeam?>(null) }
-    LaunchedEffect(hub.agents) { runCatching { hub.org() }.onSuccess { org = it; error = null }.onFailure { error = it.message } }
+    LaunchedEffect(hub.agents) { runCatching { hub.org() }.onSuccess { org = it; error = null }.onError { error = describe(it) } }
     BackHandler { if (openTeam != null) openTeam = null else onBack() }
 
     Scaffold(topBar = { TopAppBar(title = { Text(openTeam?.id ?: "Company") },

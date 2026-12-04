@@ -1,5 +1,6 @@
 package dev.donut
 
+import androidx.compose.ui.platform.testTag
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -63,7 +64,7 @@ fun StartAgentScreen(hub: HubController, host: Host, onStarted: (StartedAgent) -
     LaunchedEffect(Unit) {
         runCatching { hub.templates() }
             .onSuccess { templates = it.templates; templatesProblem = it.problem }
-            .onFailure { templatesProblem = it.message }
+            .onError { templatesProblem = describe(it) }
     }
 
     if (picking) {
@@ -77,14 +78,14 @@ fun StartAgentScreen(hub: HubController, host: Host, onStarted: (StartedAgent) -
             navigationIcon = { TextButton(enabled = !launching, onClick = onBack) { Text("Cancel") } },
             actions = {
                 if (launching) CircularProgressIndicator(Modifier.size(24.dp).padding(end = 8.dp))
-                else TextButton(enabled = selected?.error == null, onClick = {
+                else TextButton(enabled = selected?.error == null, modifier = Modifier.testTag("start.launch"), onClick = {
                     launching = true
                     scope.launch {
                         try {
                             val spec = StartAgentSpec(template, cwd, prompt, name.trim().ifEmpty { null })
                             onStarted(hub.startAgent(spec))
                         } catch (e: Exception) {
-                            error = e.message ?: e.toString()
+                            error = describe(e)
                         } finally {
                             launching = false
                         }
@@ -99,7 +100,7 @@ fun StartAgentScreen(hub: HubController, host: Host, onStarted: (StartedAgent) -
                     value = template ?: "Claude (no template)", onValueChange = {}, readOnly = true,
                     label = { Text("Template") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(menu) },
-                    modifier = Modifier.menuAnchor().fillMaxWidth(),
+                    modifier = Modifier.menuAnchor().fillMaxWidth().testTag("start.template"),
                 )
                 ExposedDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text("Claude (no template)") }, onClick = { template = null; menu = false })
@@ -123,10 +124,10 @@ fun StartAgentScreen(hub: HubController, host: Host, onStarted: (StartedAgent) -
                 leadingContent = { Icon(Icons.Default.Folder, null) },
                 headlineContent = { Text("Folder") },
                 supportingContent = { Text(cwd ?: "Default", fontFamily = FontFamily.Monospace, maxLines = 2) },
-                modifier = Modifier.clickable { picking = true },
+                modifier = Modifier.testTag("start.folder").clickable { picking = true },
             )
-            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name (optional)") }, singleLine = true)
-            OutlinedTextField(prompt, { prompt = it }, Modifier.fillMaxWidth().heightIn(min = 140.dp), label = { Text("First prompt") })
+            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("start.name"), label = { Text("Name (optional)") }, singleLine = true)
+            OutlinedTextField(prompt, { prompt = it }, Modifier.fillMaxWidth().heightIn(min = 140.dp).testTag("start.prompt"), label = { Text("First prompt") })
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FilledTonalIconButton(onClick = {
                     speech.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
@@ -156,12 +157,12 @@ private fun FolderPicker(host: Host, onPick: (String) -> Unit, onBack: () -> Uni
             val s = SshSession.connect(host.target, KeystoreSigner.loadOrCreate()); ssh = s
             val f = s.openFiles(); files = f
             path = f.home()
-        } catch (e: Exception) { error = e.message }
+        } catch (e: Exception) { error = describe(e) }
     }
     DisposableEffect(Unit) { onDispose { scope.launch { ssh?.disconnect() } } }
     LaunchedEffect(path) {
         val f = files ?: return@LaunchedEffect; val p = path ?: return@LaunchedEffect
-        try { folders = f.list(p).filter { it.isDir && !it.name.startsWith(".") }; error = null } catch (e: Exception) { error = e.message }
+        try { folders = f.list(p).filter { it.isDir && !it.name.startsWith(".") }; error = null } catch (e: Exception) { error = describe(e) }
     }
     BackHandler { val p = path; if (p != null && p != "/") path = pathParent(p) else onBack() }
 
@@ -174,7 +175,7 @@ private fun FolderPicker(host: Host, onPick: (String) -> Unit, onBack: () -> Uni
                 item {
                     ListItem(headlineContent = { Text("Use this folder") },
                         supportingContent = { Text(p, fontFamily = FontFamily.Monospace) },
-                        modifier = Modifier.clickable { onPick(p) })
+                        modifier = Modifier.testTag("folder.use").clickable { onPick(p) })
                 }
                 if (p != "/") item {
                     ListItem(headlineContent = { Text("..") }, modifier = Modifier.clickable { path = pathParent(p) })

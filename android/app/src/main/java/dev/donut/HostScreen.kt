@@ -1,5 +1,6 @@
 package dev.donut
 
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -21,7 +22,7 @@ import uniffi.donut_ffi.AgentRow
 /** A host's home: herdr agents (Needs you first) when hc is there, plus a plain shell. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -> Unit, onFiles: () -> Unit, onBack: () -> Unit) {
+fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: (command: String?) -> Unit, onFiles: () -> Unit, onBack: () -> Unit) {
     var showCompany by remember { mutableStateOf(false) }
     var showForwards by remember { mutableStateOf(false) }
     var showLayouts by remember { mutableStateOf(false) }
@@ -29,15 +30,9 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
     var showStart by remember { mutableStateOf(false) }
     var showSpend by remember { mutableStateOf(false) }
     if (showForwards) { ForwardsScreen(host) { showForwards = false }; return }
-    val hub = remember(host.id) { HubController(host, onPin) }
     val scope = rememberCoroutineScope()
     var peeking by remember { mutableStateOf<AgentRow?>(null) }
-    var peekText by remember { mutableStateOf("") }
     var voicing by remember { mutableStateOf<AgentRow?>(null) }
-    LaunchedEffect(hub) { hub.start() }
-    // Registered before any sub-screen early return: an effect skipped by a return leaves the
-    // composition and its onDispose would stop the hub that Company/Changes/Layouts still use.
-    DisposableEffect(hub) { onDispose { scope.launch { hub.stop() } } }
     var changesOf by remember { mutableStateOf<AgentRow?>(null) }
     if (showCompany) {
         CompanyScreen(hub, onAttach = { onOpen(hub.attachCommand(it)) }, onBack = { showCompany = false })
@@ -81,7 +76,7 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
                     FocusPins.pin?.takeIf { it.hostId == host.id }?.let { p -> item {
                         ListItem(headlineContent = { Text("Focus · ${p.name}") }, modifier = Modifier.combinedClickable(onClick = { showFocus = true }))
                     } }
-                    item { ListItem(headlineContent = { Text("Start agent") }, modifier = Modifier.combinedClickable(onClick = { showStart = true })) }
+                    item { ListItem(headlineContent = { Text("Start agent") }, modifier = Modifier.testTag("host.startAgent").combinedClickable(onClick = { showStart = true })) }
                     val (blocked, others) = hub.agents.partition { it.blocked }
                     if (blocked.isNotEmpty()) {
                         item { Text("Needs you", Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp), style = MaterialTheme.typography.labelLarge) }
@@ -111,14 +106,18 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
     }
 
     peeking?.let { a ->
-        var chat by remember(a.address) { mutableStateOf(a.hasTranscript) }
-        var bubbles by remember(a.address) { mutableStateOf<List<uniffi.donut_ffi.Bubble>>(emptyList()) }
-        LaunchedEffect(a.address, chat) {
-            if (chat) while (true) { bubbles = runCatching { hub.transcript(a.address) }.getOrDefault(bubbles); kotlinx.coroutines.delay(3000) }
-            else { peekText = "…"; peekText = hub.peek(a.address) }
-        }
         ModalBottomSheet(onDismissRequest = { peeking = null }) {
-            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            // The sheet's state lives in the sheet's own composition. Kept in HostScreen, a result
+            // that came back while the sheet was still coming up never reached it: Peek sat on "…"
+            // for good (one Peek in four to eight right after hc's restart; on screen too).
+            var chat by remember(a.address) { mutableStateOf(a.hasTranscript) }
+            var bubbles by remember(a.address) { mutableStateOf<List<uniffi.donut_ffi.Bubble>>(emptyList()) }
+            var peekText by remember(a.address) { mutableStateOf("…") }
+            LaunchedEffect(a.address, chat) {
+                if (chat) while (true) { bubbles = runCatching { hub.transcript(a.address) }.getOrDefault(bubbles); kotlinx.coroutines.delay(3000) }
+                else { peekText = "…"; peekText = hub.peek(a.address) }
+            }
+            Row(Modifier.padding(horizontal = 16.dp).testTag("peek.sheet"), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text(a.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 if (a.hasTranscript) {
                     FilterChip(selected = chat, onClick = { chat = true }, label = { Text("Chat") })
@@ -129,6 +128,12 @@ fun HostScreen(host: Host, onPin: (String) -> Unit, onOpen: (command: String?) -
                     Spacer(Modifier.width(6.dp))
                     AssistChip(onClick = { peeking = null; voicing = a }, label = { Text("Voice") })
                 }
+            }
+            // Removed or finished while peeking: say so instead of showing it as if it were live
+            // (the chat stopped updating and the screen stayed as it was, with no sign why).
+            if (hub.phase == HubPhase.Live && hub.agents.none { it.address == a.address || it.name == a.name }) {
+                Text("${a.name} is gone: hc no longer lists it (removed or finished).",
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = Color(0xFFFFA500))
             }
             // One-tap answers while it is blocked (#8), from the live row.
             hub.agents.firstOrNull { it.address == a.address }?.takeIf { it.blocked }?.let { live ->

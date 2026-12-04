@@ -1,5 +1,6 @@
 package dev.donut
 
+import androidx.compose.ui.platform.testTag
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -47,16 +48,16 @@ fun FilesScreen(host: Host, onClose: () -> Unit) {
 
     suspend fun load() {
         val f = files ?: return; val p = path ?: return
-        try { entries = f.list(p); error = null } catch (e: Exception) { error = e.message }
+        try { entries = f.list(p); error = null } catch (e: Exception) { error = describe(e) }
     }
-    suspend fun run(op: suspend () -> Unit) { try { op(); load() } catch (e: Exception) { error = e.message } }
+    suspend fun run(op: suspend () -> Unit) { try { op(); load() } catch (e: Exception) { error = describe(e) } }
 
     LaunchedEffect(host.id) {
         try {
             val s = SshSession.connect(host.target, KeystoreSigner.loadOrCreate()); ssh = s
             val f = s.openFiles(); files = f
             home = f.home(); path = home; load()
-        } catch (e: Exception) { error = e.message }
+        } catch (e: Exception) { error = describe(e) }
     }
     DisposableEffect(Unit) { onDispose { scope.launch { ssh?.disconnect() } } }
     LaunchedEffect(path) { load() }
@@ -138,7 +139,7 @@ private fun EditorScreen(files: RemoteFiles, entry: FileEntry, onClose: () -> Un
             val bytes = files.read(entry.path)
             opened = files.stat(entry.path).modified
             if (bytes.contains(0)) message = "Not a text file" else { text = bytes.decodeToString(); original = text!! }
-        } catch (e: Exception) { message = e.message }
+        } catch (e: Exception) { message = describe(e) }
     }
 
     suspend fun save(force: Boolean) {
@@ -146,18 +147,18 @@ private fun EditorScreen(files: RemoteFiles, entry: FileEntry, onClose: () -> Un
             if (!force && opened != null && files.stat(entry.path).modified != opened) { conflict = true; return }
             files.write(entry.path, text!!.encodeToByteArray())
             original = text!!; opened = files.stat(entry.path).modified
-        } catch (e: Exception) { message = e.message }
+        } catch (e: Exception) { message = describe(e) }
     }
 
     Scaffold(topBar = {
         TopAppBar(title = { Text(entry.name + if (text != null && text != original) " •" else "") },
             navigationIcon = { TextButton(onClick = onClose) { Text("Back") } },
-            actions = { TextButton(enabled = text != null && text != original, onClick = { scope.launch { save(false) } }) { Text("Save") } })
+            actions = { TextButton(enabled = text != null && text != original, onClick = { scope.launch { save(false) } }, modifier = Modifier.testTag("editor.save")) { Text("Save") } })
     }) { pad ->
         Box(Modifier.padding(pad).fillMaxSize().padding(8.dp)) {
             val t = text
             if (t == null) Text(message ?: "Loading…")
-            else BasicTextField(t, { text = it }, Modifier.fillMaxSize(),
+            else BasicTextField(t, { text = it }, Modifier.fillMaxSize().testTag("editor"),
                 textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = Color.White),
                 cursorBrush = SolidColor(Accent))
         }

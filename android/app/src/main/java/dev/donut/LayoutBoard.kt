@@ -1,5 +1,6 @@
 package dev.donut
 
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -41,7 +42,7 @@ private val Attention = Color(0xFFFFA500)
 fun LayoutBoard(hub: HubController, view: LayoutView, onAttach: (String) -> Unit) {
     var peeking by remember { mutableStateOf<LayoutItem?>(null) }
     val state = rememberLazyListState()
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("layout-board")) {
         val width = min(maxWidth * 0.82f, 340.dp)
         Column {
             LazyRow(
@@ -84,6 +85,7 @@ private fun BoardColumn(
     val tint = if (g.attention) Attention else Color.Gray
     Column(
         modifier
+            .testTag("board-column-${g.key}")
             .background(tint.copy(alpha = if (g.attention) 0.12f else 0.08f), shape)
             .border(BorderStroke(if (g.attention) 2.dp else 1.dp, tint.copy(alpha = if (g.attention) 0.8f else 0.25f)), shape)
             .padding(10.dp),
@@ -122,6 +124,7 @@ private fun BoardCard(
     val shape = RoundedCornerShape(10.dp)
     Column(
         Modifier.fillMaxWidth()
+            .testTag("board-card-${i.address}")
             .background(MaterialTheme.colorScheme.surfaceVariant, shape)
             .then(if (attention) Modifier.border(1.dp, Attention.copy(alpha = 0.6f), shape) else Modifier)
             .combinedClickable(onClick = onOpen, onLongClick = onPeek)

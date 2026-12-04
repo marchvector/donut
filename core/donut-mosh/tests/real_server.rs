@@ -6,7 +6,12 @@ use donut_mosh::{parse_connect, HostEvent, MoshClient, MoshEvent};
 use donut_term::Terminal;
 
 async fn start_server(script: &str) -> Option<(u16, String)> {
-    let port = 61000 + (std::process::id() % 900) as u16;
+    start_server_on(script, 0).await
+}
+
+/// `offset` keeps tests that run side by side (and rounds of one) off each other's port.
+async fn start_server_on(script: &str, offset: u16) -> Option<(u16, String)> {
+    let port = 61000 + (std::process::id() % 900) as u16 * 8 % 3000 + offset;
     let out = tokio::process::Command::new("mosh-server")
         .args(["new", "-i", "127.0.0.1", "-p", &port.to_string(), "-l", "LANG=en_US.UTF-8", "--", "/bin/sh", "-c", script])
         .env("LANG", "en_US.UTF-8")
@@ -91,4 +96,23 @@ async fn talks_to_real_mosh_server() {
     // EOF to cat -> shell exits -> server shuts the session down.
     s.client.send_keys(vec![0x04]).unwrap();
     s.pump_until("shutdown", |_, closed| closed).await;
+}
+
+/// What the shell printed just before it exited reaches the screen: mosh-server's shutdown
+/// instruction carries the final diff (the app showed "[hc]" and lost the rest of hc's "t1 was
+/// removed" note whenever the note and the exit shared that last datagram).
+#[tokio::test]
+async fn last_output_before_exit_is_shown() {
+    if std::process::Command::new("mosh-server").arg("--version").output().is_err() {
+        eprintln!("mosh-server not installed; skipping");
+        return;
+    }
+    for round in 0..5 {
+        let (port, key) = start_server_on("sleep 1.5; printf 'last words before exit\\n'", 1 + round).await.unwrap();
+        let client = MoshClient::connect(format!("127.0.0.1:{port}").parse().unwrap(), &key, 60, 12).await.unwrap();
+        let mut s = Screen { client, term: Terminal::new(60, 12, 100), closed: false, echo_ack: 0 };
+        s.pump_until("shutdown", |_, closed| closed).await;
+        let text = s.term.text().join("\n");
+        assert!(text.contains("last words before exit"), "round {round}: the final output was lost: {text:?}");
+    }
 }
