@@ -8,6 +8,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.StrictMode
 import android.provider.MediaStore
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -81,6 +83,10 @@ class ShareUITests : DonutTest() {
 
     private fun composed(): String = textsOf(hasTestTag("share.text")).joinToString(" ")
 
+    /** Exactly what is in the compose field (no placeholder or byte counter). */
+    private fun draftText(): String = compose.onAllNodes(hasTestTag("share.text")).fetchSemanticsNodes()
+        .firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.EditableText)?.text } ?: ""
+
     private fun sendAndConfirm(agent: String) {
         tapTag("share.send")
         waitFor("never sent to $agent", 15_000) { exists(hasTestTag("share.sent") and hasText("Sent to $agent")) }
@@ -130,6 +136,34 @@ class ShareUITests : DonutTest() {
         }
         assertArrayEquals("the uploaded file isn't the shared image", want, got)
         sendAndConfirm("acme-eng-lead")
+    }
+
+    @Test fun testShareFullTextPlusImageStillSends() {
+        // 8 KiB of text is all one message carries; the image's path has to fit as well.
+        val uri = insertImage(ctx, "full.png").also { images += it }
+        val head = "START of a long log."
+        val text = head + "x".repeat(SharePayload.MAX_TEXT_BYTES - head.length - 4) + " END"
+        assertEquals(SharePayload.MAX_TEXT_BYTES, text.toByteArray().size)
+        launchShare(shareIntent("image/png", text = text, stream = uri))
+        waitFor("summary doesn't count the image", 10_000) { exists(hasTestTag("share.summary") and hasText("Text · 1 image")) }
+        pick("acme-eng-lead")
+        waitFor("the image never uploaded", 30_000) { draftText().contains("1-full.png") }
+        val d = draftText()
+        val path = Regex("""/\S*/\.cache/donut-share/\d{8}-\d{6}-[0-9a-f]{8}/1-full\.png$""").find(d)?.value
+            ?: error("the image's path isn't whole at the end of the draft: ${d.takeLast(200)}")
+        assertTrue("the draft is over what hc takes: ${d.toByteArray().size}", d.toByteArray().size <= SharePayload.MAX_TEXT_BYTES)
+        assertTrue("the text's start was lost", d.startsWith(head))
+        assertFalse("the text wasn't cut to make room for the path", d.contains(" END"))
+        assertTrue("the path isn't on its own line", d.contains("x\n$path"))
+        assertTrue("the cut isn't said", exists(hasTestTag("share.cut")))
+        assertTrue("no byte counter", exists(hasTestTag("share.bytes") and hasText("${d.toByteArray().size} / ${SharePayload.MAX_TEXT_BYTES} bytes")))
+        // Typing past the limit is held back, so the draft stays sendable.
+        val room = SharePayload.MAX_TEXT_BYTES - d.toByteArray().size
+        compose.onNodeWithTag("share.text").performTextInput("y".repeat(room + 1))
+        compose.waitForIdle()
+        assertEquals("an edit past the limit got in", d, draftText())
+        sendAndConfirm("acme-eng-lead")
+        assertFalse("asked to force a send that went through", exists(hasText("Send anyway?")))
     }
 
     @Test fun testShareRefusesFileUrisToPrivateFiles() {
@@ -216,5 +250,27 @@ class SharePayloadTests {
         assertEquals("look\n/h/a.png\n/h/b.png", SharePayload.draft("  look \n", listOf("/h/a.png", "/h/b.png")))
         assertEquals("/h/a.png", SharePayload.draft("   ", listOf("/h/a.png")))
         assertEquals("hi", SharePayload.draft("hi", emptyList()))
+    }
+
+    @Test fun composeMakesRoomForThePaths() {
+        val max = SharePayload.MAX_TEXT_BYTES
+        val paths = listOf("/home/t/.cache/donut-share/20261204-101010-0a1b2c3d/1-a.png", "/home/t/.cache/donut-share/20261204-101010-0a1b2c3d/2-b.png")
+        val full = "y".repeat(max)
+        val d = SharePayload.compose(full, paths)
+        assertEquals(max, SharePayload.utf8Len(d.text)) // exactly full: text, newline, paths
+        assertTrue(d.cut)
+        assertTrue(d.text.endsWith("y\n" + paths.joinToString("\n")))
+        // Multi-byte text is cut on a character, never inside one.
+        val wide = SharePayload.compose("\u00e9".repeat(max / 2), paths.take(1))
+        assertTrue(SharePayload.utf8Len(wide.text) <= max)
+        assertTrue(wide.text.substringBefore("\n").all { it == '\u00e9' })
+        // Text that fits is left whole.
+        val small = SharePayload.compose("look", paths)
+        assertFalse(small.cut)
+        assertEquals("look\n" + paths.joinToString("\n"), small.text)
+        assertEquals(max, SharePayload.compose(full, emptyList()).text.length)
+        assertFalse(SharePayload.compose(full, emptyList()).cut)
+        // utf8Len counts as hc does.
+        assertEquals(1 + 2 + 3 + 4, SharePayload.utf8Len("a\u00e9\u20ac\uD83D\uDE00"))
     }
 }

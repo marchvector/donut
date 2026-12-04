@@ -74,18 +74,36 @@ class SharePayload(val text: String, val trimmed: Boolean, val images: List<Shar
             }
         }.getOrNull()
 
+        private fun utf8Width(cp: Int) = when { cp < 0x80 -> 1; cp < 0x800 -> 2; cp < 0x10000 -> 3; else -> 4 }
+
         /** [s] cut to at most [max] UTF-8 bytes, never inside a character. */
         fun capUtf8(s: String, max: Int): String {
             var bytes = 0
             var i = 0
             while (i < s.length) {
                 val cp = s.codePointAt(i)
-                val n = when { cp < 0x80 -> 1; cp < 0x800 -> 2; cp < 0x10000 -> 3; else -> 4 }
+                val n = utf8Width(cp)
                 if (bytes + n > max) return s.substring(0, i)
                 bytes += n
                 i += Character.charCount(cp)
             }
             return s
+        }
+
+        /**
+         * [s]'s size in UTF-8 bytes as hc counts it (a lone surrogate as the 3-byte U+FFFD it
+         * becomes). hc's clean_reply only drops or shrinks characters, so a message within this
+         * count is never refused as too long.
+         */
+        fun utf8Len(s: String): Int {
+            var bytes = 0
+            var i = 0
+            while (i < s.length) {
+                val cp = s.codePointAt(i)
+                bytes += utf8Width(cp)
+                i += Character.charCount(cp)
+            }
+            return bytes
         }
 
         /** The whole stream, refused past [max] bytes (nothing bigger is held in memory). */
@@ -106,8 +124,22 @@ class SharePayload(val text: String, val trimmed: Boolean, val images: List<Shar
             }
         }
 
-        /** The message: the shared text, then each uploaded image's path on its own line. */
-        fun draft(text: String, paths: List<String>): String =
-            (listOfNotNull(text.trim().ifEmpty { null }) + paths).joinToString("\n")
+        /** A message to send, and whether the shared text was cut to make room for the paths. */
+        class Draft(val text: String, val cut: Boolean)
+
+        /**
+         * The message: the shared text, then each uploaded image's path on its own line, within
+         * [max] bytes in all. The paths are what the agent needs to find the images, so they stay
+         * whole and the text gives way: it is cut (never inside a character) to the bytes left.
+         */
+        fun compose(text: String, paths: List<String>, max: Int = MAX_TEXT_BYTES): Draft {
+            val tail = paths.joinToString("\n")
+            val room = max - utf8Len(tail) - (if (paths.isEmpty()) 0 else 1)
+            val whole = text.trim()
+            val body = capUtf8(whole, room.coerceAtLeast(0)).trimEnd()
+            return Draft((listOfNotNull(body.ifEmpty { null }) + paths).joinToString("\n"), body.length < whole.length)
+        }
+
+        fun draft(text: String, paths: List<String>): String = compose(text, paths).text
     }
 }

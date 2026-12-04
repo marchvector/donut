@@ -32,6 +32,7 @@ import uniffi.donut_ffi.AgentRow
 import uniffi.donut_ffi.DonutException
 import uniffi.donut_ffi.RemoteFiles
 import uniffi.donut_ffi.pathJoin
+import uniffi.donut_ffi.replyRefusedAsBlocked
 
 /**
  * The share target (#36): text, a URL or images from any app, to one agent. Pick a host and an
@@ -169,6 +170,7 @@ private fun ShareCompose(hub: HubController, agent: AgentRow, payload: SharePayl
     var busy by remember { mutableStateOf(false) }
     var forceText by remember { mutableStateOf<String?>(null) }
     var sent by remember { mutableStateOf(false) }
+    var textCut by remember { mutableStateOf(false) }
 
     LaunchedEffect(attempt) {
         if (uploads.value != null) return@LaunchedEffect
@@ -181,7 +183,13 @@ private fun ShareCompose(hub: HubController, agent: AgentRow, payload: SharePayl
         } finally { progress = null }
     }
     val paths = uploads.value
-    LaunchedEffect(paths) { if (paths != null && draft == null) draft = SharePayload.draft(payload.text, paths) }
+    LaunchedEffect(paths) {
+        if (paths != null && draft == null) {
+            // The paths come out of the text's 8 KB: hc refuses a longer message outright.
+            val made = SharePayload.compose(payload.text, paths)
+            draft = made.text; textCut = made.cut
+        }
+    }
 
     fun send(text: String, force: Boolean) {
         scope.launch {
@@ -191,8 +199,9 @@ private fun ShareCompose(hub: HubController, agent: AgentRow, payload: SharePayl
                 note = null; sent = true
             } catch (e: DonutException.Network) {
                 note = e.detail
-                val blocked = hub.agents.firstOrNull { it.address == agent.address }?.blocked ?: agent.blocked
-                if (!force && blocked) forceText = text
+                // Only hc's "it's blocked" refusal can be forced past; too long, a dropped
+                // connection or another refusal would fail the same way when forced.
+                if (!force && replyRefusedAsBlocked(e.detail)) forceText = text
             } catch (e: Exception) {
                 note = describe(e)
             } finally { busy = false }
@@ -213,15 +222,25 @@ private fun ShareCompose(hub: HubController, agent: AgentRow, payload: SharePayl
             Text("Upload failed: $e", color = Color(0xFFFFA500))
             TextButton(onClick = { attempt++ }) { Text("Retry") }
         }
-        if (payload.trimmed) Text("The shared text was cut to ${SharePayload.MAX_TEXT_BYTES / 1024} KB.",
-            style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFA500))
+        if (payload.trimmed || textCut) Text("The shared text was cut to fit one message (${SharePayload.MAX_TEXT_BYTES / 1024} KB with the image paths).",
+            Modifier.testTag("share.cut"), style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFA500))
         val d = draft
         if (d != null) {
-            OutlinedTextField(d, { draft = it }, Modifier.fillMaxWidth().heightIn(min = 140.dp, max = 320.dp).testTag("share.text"),
-                placeholder = { Text("Message for ${agent.name}…") })
+            val bytes = SharePayload.utf8Len(d)
+            val over = bytes > SharePayload.MAX_TEXT_BYTES
+            OutlinedTextField(d, { new ->
+                    // A message hc would refuse is never typed or pasted in: the edit is held back.
+                    if (SharePayload.utf8Len(new) <= SharePayload.MAX_TEXT_BYTES || new.length < d.length) draft = new
+                    else note = "That would be over ${SharePayload.MAX_TEXT_BYTES} bytes, more than one message can carry."
+                }, Modifier.fillMaxWidth().heightIn(min = 140.dp, max = 320.dp).testTag("share.text"),
+                placeholder = { Text("Message for ${agent.name}…") },
+                supportingText = {
+                    Text("$bytes / ${SharePayload.MAX_TEXT_BYTES} bytes", Modifier.testTag("share.bytes"),
+                        color = if (over) Color(0xFFFFA500) else Color.Unspecified)
+                })
             note?.let { Text(it, Modifier.padding(top = 6.dp), color = Color(0xFFFFA500), style = MaterialTheme.typography.bodySmall) }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
-                Button(enabled = !busy && d.isNotBlank(), onClick = { send(d, false) }, modifier = Modifier.testTag("share.send")) {
+                Button(enabled = !busy && d.isNotBlank() && !over, onClick = { send(d, false) }, modifier = Modifier.testTag("share.send")) {
                     Text(if (busy) "…" else "Send")
                 }
             }
