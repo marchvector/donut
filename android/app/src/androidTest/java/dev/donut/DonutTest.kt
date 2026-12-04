@@ -77,8 +77,11 @@ abstract class DonutTest {
         val port = args.getString("donutPort")
         val pin = args.getString("donutPin")
         if (port == null || pin == null) fail("run via scripts/android-ui-tests.sh (needs donutPort / donutPin)")
-        launch(seed(port!!.toInt(), pin))
+        start(seed(port!!.toInt(), pin))
     }
+
+    /** What each test starts from: MainActivity with [seed]'s host. ShareUITests launches its own. */
+    open fun start(seed: String) = launch(seed)
 
     @After fun tearDown() { activity?.close(); activity = null }
 

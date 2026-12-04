@@ -18,11 +18,15 @@ object TestHooks {
     /** "1": forget the pinned focus agent, so one test's pin can't open every later launch on it. */
     const val CLEAR_FOCUS = "DONUT_TEST_CLEAR_FOCUS"
 
+    /** "1": the app lock holds as on a device with a screen lock (an emulator has none), so only the prompt opens it. */
+    const val TEST_LOCKED = "DONUT_TEST_LOCKED"
+
     private fun flag(intent: Intent?, name: String) = BuildConfig.DEBUG && intent?.getStringExtra(name) == "1"
 
     fun noLock(intent: Intent?) = flag(intent, NO_LOCK)
     fun allowScreenshots(intent: Intent?) = flag(intent, ALLOW_SCREENSHOTS)
     fun clearFocus(intent: Intent?) = flag(intent, CLEAR_FOCUS)
+    fun testLocked(intent: Intent?) = flag(intent, TEST_LOCKED)
 
     fun seedHosts(intent: Intent?): List<Host>? {
         if (!BuildConfig.DEBUG) return null

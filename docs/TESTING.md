@@ -444,6 +444,7 @@ so a scenario can repeat: `DONUT_SCENARIOS="removed removed removed"` hunts a fl
 | `ChaosUITests` | `testInChaosLossy…` (30 % loss: every line arrives once), `testInChaosBlackout…` (the no-contact banner appears, clears, and what was typed in the dark arrives once) |
 | `LifecycleUITests` | background past the `--fleet` `flaky` server's cut (mosh is the same session and the hc feed reconnects; plain SSH offers Reconnect), finish and relaunch connects afresh, a recreate (any configuration change the manifest doesn't claim) keeps the open terminal and its session, rotation sends the PTY a wider window change |
 | `NetworkUITests` | a name that doesn't resolve, an unrouted address (names Tailscale), `--fleet` captive portal ("sign in"), a 30 s handshake (times out at 20 s); each with a clear message in time |
+| `ShareUITests` | the share target (#36) launched with real `ACTION_SEND` intents: text lands in compose and sends, a blocked agent asks "Send anyway?" first, a MediaStore PNG uploads over SFTP to `~/.cache/donut-share/<stamp>/` and its bytes read back from testsshd match, a `file://` URI to donut's own prefs is refused, nothing shows behind the app lock (`DONUT_TEST_LOCKED`). `SharePayloadTests` (no server): text cut at 8 KiB on a character boundary, at most 10 images, own providers and `file://` refused, bounded reads |
 
 The tests launch `MainActivity` with DEBUG-only intent extras (`TestHooks.kt`; a release build
 ignores them): `DONUT_SEED_HOSTS` (start from exactly these hosts), `DONUT_NO_LOCK=1`,
