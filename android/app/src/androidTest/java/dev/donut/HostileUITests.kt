@@ -171,4 +171,56 @@ class HostileUITests : DonutTest() {
             kotlinx.coroutines.runBlocking { ssh.disconnect() }
         }
     }
+
+    /**
+     * The Save failed dialog names where the link points now: the host's realpath reply, host
+     * text. swap/far/link.txt is re-pointed (as above, over SFTP) at a target ~500 characters
+     * deep named "secret" U+202E "txt.exe" U+200B, which a bidi-aware view shows as
+     * "secretexe.txt". The dialog must show it without bidi, zero-width or control characters,
+     * and bounded, while still saying why.
+     */
+    @Test fun testInHostileRetargetedSaveShowsTheNewTargetCleanAndBounded() {
+        val sb = sandbox ?: return fail("needs donutSandbox (run via scripts/android-ui-tests.sh)")
+        val port = arg("donutPort")!!.toInt()
+        val target = Host(name = hostName, host = serverHost, port = port, user = "tyler", pin = arg("donutPin")).target
+        val ssh = kotlinx.coroutines.runBlocking { uniffi.donut_ffi.SshSession.connect(target, KeystoreSigner.loadOrCreate()) }
+        try {
+            val f = kotlinx.coroutines.runBlocking { ssh.openFiles() }
+            fun <T> io(block: suspend () -> T): T = kotlinx.coroutines.runBlocking { block() }
+            val far = "$sb/swap/far"
+            val link = "$far/link.txt"
+            assertTrue("swap/far/link.txt doesn't lead to notes.txt to begin with", io { f.realPath(link) }.endsWith("/swap/far/notes.txt"))
+
+            openHost()
+            tapCell("Files")
+            tapCell("swap")
+            tapCell("far")
+            tapCell("link.txt")
+            waitTag("editor", 10_000)
+            waitFor("the link's file never loaded", 10_000) { textsOf(hasTestTag("editor")).any { "the far file you opened" in it } }
+
+            io { f.remove(link) }
+            io { f.rename("$far/repoint.txt", link) }
+            val now = io { f.realPath(link) }
+            assertTrue("the host doesn't answer the raw hostile path: $now", now.length > 500 && now.endsWith("secret‮txt.exe​"))
+
+            compose.onNodeWithTag("editor").performTextInput("phone edit ")
+            tapTag("editor.save")
+            val overwrite = hasText("Overwrite") and hasClickAction()
+            if (runCatching { waitFor("no conflict", 3_000) { exists(overwrite) } }.isSuccess) compose.onAllNodes(overwrite)[0].performClick()
+            waitText("Save failed", 10_000)
+            val why = textsOf(hasText("now points to", substring = true)).joinToString("\n")
+            assertTrue("the refusal doesn't say why: ${screen()}", "now points to" in why)
+            assertTrue("the new target isn't named, cleaned: $why", "secrettxt.exe, not" in why)
+            assertFalse("bidi / zero-width / controls reached the dialog: $why", bidiOrControl(why) || why.any { it.code in 0x200B..0x200D || it.code == 0xFEFF })
+            assertTrue("the host path isn't bounded: ${why.length} characters", why.length < 600)
+            tapCell("OK", 5_000)
+            waitGone(hasText("Save failed"), "the Save failed dialog didn't close", 5_000)
+
+            assertEquals("the far target was written", "a far file you never opened: keep me\n", io { f.read(now) }.decodeToString())
+            assertEquals("the opened file was written after all", "the far file you opened\n", io { f.read("$far/notes.txt") }.decodeToString())
+        } finally {
+            kotlinx.coroutines.runBlocking { ssh.disconnect() }
+        }
+    }
 }

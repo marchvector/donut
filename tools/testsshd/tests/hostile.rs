@@ -369,3 +369,30 @@ async fn a_symlink_swapped_during_an_edit_never_redirects_the_save() {
     assert_eq!(disk("notes.txt"), "edit 1\n", "and the opened file wasn't silently written either");
     assert_eq!(std::fs::read_link(&l).unwrap(), std::path::Path::new("secret.txt"), "the link itself is left alone");
 }
+
+/// The refusal names where the link points now: the host's realpath reply. A link re-pointed at
+/// a ~500-character path whose name carries a right-to-left override and a zero-width space
+/// ("secret" U+202E "txt.exe" U+200B, shown as "secretexe.txt") is reported cleaned and bounded.
+#[tokio::test]
+async fn a_retargeted_save_shows_the_new_target_clean_and_bounded() {
+    let s = hostile("swap-far");
+    let files = s.ssh().await.open_files().await.unwrap();
+    let home = files.home().await.unwrap();
+    let link = format!("{home}/swap/far/link.txt");
+    let opened = files.real_path(link.clone()).await.unwrap();
+    assert_eq!(opened, format!("{home}/swap/far/notes.txt"));
+    let far = s.sandbox.join("swap/far");
+    files.remove(link.clone()).await.unwrap();
+    files.rename(format!("{home}/swap/far/repoint.txt"), link.clone()).await.unwrap();
+    let now = files.real_path(link.clone()).await.unwrap();
+    assert!(now.chars().count() > 500 && now.ends_with("secret\u{202E}txt.exe\u{200B}"), "the host really answers the raw path: {now:?}");
+    let e = files.write_opened(link, opened, b"edit\n".to_vec()).await.expect_err("saved through a re-pointed link");
+    let m = message(e);
+    assert!(m.contains("now points to") && m.contains("secrettxt.exe, not"), "says where, cleaned: {m:?}");
+    assert!(inert(&m), "bidi / zero-width / controls reached the message: {m:?}");
+    assert!(m.chars().count() < 600, "unbounded: {} characters", m.chars().count());
+    let target = far.join(now.rsplit("/swap/far/").next().unwrap());
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "a far file you never opened: keep me\n");
+    assert_eq!(std::fs::read_dir(target.parent().unwrap()).unwrap().count(), 1, "nothing was written beside the far target");
+    assert_eq!(std::fs::read_to_string(far.join("notes.txt")).unwrap(), "the far file you opened\n");
+}
