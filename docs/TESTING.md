@@ -204,7 +204,7 @@ and the timeline keeps playing to it, as with a real hc.
 | `{"$json_file": "rel/path"}` | that file parsed as JSON |
 | `{"$gen": "repeat", "text": "ab", "times": 1000}` | a long string (64 MiB cap) |
 | `{"$gen": "now_ms", "offset_ms": -60000}` | epoch ms at load time |
-| `{"$gen": "spend", "members": {"m-ceo": 1500}}` | a herdr-teams `spend.json` with that many tokens a day yesterday, today and tomorrow (UTC), so any phone's "today" has some |
+| `{"$gen": "spend", "members": {"m-ceo": 1500}}` | a herdr-teams `spend.json` with that many tokens a day yesterday, today and tomorrow as this Mac's local days (the simulators and the emulator share its time zone, and the apps sum local days), so "today" counts one day and "7 days" two, at any hour |
 | `{"$gen": "deep-org", "depth": 20000}` | a `teams.json` that is a single chain this deep |
 | `{"$gen": "fleet", "terminals": 1000, "agents": 200, "blocked": 20}` | terminals `t1`… named `agent-0001`…: the first `agents` are Claude agents (the first `blocked` of them blocked on a question), the rest plain shells |
 | `{"$gen": "churn", "agents": 200, "events": 600, "start_ms": 3000, "every_ms": 50}` | timeline steps: status events across `t1`…`t<agents>` (working, idle, blocked in turn) |
@@ -424,6 +424,11 @@ wants screenshots; release always sets it). Key UI has `testTag`s named like the
 `fleet-needs-you-count`, `host.edit:<name>` …). The terminal's text is `TerminalGridView`'s
 content description. A wait clicks Wait on the system's own "isn't responding" dialog, which a
 loaded emulator sometimes shows over the app.
+
+Status (2026-12-03): merged into `slice-13-ipad-android` beside the iOS suites. All 47 tests pass
+in the ten scenarios above with the fleet, twice in a row, including a run side by side with the
+iPhone matrix. Scenarios with no Android tests yet: `live`, `multi-host`, `repos`, the three
+`*-hc` skew scenarios and `soak`.
 
 Known gaps (2026-12-03, API 37 emulator): the IPv6 fleet server (the emulator's NAT maps only
 IPv4 loopback); the symlink swap during save (the tests don't get the sandbox path yet); push

@@ -1,25 +1,40 @@
-# Handoff (2026-12-03, before a reboot)
+# Handoff (2026-12-03, after the Android merge)
 
-State: all work committed locally on stacked branches slice-0-scaffold … slice-12-testing (current).
-Nothing pushed: tycoff has READ on marchvector/donut (to-do #2921).
+State: all work committed locally on stacked branches slice-0-scaffold … slice-13-ipad-android
+(current). Nothing pushed: tycoff has READ on marchvector/donut (to-do #2921).
 
 ## Where things are
-- slice-11-features: issues #2-#8, #11-#13, #15, #16 merged; 196 Rust tests + 15/15 iOS UI tests green.
+- slice-11-features: issues #2-#8, #11-#13, #15, #16.
 - slice-12-testing: testing issues #17-#28 (scenarios, fleet mocks, udp-chaos, golden replays, skew,
-  hostile, network, push/state, lifecycle/visual, nightly). ~24 app bugs fixed. iPhone UI matrix was
-  green before the macOS outage (directory services + CoreSimulatorService died mid-run).
+  hostile, network, push/state, lifecycle/visual, nightly).
+- slice-13-ipad-android: the iPad / iPhone SE fixes, terminal goldens that follow the grid down to
+  the key bar, and the `android-tests` branch merged in (#29: the first Android build, 47 Compose UI
+  tests against testsshd, 7 Android app bugs fixed, one of them in the shared mosh core).
+
+Verified on this branch after the merge (2026-12-03):
+
+| Suite | Result |
+|---|---|
+| `cargo test --workspace`, `cargo clippy --workspace --tests` | green, 0 warnings |
+| `swift-smoke.sh`, `swift-state-tests.sh`, `ios-typecheck.sh` | green |
+| iPhone 17 Pro, `default` + `--fleet` (screenshots included) | 47 passed, 1 failed (testSnapshotSpend: the fixture, below); after ee65741 it and testSpendView pass |
+| iPhone 17 Pro, the other 18 shipped scenarios (incl. chaos-lossy / chaos-blackout) | all passed (66 tests) |
+| iPhone SE and iPad Pro 13, `default` + `--fleet` | 39/39 each (screenshot tests skip: no goldens for them) |
+| Android emulator (API 37), 10 scenarios + `--fleet` | 47/47, twice |
+
+The one failure the merge run found was the test fixture, not an app: testsshd keyed its generated
+spend.json in UTC days while the apps sum local days, so after 16:00 PST the Spend screenshot showed
+half the 7-day total. Fixed in testsshd with a test; no golden re-recorded.
 
 ## Next, in order
-1. Re-verify slice-12-testing on a healthy machine:
-   cargo test --workspace; cargo clippy --workspace --tests; scripts/swift-smoke.sh;
-   scripts/swift-state-tests.sh;
-   DONUT_SCENARIOS="default empty big-org needs-you hostile multi-host#gamma" scripts/ios-ui-tests.sh <iPhone 17 Pro udid> --fleet
-   If Terminal goldens differ: scripts/update-goldens.sh <udid> --only testSnapshotTerminal
-2. Re-run the 3 test-quality critics (they failed on an expired login): resume workflow
-   run wf_b302552f-465 (critics + repair re-run; earlier agents come from cache).
-3. iPad Pro 13: 10 default UI tests failing; possible app bugs in push-tap-opens-chat and focus-pin restore.
-4. First Android build (NDK 30 + android-35 now installed): in a separate git worktree, add the Gradle
-   wrapper, scripts/build-android.sh, compile, fix, run on an API 37 Play Store emulator. Then #29.
-5. Native hc attach (slice 8) still waits on the frame-layout spec (#2919).
+1. Review the two test-acceptance changes in dfee8f4 (contrast findings overridden when the
+   screenshot's own pixels measure at least 4.5:1, and the notifier change) before landing.
+2. Android parity still missing (docs/TESTING.md, Android UI tests, known gaps): IPv6 fleet server,
+   symlink swap during save, push / deep links / enrolment QR (no Android support yet), memory
+   warning, accessibility, soak, monkey, screenshot goldens, and tests for the `live`,
+   `multi-host`, `repos`, `*-hc` and `soak` scenarios.
+3. Goldens for the iPhone SE and iPad (the screenshot tests skip devices with no folder).
+4. Native hc attach (slice 8) still waits on the frame-layout spec (#2919).
+5. Collapse the stack into one PR against main once push access lands (#2921).
 
 Blocked on the user: #2921 (push access), #2963 (Apple migration), #2919 (hc frame spec).
