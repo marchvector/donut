@@ -206,6 +206,8 @@ fn dry_run_pushes_exactly_the_new_blocks_of_a_timeline() {
         "{ctx}"
     );
     assert!(!run.err.contains("gap"), "no gap in this timeline: {ctx}");
+    // t3 (an agent) set the title "Your bank: enter PIN" before it blocked: its push above is
+    // named by its folder, and the title is in no line at all.
     assert!(!run.out.iter().any(|l| l.1.contains("Your bank")), "titles never reach a push: {ctx}");
 }
 

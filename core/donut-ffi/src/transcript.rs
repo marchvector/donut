@@ -26,6 +26,14 @@ pub fn project_dir(cwd: &str) -> String {
 }
 
 /// Transcript path relative to the login directory, or None for an unsafe session id.
+/// Where an hc terminal's Claude transcript is (its `claude.session` and `claude.cwd` labels, or
+/// its cwd), or None when hc doesn't know it or the labels can't name a file (an agent row then
+/// offers no Chat or Changes).
+pub fn transcript_path_of(t: &donut_hc::HcTerminal) -> Option<String> {
+    let cwd = t.labels.get("claude.cwd").or(t.cwd.as_ref())?;
+    transcript_path(cwd, t.labels.get("claude.session")?)
+}
+
 pub fn transcript_path(cwd: &str, session: &str) -> Option<String> {
     let ok = !session.is_empty() && session.len() <= 64 && session.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
     ok.then(|| format!(".claude/projects/{}/{session}.jsonl", project_dir(cwd)))

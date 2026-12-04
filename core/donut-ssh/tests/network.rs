@@ -78,10 +78,19 @@ async fn unreachable_address_like_tailscale_down_fails_within_the_connect_timeou
 
 #[tokio::test]
 async fn refused_port_is_immediate_and_says_so() {
-    // A port we bound and closed again: nothing listens there.
-    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-    let (e, took) = attempt("127.0.0.1", port, quick(), Duration::from_secs(10)).await;
-    assert!(matches!(e, SshError::Unreachable { .. }), "{e:?}");
+    // A port we bound and closed again: nothing listens there, unless a test running in parallel
+    // took it in the gap (then the attempt reaches that listener instead). Retry with a fresh
+    // port in that case only; a refusal the app fails to report still fails every try.
+    let mut tries = Vec::new();
+    let (e, took) = loop {
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let (e, took) = attempt("127.0.0.1", port, quick(), Duration::from_secs(10)).await;
+        if matches!(e, SshError::Unreachable { .. }) || tries.len() == 4 {
+            break (e, took);
+        }
+        tries.push(format!("{port}: {e}"));
+    };
+    assert!(matches!(e, SshError::Unreachable { .. }), "{e:?} (earlier tries: {tries:?})");
     assert!(e.to_string().contains("connection refused"), "{e}");
     assert!(took < Duration::from_secs(1), "{took:?}");
 }

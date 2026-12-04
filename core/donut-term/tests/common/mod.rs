@@ -148,12 +148,12 @@ pub fn replay(rec: &Recording, feed: Feed) -> String {
             }
             Event::Mark(label) => {
                 flush(&mut term, &mut acc, &mut pending);
-                render(&mut doc, label, &term, &mut acc);
+                render(&mut doc, label, &mut term, &mut acc);
             }
         }
     }
     flush(&mut term, &mut acc, &mut pending);
-    render(&mut doc, "end", &term, &mut acc);
+    render(&mut doc, "end", &mut term, &mut acc);
     doc
 }
 
@@ -175,7 +175,7 @@ impl Acc {
     }
 }
 
-fn render(doc: &mut String, label: &str, term: &Terminal, acc: &mut Acc) {
+fn render(doc: &mut String, label: &str, term: &mut Terminal, acc: &mut Acc) {
     let s = term.snapshot();
     let mode = term.input_mode();
     let _ = writeln!(doc, "\n## {label} @{}", acc.fed);
@@ -203,15 +203,81 @@ fn render(doc: &mut String, label: &str, term: &Terminal, acc: &mut Acc) {
         acc.reply.clear();
     }
     screen(doc, &s);
+    history(doc, term);
 }
 
-/// One line per row (`NN|text`, trailing blanks trimmed) and, under it, one line per run whose
+/// History lines shown when this many or fewer; past it, the oldest and newest few.
+const HISTORY_ALL: usize = 11;
+const HISTORY_OLDEST: usize = 3;
+const HISTORY_NEWEST: usize = 8;
+
+/// The scrollback behind the screen: how many lines, then the oldest and newest of them
+/// (`-N|text`, -1 being the line just above the screen), so a reflow that garbles or drops
+/// history, or alt-screen output leaking into it, changes the golden. The view is scrolled back
+/// to the bottom afterwards.
+pub fn history(doc: &mut String, term: &mut Terminal) {
+    term.scroll(i32::MAX);
+    let top = term.snapshot();
+    let n = top.scroll_offset as usize;
+    let _ = writeln!(doc, "history {n}");
+    let line = |doc: &mut String, back: usize, runs: &[Run], cols: u16| {
+        let _ = writeln!(doc, "{:>6}|{}", format!("-{back}"), escape(row_text(runs, cols).trim_end_matches(' ').as_bytes()));
+    };
+    if n > HISTORY_ALL {
+        for (i, runs) in top.rows.iter().take(HISTORY_OLDEST).enumerate() {
+            line(doc, n - i, runs, top.cols);
+        }
+        let _ = writeln!(doc, "     …");
+    }
+    let k = n.min(if n > HISTORY_ALL { HISTORY_NEWEST } else { HISTORY_ALL });
+    term.scroll_to_bottom();
+    term.scroll(k as i32);
+    let s = term.snapshot();
+    assert_eq!(s.scroll_offset as usize, k, "scrolled {k} lines into history");
+    for (i, runs) in s.rows.iter().take(k).enumerate() {
+        line(doc, k - i, runs, s.cols);
+    }
+    term.scroll_to_bottom();
+}
+
+/// Cells a run's text takes.
+pub fn cells(text: &str) -> usize {
+    use unicode_width::UnicodeWidthChar;
+    text.chars().map(|c| c.width().unwrap_or(0)).sum()
+}
+
+/// A row's text with every run placed at its own column: a run that starts past where the one
+/// before it ended shows `⟦gap N⟧`, one that starts before shows `⟦overlap N⟧`, and a row whose
+/// runs don't fill exactly `cols` cells ends with `⟦short N⟧` / `⟦long N⟧`. A correct snapshot
+/// renders as plain text, so a dropped or misplaced cell can't hide in the concatenation.
+pub fn row_text(runs: &[Run], cols: u16) -> String {
+    let mut out = String::new();
+    let mut at = 0usize;
+    for r in runs {
+        let col = r.col as usize;
+        if col > at {
+            let _ = write!(out, "⟦gap {}⟧", col - at);
+        } else if col < at {
+            let _ = write!(out, "⟦overlap {}⟧", at - col);
+        }
+        out.push_str(&r.text);
+        at = col + cells(&r.text);
+    }
+    let cols = cols as usize;
+    if at < cols {
+        let _ = write!(out, "⟦short {}⟧", cols - at);
+    } else if at > cols {
+        let _ = write!(out, "⟦long {}⟧", at - cols);
+    }
+    out
+}
+
+/// One line per row (`NN|text`, column-faithful as [`row_text`], trailing blanks trimmed) and, under it, one line per run whose
 /// style is not the default: `   ^ <from>-<to> fg=rrggbb bg=rrggbb bold italic …` (columns, end exclusive).
 pub fn screen(doc: &mut String, s: &Snapshot) {
     let default = default_style();
     for (i, runs) in s.rows.iter().enumerate() {
-        let text: String = runs.iter().map(|r| r.text.as_str()).collect();
-        let _ = writeln!(doc, "{i:2}|{}", escape(text.trim_end_matches(' ').as_bytes()));
+        let _ = writeln!(doc, "{i:2}|{}", escape(row_text(runs, s.cols).trim_end_matches(' ').as_bytes()));
         for (j, r) in runs.iter().enumerate() {
             let end = runs.get(j + 1).map_or(s.cols, |n| n.col);
             let mut attrs = String::new();

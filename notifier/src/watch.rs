@@ -149,4 +149,24 @@ mod tests {
         assert_eq!(w.apply(&ev(15, "t1", "blocked"), t0 + Duration::from_secs(61)).unwrap().len(), 1);
         assert!(w.apply(&ev(99, "t1", "working"), t0).is_err(), "a seq gap asks for a resubscribe");
     }
+
+    /// The quiet period outlives a reconnect: an agent pushed for, then seen blocked again in
+    /// the snapshot after a gap's re-subscribe inside 60 s, gets no second push.
+    #[test]
+    fn quiet_period_outlives_a_resubscribe() {
+        let t0 = Instant::now();
+        let mut w = Watcher::new(Duration::from_secs(60));
+        w.apply(&snapshot(), t0).unwrap();
+        assert_eq!(w.apply(&ev(11, "t1", "blocked"), t0).unwrap().len(), 1);
+        w.apply(&ev(12, "t1", "working"), t0 + Duration::from_secs(2)).unwrap();
+        assert!(w.apply(&ev(20, "t1", "working"), t0 + Duration::from_secs(3)).is_err(), "a gap");
+        w.resubscribing();
+        let again = parse_line(r#"{"id":2,"jsonrpc":"2.0","result":{"seq":30,"terminals":[
+            {"address":"t1","name":"web-lead","state":"live","status":{"app":"claude","state":"blocked","kind":"question"}},
+            {"address":"t2","name":"ops","state":"live","status":{"app":"claude","state":"blocked","kind":"permission"}}]}}"#.replace('\n', "").as_str()).unwrap();
+        assert_eq!(w.apply(&again, t0 + Duration::from_secs(5)).unwrap(), vec![], "t1 is still inside its quiet period");
+        // Past it, the same transition pushes again.
+        w.apply(&ev(31, "t1", "working"), t0 + Duration::from_secs(70)).unwrap();
+        assert_eq!(w.apply(&ev(32, "t1", "blocked"), t0 + Duration::from_secs(70)).unwrap().len(), 1);
+    }
 }

@@ -261,7 +261,7 @@ pub fn teams_spend(data: &[u8]) {
     let _ = doc.unassigned();
     if let Some(spend) = &spend {
         let t = doc.tokens(&team_ids, spend, &w);
-        assert!(t.today <= t.week || w.week.contains(&w.today));
+        assert!(t.today <= t.week, "org today {} over the week {}", t.today, t.week);
         for m in &doc.members {
             let mt = spend.member_tokens(&m.id, &w);
             assert!(mt.today <= mt.week, "today {} over the week {}", mt.today, mt.week);

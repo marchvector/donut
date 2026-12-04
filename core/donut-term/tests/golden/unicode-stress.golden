@@ -26,6 +26,7 @@ size 80x24 cursor 13,2 shown alt=0 app_cursor=0 bracketed_paste=0
 21|
 22|
 23|
+history 0
 
 ## narrow @849
 size 41x24 cursor 13,2 shown alt=0 app_cursor=0 bracketed_paste=0
@@ -53,6 +54,11 @@ size 41x24 cursor 13,2 shown alt=0 app_cursor=0 bracketed_paste=0
 21|
 22|
 23|
+history 4
+    -4|$ cat unicode.txt
+    -3|emoji: 😀 🎉 👍🏽 🇺🇸 ✅ ❤️ ⭐ end
+    -2|cjk:   日本語のテキスト 中文字符 한국어
+    -1|ｆｕｌｌｗｉｄｔｈ end
 
 ## end @861
 size 41x24 cursor 15,0 shown alt=0 app_cursor=0 bracketed_paste=0
@@ -80,3 +86,8 @@ size 41x24 cursor 15,0 shown alt=0 app_cursor=0 bracketed_paste=0
 21|
 22|
 23|
+history 4
+    -4|$ cat unicode.txt
+    -3|emoji: 😀 🎉 👍🏽 🇺🇸 ✅ ❤️ ⭐ end
+    -2|cjk:   日本語のテキスト 中文字符 한국어
+    -1|ｆｕｌｌｗｉｄｔｈ end

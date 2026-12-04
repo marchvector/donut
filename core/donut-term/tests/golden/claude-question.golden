@@ -37,6 +37,11 @@ title ✳ Claude Code
 18|
 19|Enter to select · ↑/↓ to navigate · Esc to cancel
    ^ 0-49 fg=999999
+history 4
+    -4|╭────────────────────────────────────────────────────────╮
+    -3|│ ✻ Welcome to Claude Code!                              │
+    -2|│                                                        │
+    -1|│ /help for help, /status for your current setup         │
 
 ## resized @17806
 size 100x20 cursor 19,49 hidden alt=0 app_cursor=0 bracketed_paste=1
@@ -75,6 +80,11 @@ title ✳ Claude Code
 18|
 19|Enter to select · ↑/↓ to navigate · Esc to cancel
    ^ 0-49 fg=999999
+history 4
+    -4|╭────────────────────────────────────────────────────────╮
+    -3|│ ✻ Welcome to Claude Code!                              │
+    -2|│                                                        │
+    -1|│ /help for help, /status for your current setup         │
 
 ## answered @18733
 size 100x20 cursor 15,17 hidden alt=0 app_cursor=0 bracketed_paste=1
@@ -112,6 +122,11 @@ title ✳ Claude Code
 17|
 18|
 19|
+history 4
+    -4|╭────────────────────────────────────────────────────────╮
+    -3|│ ✻ Welcome to Claude Code!                              │
+    -2|│                                                        │
+    -1|│ /help for help, /status for your current setup         │
 
 ## end @18786
 size 100x20 cursor 12,0 shown alt=0 app_cursor=0 bracketed_paste=0
@@ -145,3 +160,8 @@ title ✳ Claude Code
 17|
 18|
 19|
+history 4
+    -4|╭────────────────────────────────────────────────────────╮
+    -3|│ ✻ Welcome to Claude Code!                              │
+    -2|│                                                        │
+    -1|│ /help for help, /status for your current setup         │

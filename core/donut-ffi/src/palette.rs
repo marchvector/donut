@@ -161,6 +161,23 @@ mod tests {
     }
 
     #[test]
+    fn a_substring_hit_ranks_above_a_scattered_one() {
+        // Both match "rvw": the second as a substring (mid-title, no exact-title bonus), the
+        // first only as a subsequence.
+        let es = vec![e("r-v-w tool", ""), e("the rvw tool", "")];
+        assert_eq!(rank("rvw", &es), vec![1, 0]);
+        let es = vec![e("r e v", ""), e("prev", "")];
+        assert_eq!(rank("rev", &es), vec![1, 0]);
+    }
+
+    #[test]
+    fn a_scattered_match_at_word_starts_beats_one_mid_word() {
+        // Neither holds "rv" as a substring; the second hits two word starts.
+        let es = vec![e("xrxv", ""), e("x r v", "")];
+        assert_eq!(rank("rv", &es), vec![1, 0]);
+    }
+
+    #[test]
     fn word_start_beats_mid_word() {
         let es = vec![e("abshell", ""), e("ab shell", "")];
         assert_eq!(rank("shell", &es), vec![1, 0]);
@@ -183,9 +200,17 @@ mod tests {
         let many: Vec<PaletteEntry> = (0..5000).map(|i| e(&format!("item {i}"), &huge)).collect();
         let r = palette_rank("item".into(), many);
         assert_eq!(r.len(), MAX_ENTRIES);
-        // A query past the cap is cut, not rejected.
-        let q = format!("item {}", "z".repeat(10_000));
-        assert!(palette_rank(q, vec![e("item", "")]).is_empty());
+        // A query past the cap is cut to its first 64 characters, not rejected: 10,000 a's match
+        // a title of 64 (uncut, the needle would be longer than the title).
+        assert_eq!(rank(&"a".repeat(10_000), &[e(&"a".repeat(MAX_QUERY_CHARS), "")]), vec![0]);
+        // Only the first 256 characters of a field are scanned, before and after case folding
+        // ('İ' folds to two characters).
+        let late = |pad: &str| e(&format!("{pad} needle"), &format!("{pad} needle"));
+        assert!(rank("needle", &[late(&"x".repeat(300))]).is_empty(), "a word past char 256 matched");
+        assert!(rank("needle", &[late(&"İ".repeat(200))]).is_empty(), "a word past char 256 after folding matched");
+        assert_eq!(rank("needle", &[late(&"x".repeat(200))]), vec![0], "inside the cap it matches");
+        // Only the first 8 words count: a 9th that matches nothing doesn't exclude the entry.
+        assert_eq!(rank("a b c d e f g h zzz", &[e("a b c d e f g h", "")]), vec![0]);
         // Multibyte and odd case folding never panic.
         assert_eq!(rank("İ", &[e("İstanbul", "")]), vec![0]);
         assert_eq!(rank("ß", &[e("straße", "🍩")]), vec![0]);

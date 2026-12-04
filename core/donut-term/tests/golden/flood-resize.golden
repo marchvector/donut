@@ -52,6 +52,19 @@ size 200x50 cursor 49,0 shown alt=0 app_cursor=0 bracketed_paste=0
 47|553
 48|554
 49|
+history 506
+  -506|$ seq 1 60000; echo flood-done
+  -505|1
+  -504|2
+     …
+    -8|498
+    -7|499
+    -6|500
+    -5|501
+    -4|502
+    -3|503
+    -2|504
+    -1|505
 
 ## mid-flood-2 @5509
 size 33x10 cursor 9,0 shown alt=0 app_cursor=0 bracketed_paste=0
@@ -65,6 +78,19 @@ size 33x10 cursor 9,0 shown alt=0 app_cursor=0 bracketed_paste=0
  7|1095
  8|1096
  9|
+history 1088
+ -1088|$ seq 1 60000; echo flood-done
+ -1087|1
+ -1086|2
+     …
+    -8|1080
+    -7|1081
+    -6|1082
+    -5|1083
+    -4|1084
+    -3|1085
+    -2|1086
+    -1|1087
 
 ## mid-flood-3 @7555
 size 60x20 cursor 19,0 shown alt=0 app_cursor=0 bracketed_paste=0
@@ -88,6 +114,19 @@ size 60x20 cursor 19,0 shown alt=0 app_cursor=0 bracketed_paste=0
 17|1436
 18|1437
 19|
+history 1419
+ -1419|$ seq 1 60000; echo flood-done
+ -1418|1
+ -1417|2
+     …
+    -8|1411
+    -7|1412
+    -6|1413
+    -5|1414
+    -4|1415
+    -3|1416
+    -2|1417
+    -1|1418
 
 ## mid-flood-4 @9679
 size 20x5 cursor 4,0 shown alt=0 app_cursor=0 bracketed_paste=0
@@ -96,6 +135,16 @@ size 20x5 cursor 4,0 shown alt=0 app_cursor=0 bracketed_paste=0
  2|1790
  3|1791
  4|
+history 1789
+ -1789|$ seq 1 60000; echo
+ -1788|flood-done
+ -1787|1
+     …
+    -8|1780
+    -7|1781
+    -6|1782
+    -5|1783
+    -4|1784
 
 ## mid-flood-5 @11815
 size 80x24 cursor 23,0 shown alt=0 app_cursor=0 bracketed_paste=0
@@ -123,6 +172,19 @@ size 80x24 cursor 23,0 shown alt=0 app_cursor=0 bracketed_paste=0
 21|2146
 22|2147
 23|
+history 2125
+ -2125|$ seq 1 60000; echo flood-done
+ -2124|1
+ -2123|2
+     …
+    -8|2117
+    -7|2118
+    -6|2119
+    -5|2120
+    -4|2121
+    -3|2122
+    -2|2123
+    -1|2124
 
 ## mid-flood-6 @13771
 size 120x40 cursor 39,0 shown alt=0 app_cursor=0 bracketed_paste=0
@@ -166,6 +228,19 @@ size 120x40 cursor 39,0 shown alt=0 app_cursor=0 bracketed_paste=0
 37|2472
 38|2473
 39|
+history 2435
+ -2435|$ seq 1 60000; echo flood-done
+ -2434|1
+ -2433|2
+     …
+    -8|2427
+    -7|2428
+    -6|2429
+    -5|2430
+    -4|2431
+    -3|2432
+    -2|2433
+    -1|2434
 
 ## mid-flood-7 @16303
 size 80x24 cursor 23,0 shown alt=0 app_cursor=0 bracketed_paste=0
@@ -193,6 +268,19 @@ size 80x24 cursor 23,0 shown alt=0 app_cursor=0 bracketed_paste=0
 21|2894
 22|2895
 23|
+history 2873
+ -2873|$ seq 1 60000; echo flood-done
+ -2872|1
+ -2871|2
+     …
+    -8|2865
+    -7|2866
+    -6|2867
+    -5|2868
+    -4|2869
+    -3|2870
+    -2|2871
+    -1|2872
 
 ## mid-flood-8 @19771
 size 200x50 cursor 49,0 shown alt=0 app_cursor=0 bracketed_paste=0
@@ -246,6 +334,19 @@ size 200x50 cursor 49,0 shown alt=0 app_cursor=0 bracketed_paste=0
 47|3472
 48|3473
 49|
+history 3425
+ -3425|$ seq 1 60000; echo flood-done
+ -3424|1
+ -3423|2
+     …
+    -8|3417
+    -7|3418
+    -6|3419
+    -5|3420
+    -4|3421
+    -3|3422
+    -2|3423
+    -1|3424
 
 ## after-flood @408949
 size 80x24 cursor 23,2 shown alt=0 app_cursor=0 bracketed_paste=0
@@ -273,6 +374,19 @@ size 80x24 cursor 23,2 shown alt=0 app_cursor=0 bracketed_paste=0
 21|60000
 22|flood-done
 23|$
+history 10000
+-10000|49979
+ -9999|49980
+ -9998|49981
+     …
+    -8|59971
+    -7|59972
+    -6|59973
+    -5|59974
+    -4|59975
+    -3|59976
+    -2|59977
+    -1|59978
 
 ## end @408961
 size 80x24 cursor 23,0 shown alt=0 app_cursor=0 bracketed_paste=0
@@ -300,3 +414,16 @@ size 80x24 cursor 23,0 shown alt=0 app_cursor=0 bracketed_paste=0
 21|$ exit
 22|exit
 23|
+history 10000
+-10000|49981
+ -9999|49982
+ -9998|49983
+     …
+    -8|59973
+    -7|59974
+    -6|59975
+    -5|59976
+    -4|59977
+    -3|59978
+    -2|59979
+    -1|59980

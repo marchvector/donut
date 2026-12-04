@@ -41,6 +41,7 @@ size 80x24 cursor 23,1 shown alt=1 app_cursor=1 bracketed_paste=0
 21|
 22|    merge: feat/keys
 23|:
+history 0
 
 ## search @3162
 size 80x24 cursor 23,1 shown alt=1 app_cursor=1 bracketed_paste=0
@@ -81,6 +82,7 @@ size 80x24 cursor 23,1 shown alt=1 app_cursor=1 bracketed_paste=0
 21|Author: Donut Test <test@example.invalid>
 22|Date:   Thu Jan 8 09:00:00 2026 +0000
 23|:
+history 0
 
 ## bottom @3858
 size 80x24 cursor 23,5 shown alt=1 app_cursor=1 bracketed_paste=0
@@ -124,6 +126,7 @@ size 80x24 cursor 23,5 shown alt=1 app_cursor=1 bracketed_paste=0
    ^ 0-8 fg=b5bd68
 23|(END)
    ^ 0-5 fg=121214 bg=d8d8d8
+history 0
 
 ## back-to-shell @3879
 size 80x24 cursor 3,2 shown alt=0 app_cursor=0 bracketed_paste=0
@@ -151,6 +154,7 @@ size 80x24 cursor 3,2 shown alt=0 app_cursor=0 bracketed_paste=0
 21|
 22|
 23|
+history 0
 
 ## end @3891
 size 80x24 cursor 5,0 shown alt=0 app_cursor=0 bracketed_paste=0
@@ -178,3 +182,4 @@ size 80x24 cursor 5,0 shown alt=0 app_cursor=0 bracketed_paste=0
 21|
 22|
 23|
+history 0

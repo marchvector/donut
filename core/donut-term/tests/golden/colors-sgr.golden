@@ -220,6 +220,8 @@ size 80x24 cursor 19,2 shown alt=0 app_cursor=0 bracketed_paste=0
 21|
 22|
 23|
+history 1
+    -1|$ clear; sh colors.sh
 
 ## end @3604
 size 80x24 cursor 21,0 shown alt=0 app_cursor=0 bracketed_paste=0
@@ -441,3 +443,5 @@ size 80x24 cursor 21,0 shown alt=0 app_cursor=0 bracketed_paste=0
 21|
 22|
 23|
+history 1
+    -1|$ clear; sh colors.sh

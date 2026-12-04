@@ -71,7 +71,7 @@ fn row(t: &HcTerminal) -> AgentRow {
         turn: t.turn,
         status_ms: t.status_ms,
         blocked: t.is_blocked(),
-        has_transcript: t.labels.contains_key("claude.session"),
+        has_transcript: crate::transcript::transcript_path_of(t).is_some(),
     }
 }
 

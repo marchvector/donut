@@ -155,6 +155,17 @@ async fn dashboard_rows_and_layouts_show_hostile_names_inert() {
     // The spoofing characters are gone; the visible letters stay, in their real order.
     assert_eq!(row(&rows, "t2").name, "evil-zerowidth");
     assert_eq!(row(&rows, "t3").name, "[31mred[0mbell", "ESC and BEL are dropped, the rest is shown as text");
+    // t3's 64 KiB claude.session / claude.cwd labels name no transcript: no Chat or Changes is
+    // offered, and asking anyway is refused at once, before any SFTP read.
+    assert!(!row(&rows, "t3").has_transcript, "a 64 KiB session label offers a Chat tab");
+    assert!(row(&rows, "t5").has_transcript, "a real session label still does");
+    for e in [
+        within(5, "transcript t3", hub.transcript("t3".into(), 80)).await.err(),
+        within(5, "changes t3", hub.changes("t3".into())).await.err(),
+    ] {
+        let e = message(e.expect("a 64 KiB label read as a transcript"));
+        assert!(e.contains("doesn't know this terminal's Claude session"), "{e}");
+    }
     assert_eq!(row(&rows, "t4").cwd.as_deref(), Some("/x/$(touch /tmp/donut-pwned)/`id`;rm -rf ~"), "a cwd is data, passed on verbatim");
 
     // donut.layouts is malformed: refused with a reason, the built-ins still work.

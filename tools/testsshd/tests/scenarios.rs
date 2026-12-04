@@ -324,7 +324,7 @@ fn hostile_scenario_materialises_its_traps() {
     assert!(root.join("weird\nname.txt").exists());
     let h = sc.hc.as_ref().unwrap();
     assert!(h.terminals[0]["title"].as_str().unwrap().len() > 1 << 20, "a 1 MiB title");
-    assert!(h.docs["claude.sessions"].as_str().unwrap().len() >= 8 << 20);
+    assert_eq!(h.terminals[2]["labels"]["claude.session"].as_str().unwrap().len(), 64 << 10, "a 64 KiB session label");
     assert!(h.screens["t6"].contains("\u{1b}]52;"), "OSC 52 in screen text");
     assert_eq!(h.endless_line.as_ref().map(|e| e.after.as_str()), Some("templates.list"));
     assert_eq!(sc.mosh.resize_flood, Some(4 << 20));

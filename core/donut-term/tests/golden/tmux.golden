@@ -31,6 +31,7 @@ reply \x1b[?6c\x1b[>0;2600;1c\x1b[?2026;2$y\x1b[8;24;80t
    ^ 9-16 fg=1d1f21 bg=b5bd68 underline
    ^ 16-75 bg=b5bd68
    ^ 75-80 fg=1d1f21 bg=b5bd68
+history 0
 
 ## split @2582
 size 80x24 cursor 22,49 shown alt=1 app_cursor=1 bracketed_paste=1
@@ -85,6 +86,7 @@ size 80x24 cursor 22,49 shown alt=1 app_cursor=1 bracketed_paste=1
    ^ 9-16 fg=1d1f21 bg=b5bd68 underline
    ^ 16-75 bg=b5bd68
    ^ 75-80 fg=1d1f21 bg=b5bd68
+history 0
 
 ## three-panes @3781
 size 80x24 cursor 15,49 shown alt=1 app_cursor=1 bracketed_paste=1
@@ -139,6 +141,7 @@ size 80x24 cursor 15,49 shown alt=1 app_cursor=1 bracketed_paste=1
    ^ 9-16 fg=1d1f21 bg=b5bd68 underline
    ^ 16-75 bg=b5bd68
    ^ 75-80 fg=1d1f21 bg=b5bd68
+history 0
 
 ## resized @6920
 size 100x30 cursor 18,59 shown alt=1 app_cursor=1 bracketed_paste=1
@@ -205,6 +208,7 @@ size 100x30 cursor 18,59 shown alt=1 app_cursor=1 bracketed_paste=1
    ^ 9-16 fg=1d1f21 bg=b5bd68 underline
    ^ 16-95 bg=b5bd68
    ^ 95-100 fg=1d1f21 bg=b5bd68
+history 0
 
 ## zoomed @7242
 size 100x30 cursor 2,8 shown alt=1 app_cursor=1 bracketed_paste=1
@@ -242,6 +246,7 @@ size 100x30 cursor 2,8 shown alt=1 app_cursor=1 bracketed_paste=1
    ^ 9-17 fg=1d1f21 bg=b5bd68 underline
    ^ 17-95 bg=b5bd68
    ^ 95-100 fg=1d1f21 bg=b5bd68
+history 0
 
 ## detached @7391
 size 100x30 cursor 1,0 shown alt=0 app_cursor=0 bracketed_paste=0
@@ -276,6 +281,7 @@ title
 27|
 28|
 29|
+history 0
 
 ## end @7391
 size 100x30 cursor 1,0 shown alt=0 app_cursor=0 bracketed_paste=0
@@ -310,3 +316,4 @@ title
 27|
 28|
 29|
+history 0

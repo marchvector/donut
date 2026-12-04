@@ -63,6 +63,7 @@ size 80x24 cursor 16,2 shown alt=0 app_cursor=0 bracketed_paste=0
 21|
 22|
 23|
+history 0
 
 ## full @1665
 size 80x24 cursor 14,2 shown alt=0 app_cursor=0 bracketed_paste=0
@@ -123,6 +124,19 @@ size 80x24 cursor 14,2 shown alt=0 app_cursor=0 bracketed_paste=0
 21|
 22|
 23|
+history 18
+   -18|$ git log --graph --oneline --decorate --all --color=always
+   -17|* dfcbb76 (HEAD -> main) fix: wide chars at the right margin
+   -16|*   82c963a (tag: v0.1.0) merge: feat/keys
+     …
+    -8|| * 27c1a93 (feat/sftp) fix: sftp symlink loop
+    -7|| * 78f5db6 feat: sftp browser
+    -6|* | 5651349 feat: mosh transport
+    -5||/
+    -4|* 06f8706 feat: vt parser
+    -3|* 913d99f init: empty terminal core
+    -2|$ clear; git log --graph --color=always --format='%C(yellow)%h%C(reset) %C(bold
+    -1|blue)%an%C(reset) %ad%n  %s' --date=short -6
 
 ## end @1677
 size 80x24 cursor 16,0 shown alt=0 app_cursor=0 bracketed_paste=0
@@ -183,3 +197,16 @@ size 80x24 cursor 16,0 shown alt=0 app_cursor=0 bracketed_paste=0
 21|
 22|
 23|
+history 18
+   -18|$ git log --graph --oneline --decorate --all --color=always
+   -17|* dfcbb76 (HEAD -> main) fix: wide chars at the right margin
+   -16|*   82c963a (tag: v0.1.0) merge: feat/keys
+     …
+    -8|| * 27c1a93 (feat/sftp) fix: sftp symlink loop
+    -7|| * 78f5db6 feat: sftp browser
+    -6|* | 5651349 feat: mosh transport
+    -5||/
+    -4|* 06f8706 feat: vt parser
+    -3|* 913d99f init: empty terminal core
+    -2|$ clear; git log --graph --color=always --format='%C(yellow)%h%C(reset) %C(bold
+    -1|blue)%an%C(reset) %ad%n  %s' --date=short -6

@@ -46,14 +46,23 @@ unsafe impl GlobalAlloc for Counting {
 #[global_allocator]
 static ALLOC: Counting = Counting;
 
+/// LIVE and PEAK count every thread's allocations, so the tests here take turns: each measures
+/// only while it holds this lock (the test harness runs them in parallel threads otherwise).
+static MEASURING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn measuring() -> std::sync::MutexGuard<'static, ()> {
+    MEASURING.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 const MB: usize = 1 << 20;
 /// What the app gives every terminal (donut-ffi).
 const SCROLLBACK: usize = 10_000;
 /// Floors, not targets: a test build does ~170 MB/s on an M-series Mac. A regression
 /// that makes `feed` quadratic or per-byte-allocating lands far below.
 const MIN_MBPS: f64 = 30.0;
-/// 10k lines x 80 cols of cells plus the screen is ~20 MB; leave room, but not for a leak.
-const MAX_PEAK_MB: usize = 64;
+/// 10k lines x 80 cols of cells plus the screen is ~21 MB (measured alone, see MEASURING);
+/// leave room, but not for a leak or a second copy of history.
+const MAX_PEAK_MB: usize = 32;
 
 fn env_or<T: std::str::FromStr>(key: &str, default: T) -> T {
     std::env::var(key).ok().and_then(|v| v.parse().ok()).unwrap_or(default)
@@ -81,6 +90,7 @@ fn sample_mb() -> Vec<u8> {
 
 #[test]
 fn cat_100_mb_within_time_and_memory_budget() {
+    let _turn = measuring();
     let min_mbps = env_or("DONUT_TERM_MIN_MBPS", MIN_MBPS);
     let max_peak = env_or("DONUT_TERM_MAX_PEAK_MB", MAX_PEAK_MB) * MB;
     let chunk = sample_mb();
@@ -121,6 +131,7 @@ fn cat_100_mb_within_time_and_memory_budget() {
 #[test]
 fn history_is_capped_whatever_the_caller_asks() {
     // Terminal::new clamps scrollback at 100k lines, so a huge request can't eat the phone.
+    let _turn = measuring();
     let base = LIVE.load(Relaxed);
     let mut t = Terminal::new(10, 5, usize::MAX);
     let block = "y\r\n".repeat(10_000);

@@ -1,5 +1,5 @@
 {
- "description": "Untrusted data at its worst: a 1 MiB title, bidi-override and zero-width names, ANSI in names, a 64 KiB label, a shell-injection cwd, OSC 52 clipboard writes in screen text and in the mosh banner, a planted fake permission prompt, a malformed donut.layouts, an 8 MiB claude.sessions doc, a 20 000-deep teams.json, a malformed spend.json, a transcript symlinked to /dev/zero, a filename with a newline, an hc line that never ends (after templates.list), and a mosh shell that answers every resize with an xterm resize request and 4 MiB of output, a transcript whose reply carries fake Approve links (t9), a mosh title naming another machine, and swap/link.txt (a symlink the UI tests re-point at swap/secret.txt mid-edit).",
+ "description": "Untrusted data at its worst: a 1 MiB title, bidi-override and zero-width names, ANSI in names, 64 KiB labels (a note, and a claude.session / claude.cwd the transcript and Changes paths read), a shell-injection cwd, OSC 52 clipboard writes in screen text and in the mosh banner, a planted fake permission prompt, a malformed donut.layouts, an 8 MiB claude.sessions doc, a 20 000-deep teams.json, a malformed spend.json, a transcript symlinked to /dev/zero, a filename with a newline, an hc line that never ends (after templates.list), and a mosh shell that answers every resize with an xterm resize request and 4 MiB of output, a transcript whose reply carries fake Approve links (t9), a mosh title naming another machine, and swap/link.txt (a symlink the UI tests re-point at swap/secret.txt mid-edit).",
  "hc": {
   "terminals": [
    {
@@ -30,6 +30,16 @@
       "$gen": "repeat",
       "text": "L",
       "times": 65536
+     },
+     "claude.session": {
+      "$gen": "repeat",
+      "text": "a",
+      "times": 65536
+     },
+     "claude.cwd": {
+      "$gen": "repeat",
+      "text": "/deep",
+      "times": 13108
      }
     }
    },
@@ -101,12 +111,7 @@
    }
   ],
   "docs": {
-   "donut.layouts": "{\"version\": 1, \"layouts\": [ {not json",
-   "claude.sessions": {
-    "$gen": "repeat",
-    "text": "S",
-    "times": 8388608
-   }
+   "donut.layouts": "{\"version\": 1, \"layouts\": [ {not json"
   },
   "templates": {
    "templates": [
