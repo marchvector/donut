@@ -56,14 +56,10 @@ The UI lines run locally (one simulator at a time) and in `nightly.yml`.
 
 Known gaps (2026-12-03, Xcode beta / iOS 27.0 simulators):
 
-- **iPad (`--sizes`)**: the iPhone SE passes the whole `default` suite; the iPad Pro 13-inch still
-  fails 10 of it, mostly tests written for a phone's single stack (the detail column has no back
-  button to the host screen, a host's name is in both columns) and two that need a look:
-  `testPushTapOpensTheAgentsChat` (a push tap doesn't open the chat on iPad) and
-  `testKillWhileBackgroundedRestoresFocusPin` (the pinned focus view isn't restored on iPad). In the
-  iPad sidebar the host's address line is its own accessibility element (audit: hit area, label).
-- **`testInHostileDeepLinkWhileLockedWaitsForUnlock`** needs a simulator where only this app claims
-  `donut://`: a stale build under an older bundle id (`dev.donut.app`) takes the link instead.
+- The iPhone SE and the iPad Pro 13-inch pass the whole `default` suite with the fleet (the iPad
+  runs it in its split view). `ios-ui-tests.sh` uninstalls any other build that claims `donut://`
+  (a stale `dev.donut.app` used to take the deep-link tests' links) and keeps the software keyboard
+  from minimising to its accessory bar.
 - No goldens for the iPhone SE or iPad yet; the screenshot tests skip a device with no folder.
 
 ## testsshd
