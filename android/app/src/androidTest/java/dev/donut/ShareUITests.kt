@@ -39,7 +39,9 @@ internal fun insertImage(ctx: Context, name: String, side: Int = 8, seed: Int = 
     val values = ContentValues().apply {
         put(MediaStore.Images.Media.DISPLAY_NAME, name)
         put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/donut-test")
+        // A folder of its own each time: a row an earlier install left behind (no longer this
+        // app's to delete) otherwise made the same path a UNIQUE conflict on every later run.
+        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/donut-test-${System.nanoTime()}")
     }
     val uri = ctx.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: error("MediaStore refused the image")
     ctx.contentResolver.openOutputStream(uri)!!.use { it.write(png) }

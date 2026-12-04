@@ -57,8 +57,9 @@ fun ChatScreen(host: Host, hub: HubController, address: String, onOpen: (command
     BackHandler(onBack = onBack)
 
     val isLive = hub.phase == HubPhase.Live
-    // Only read once hc has listed it: a notification tap arrives before the hub is up.
-    LaunchedEffect(address, isLive && agent != null) {
+    // Only read once hc has listed it: a notification tap arrives before the hub is up. Read again
+    // at once when hc stops listing it, so the chat says why at once (not at the next refresh).
+    LaunchedEffect(address, isLive && agent != null, live == null) {
         if (!isLive || agent == null) return@LaunchedEffect
         while (true) {
             runCatching { hub.transcript(address) }
