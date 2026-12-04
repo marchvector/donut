@@ -22,9 +22,9 @@ import uniffi.donut_ffi.AgentRow
 /** A host's home: herdr agents (Needs you first) when hc is there, plus a plain shell. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: (command: String?) -> Unit, onFiles: () -> Unit, onBack: () -> Unit,
-               entry: DeepLink.Dest? = null, onEntryTaken: () -> Unit = {},
-               chat: String? = null, chatTap: Int = 0, onChatClosed: () -> Unit = {}) {
+fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: (command: String?) -> Unit, onFiles: () -> Unit,
+               onChat: (address: String) -> Unit = {}, onBack: () -> Unit,
+               entry: DeepLink.Dest? = null, onEntryTaken: () -> Unit = {}) {
     var showCompany by remember { mutableStateOf(false) }
     var showForwards by remember { mutableStateOf(false) }
     var showLayouts by remember { mutableStateOf(false) }
@@ -36,7 +36,7 @@ fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: 
     var voicing by remember { mutableStateOf<AgentRow?>(null) }
     var changesOf by remember { mutableStateOf<AgentRow?>(null) }
     // A link asked for a screen under this host: that screen alone, whatever was open before.
-    // (A link's chat goes through [chat], as a push's tap does.)
+    // (A link's chat is MainActivity's full-screen chat, as a push's tap is.)
     LaunchedEffect(entry) {
         val e = entry ?: return@LaunchedEffect
         showCompany = false; showForwards = false; showLayouts = false; showFocus = false
@@ -48,15 +48,6 @@ fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: 
             else -> {}
         }
         onEntryTaken()
-    }
-    // A push's tap (or a chat link) opens the chat over whatever this host was showing, including
-    // an agent's Changes, Voice or peek sheet: left open, those hide the chat or come back over it.
-    // Keyed by the tap too, so a second tap for the agent whose chat is already open still clears them.
-    LaunchedEffect(chat, chatTap) {
-        if (chat != null) {
-            showCompany = false; showForwards = false; showLayouts = false; showFocus = false; showStart = false; showSpend = false
-            changesOf = null; voicing = null; peeking = null
-        }
     }
     if (showForwards) { ForwardsScreen(host) { showForwards = false }; return }
     // Once live, as iOS's CompanyRoot: a link can ask for Company while the hub is still
@@ -80,13 +71,6 @@ fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: 
         return
     }
     voicing?.let { a -> VoiceScreen(host, hub, a, onPin) { voicing = null }; return }
-    // An agent's chat, opened by a push's tap (#31). Changes and Voice open over it and come back
-    // to it; a host that can't connect shows the host screen with its problem instead.
-    if (chat != null && (hub.phase == HubPhase.Live || hub.phase == HubPhase.Connecting)) {
-        ChatScreen(hub, chat, onTerminal = { onOpen(hub.attachCommand(chat)) }, onChanges = { changesOf = it },
-            onVoice = { voicing = it }, onBack = onChatClosed)
-        return
-    }
 
     Scaffold(topBar = { TopAppBar(title = { Text(host.name) }, navigationIcon = { TextButton(onClick = onBack) { Text("Back") } }) }) { pad ->
         LazyColumn(Modifier.padding(pad)) {
@@ -117,7 +101,8 @@ fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: 
                         items(blocked, key = { it.address }) { a ->
                             Column {
                                 AgentItem(a, onOpen = { onOpen(hub.attachCommand(a.address)) }, onPeek = { peeking = a },
-                                    pinned = FocusPins.isPinned(host.id, a.address), onPin = { FocusPins.toggle(host.id, a.address, a.name) })
+                                    pinned = FocusPins.isPinned(host.id, a.address), onPin = { FocusPins.toggle(host.id, a.address, a.name) },
+                                    onChat = { onChat(a.address) })
                                 PromptAnswers(hub, a, onOpenTerminal = { onOpen(hub.attachCommand(a.address)) }, compact = true)
                             }
                         }
@@ -125,7 +110,8 @@ fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: 
                     item { Text("Agents", Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp), style = MaterialTheme.typography.labelLarge) }
                     items(others, key = { it.address }) { a ->
                         AgentItem(a, onOpen = { onOpen(hub.attachCommand(a.address)) }, onPeek = { peeking = a },
-                            pinned = FocusPins.isPinned(host.id, a.address), onPin = { FocusPins.toggle(host.id, a.address, a.name) })
+                            pinned = FocusPins.isPinned(host.id, a.address), onPin = { FocusPins.toggle(host.id, a.address, a.name) },
+                            onChat = { onChat(a.address) })
                     }
                 }
             }
@@ -183,7 +169,7 @@ fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: 
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AgentItem(a: AgentRow, onOpen: () -> Unit, onPeek: () -> Unit, pinned: Boolean = false, onPin: () -> Unit = {}) {
+private fun AgentItem(a: AgentRow, onOpen: () -> Unit, onPeek: () -> Unit, pinned: Boolean = false, onPin: () -> Unit = {}, onChat: () -> Unit = {}) {
     val color = when (a.state) { "blocked" -> Color(0xFFFFA500); "working" -> Color(0xFF4CAF50); "error" -> Color.Red; else -> Color.Gray }
     val sub = buildString {
         append(if (a.blocked) "blocked · ${a.blockedKind ?: "needs input"}" else a.state)
@@ -193,13 +179,19 @@ private fun AgentItem(a: AgentRow, onOpen: () -> Unit, onPeek: () -> Unit, pinne
         leadingContent = { Box(Modifier.size(10.dp).background(color, CircleShape)) },
         headlineContent = { Text(a.name, maxLines = 1) },
         supportingContent = { Text(sub, maxLines = 1) },
-        trailingContent = { TextButton(onClick = onPin) { Text(if (pinned) "Unpin" else "Pin") } },
+        trailingContent = {
+            Row {
+                // Full-screen chat (#32) for an agent with a readable Claude transcript.
+                if (a.hasTranscript) TextButton(onClick = onChat, Modifier.testTag("agent.chat:${a.address}")) { Text("Chat") }
+                TextButton(onClick = onPin) { Text(if (pinned) "Unpin" else "Pin") }
+            }
+        },
         modifier = Modifier.combinedClickable(onClick = onOpen, onLongClick = onPeek),
     )
 }
 
 @Composable
-internal fun ChatBubble(b: uniffi.donut_ffi.Bubble) {
+private fun ChatBubble(b: uniffi.donut_ffi.Bubble) {
     when (b.kind) {
         uniffi.donut_ffi.BubbleKind.TOOL -> Text("🔧 " + b.text, Modifier.padding(4.dp), fontFamily = FontFamily.Monospace,
             style = MaterialTheme.typography.bodySmall, color = Color.Gray)

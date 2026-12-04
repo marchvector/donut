@@ -157,7 +157,7 @@ class PushUITests : DonutTest() {
     @Test fun testTapForADeletedHostGoesNowhere() {
         launch(seed(requireNotNull(InstrumentationRegistry.getArguments().getString("donutPort")).toInt(),
             InstrumentationRegistry.getArguments().getString("donutPin")),
-            mapOf(Push.EXTRA_ROUTE to "0d5e1a52-7c3b-4e8b-9a11-2b7f3c4d5e6f", Push.EXTRA_ADDRESS to "t1"), Push.ACTION_TAP)
+            mapOf(Push.EXTRA_ROUTE to "0d5e1a52-7c3b-4e8b-9a11-2b7f3c4d5e6f", Push.EXTRA_ADDRESS to "t1"), action = Push.ACTION_TAP)
         waitText(hostName, 10_000)
         compose.waitForIdle() // the tap's LaunchedEffect has run
         assertFalse("a tap for a deleted host opened a chat", exists(hasTestTag("chat.screen")))
@@ -172,7 +172,7 @@ class PushUITests : DonutTest() {
         for (bad in listOf("-rf", "t1; rm -rf ~", "t1\n")) {
             launch(seed(requireNotNull(InstrumentationRegistry.getArguments().getString("donutPort")).toInt(),
                 InstrumentationRegistry.getArguments().getString("donutPin")),
-                mapOf(Push.EXTRA_ROUTE to hostId, Push.EXTRA_ADDRESS to bad), Push.ACTION_TAP)
+                mapOf(Push.EXTRA_ROUTE to hostId, Push.EXTRA_ADDRESS to bad), action = Push.ACTION_TAP)
             waitText(hostName, 10_000)
             compose.waitForIdle()
             assertFalse("address ${bad.trim()} opened a chat", exists(hasTestTag("chat.screen")))

@@ -57,7 +57,6 @@ class DonutModel : androidx.lifecycle.ViewModel() {
 class MainActivity : FragmentActivity() {
     private lateinit var lock: AppLock
     private val model by lazy { androidx.lifecycle.ViewModelProvider(this)[DonutModel::class.java] }
-
     private lateinit var store: HostStore
     /** A `donut://` link that came in and hasn't been handed to the UI yet (see onResume). */
     private var incoming: DeepLink? = null
@@ -66,14 +65,13 @@ class MainActivity : FragmentActivity() {
      * opens behind the lock (iOS WindowModel.go / applyPending).
      */
     private var pending by mutableStateOf<DeepLink?>(null)
-    /** A push's tap (route, address) not yet acted on; read once the app is unlocked. */
-    private var pushTap by mutableStateOf<Pair<String?, String?>?>(null)
+    /**
+     * An agent's chat to open (a push's tap #31, or ChatRoute #32), held until the app is
+     * unlocked; validated against the saved, pinned hosts as it arrives.
+     */
+    private var pendingChat by mutableStateOf<ChatRoute.Target?>(null)
 
     override fun onStart() { super.onStart(); lock.onStart() }
-
-    private fun takePushTap(i: Intent?) {
-        if (i?.action == Push.ACTION_TAP) pushTap = i.getStringExtra(Push.EXTRA_ROUTE) to i.getStringExtra(Push.EXTRA_ADDRESS)
-    }
 
     /** Push (#31): Firebase's token, and on Android 13+ the permission to show notifications. */
     private fun startPush() {
@@ -100,7 +98,7 @@ class MainActivity : FragmentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         receive(intent)
-        takePushTap(intent)
+        ChatRoute.from(intent, store.hosts)?.let { pendingChat = it }
     }
 
     /**
@@ -126,6 +124,8 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         store = HostStore(applicationContext, TestHooks.seedHosts(intent))
+        // A recreated activity (a configuration change) has already taken its launch intent's chat.
+        if (savedInstanceState == null) pendingChat = ChatRoute.from(intent, store.hosts)
         // A recreated activity (a configuration change) gets the same sessions back; before, it
         // made new ones and the old terminals ran on where nothing could reach them.
         val sessions = model.sessions
@@ -137,8 +137,6 @@ class MainActivity : FragmentActivity() {
         FocusPins.load(applicationContext)
         if (TestHooks.clearFocus(intent)) FocusPins.clearForTest()
         startPush()
-        // A recreated activity (a configuration change) still holds the tap's intent: act on it once.
-        if (savedInstanceState == null) takePushTap(intent)
         // Keep terminals and files out of Recents thumbnails and screenshots (a DEBUG test run may
         // ask for screenshots; a release build always sets it).
         if (!TestHooks.allowScreenshots(intent)) {
@@ -161,9 +159,11 @@ class MainActivity : FragmentActivity() {
                 var fleet by rememberSaveable { mutableStateOf(false) }
                 // A screen under the host that a link asked for; HostScreen opens it and clears it.
                 var hostEntry by remember { mutableStateOf<DeepLink.Dest?>(null) }
-                // The agent whose chat is open over its host (a push's tap or a chat link).
+                // The open host's agent whose full-screen chat is showing (#32): from an agent row, a
+                // push's tap (#31) or a chat link (#30); a terminal opened from it returns to it.
                 var chat by rememberSaveable { mutableStateOf<String?>(null) }
-                // Counts taps, so a tap for the chat that is already open still brings it to the front.
+                // Counts the chats opened from outside (a tap or a link), so one for the chat that is
+                // already open still brings it back to the front over its Changes or Voice.
                 var chatTap by rememberSaveable { mutableStateOf(0) }
                 // Only reached unlocked (the lock screen returns above), so a held link opens now.
                 LaunchedEffect(pending) {
@@ -184,14 +184,14 @@ class MainActivity : FragmentActivity() {
                     hostEntry = l.to.takeIf { it is DeepLink.Dest.Company || it is DeepLink.Dest.Forwards ||
                         it is DeepLink.Dest.Focus }
                 }
-                // A push's tap: only a saved, pinned host's id and a valid address open anything,
-                // and only once unlocked (this is the unlocked branch).
-                LaunchedEffect(pushTap) {
-                    val (route, address) = pushTap ?: return@LaunchedEffect
-                    pushTap = null
-                    val (id, addr) = Push.target(route, address, store.hosts) ?: return@LaunchedEffect
+                // A push's tap or ChatRoute: already checked (a saved, pinned host and a valid address)
+                // and opened only now, unlocked (this is the unlocked branch).
+                LaunchedEffect(pendingChat) {
+                    val t = pendingChat ?: return@LaunchedEffect
+                    pendingChat = null
+                    if (store.hosts.none { it.id == t.hostId && it.pin != null }) return@LaunchedEffect
                     fleet = false; browsing = false; terminal = null
-                    openId = id; chat = addr; chatTap++
+                    openId = t.hostId; chat = t.address; chatTap++
                 }
                 val current = store.hosts.firstOrNull { it.id == openId }
                 // The open host's hc dashboard lives as long as the host is open, not just while its
@@ -223,6 +223,12 @@ class MainActivity : FragmentActivity() {
                         TerminalScreen(sessions, h, onPin = { store.setPin(current.id, it) },
                             onClose = { terminal = null; if (fleet) openId = null })
                     }
+                    // Keyed by host and by each tap or link: a new one starts the chat afresh (its
+                    // Changes or Voice closed), and nothing of one host's chat carries to another's.
+                    chat != null && hub != null -> key(current.id, chatTap) {
+                        ChatScreen(current, hub, chat!!, onOpen = { cmd -> terminal = cmd },
+                            onPin = { store.setPin(current.id, it) }, onBack = { chat = null })
+                    }
                     else -> {
                         BackHandler { openId = null; chat = null }
                         // Keyed by host: a push's tap switches straight from one open host to another,
@@ -230,9 +236,9 @@ class MainActivity : FragmentActivity() {
                         // agents) may carry over to the next one's hub.
                         if (hub != null) key(current.id) {
                             HostScreen(current, hub, onPin = { store.setPin(current.id, it) },
-                                onOpen = { cmd -> terminal = cmd ?: "" }, onFiles = { browsing = true }, onBack = { openId = null; chat = null },
-                                entry = hostEntry, onEntryTaken = { hostEntry = null },
-                                chat = chat, chatTap = chatTap, onChatClosed = { chat = null })
+                                onOpen = { cmd -> terminal = cmd ?: "" }, onFiles = { browsing = true },
+                                onChat = { chat = it }, onBack = { openId = null; chat = null },
+                                entry = hostEntry, onEntryTaken = { hostEntry = null })
                         }
                     }
                 }

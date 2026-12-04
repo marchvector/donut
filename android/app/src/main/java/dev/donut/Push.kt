@@ -63,12 +63,8 @@ object Push {
      * well-formed agent address. A tap for a host that was deleted (its notifier still has this
      * phone's token) or never pinned, or one with a malformed address, goes nowhere.
      */
-    fun target(route: String?, address: String?, hosts: List<Host>): Pair<String, String>? {
-        if (route.isNullOrEmpty() || address.isNullOrEmpty() || address.length > 256) return null
-        if (!isValidAddress(address)) return null
-        val h = hosts.firstOrNull { it.id == route && it.pin != null } ?: return null
-        return h.id to address
-    }
+    fun target(route: String?, address: String?, hosts: List<Host>): Pair<String, String>? =
+        ChatRoute.target(route, address, hosts)?.let { it.hostId to it.address }
 
     fun tapIntent(context: Context, route: String, address: String): Intent =
         Intent(context, MainActivity::class.java).setAction(ACTION_TAP)
