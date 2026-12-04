@@ -21,10 +21,15 @@ import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.launch
 import uniffi.donut_ffi.TermKey
 
+/**
+ * The session [currentId] (WindowModel.sessionId: the keyboard shortcuts and the palette switch it
+ * too) with a chip per open session. [onCloseSession] ends the one on screen; [onClose] leaves the
+ * terminal with the sessions still running.
+ */
 @Composable
-fun TerminalScreen(sessions: SessionStore, host: Host, onPin: (String) -> Unit, onClose: () -> Unit) {
-    var currentId by remember(host.id, host.startCommand) { mutableStateOf(sessions.open(host, host.startCommand, onPin).id) }
-    val session = sessions.sessions.firstOrNull { it.id == currentId } ?: run { onClose(); return }
+fun TerminalScreen(sessions: SessionStore, currentId: String, onSelect: (String) -> Unit, onCloseSession: () -> Unit, onClose: () -> Unit) {
+    val session = sessions.sessions.firstOrNull { it.id == currentId } ?: run { SideEffect { onClose() }; return }
+    val host = session.host
     val controller = session.controller
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -50,14 +55,10 @@ fun TerminalScreen(sessions: SessionStore, host: Host, onPin: (String) -> Unit, 
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             sessions.sessions.forEach { s ->
                 // The remote sets titles: keep them short and say which host they're on.
-                FilterChip(selected = s.id == currentId, onClick = { currentId = s.id }, modifier = Modifier.testTag("session-chip"),
+                FilterChip(selected = s.id == currentId, onClick = { onSelect(s.id) }, modifier = Modifier.testTag("session-chip"),
                     label = { Text("${s.host.name} · ${s.label.take(40)}", maxLines = 1) })
             }
-            TextButton(onClick = {
-                val next = sessions.sessions.firstOrNull { it.id != currentId }?.id
-                sessions.close(currentId)
-                if (next == null) onClose() else currentId = next
-            }) { Text("Close") }
+            TextButton(onClick = onCloseSession) { Text("Close") }
         }
         when (val p = controller.phase) {
             Phase.Connecting -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

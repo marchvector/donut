@@ -5,7 +5,10 @@
     <!-- "An agent needs you" (Push.kt); asked for at launch on Android 13+ when push is built in. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules" android:label="donut" android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
-        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden|keyboard">
+        <!-- A fold, an unfold or a window resize (smallestScreenSize, screenLayout) is handled in place:
+             the layout goes between one pane and two without recreating the activity. singleTask: a link
+             from another app reaches this one MainActivity (#30). -->
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

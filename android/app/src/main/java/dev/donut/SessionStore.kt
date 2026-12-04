@@ -17,9 +17,17 @@ class SessionStore {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val sessions = mutableStateListOf<Session>()
 
-    fun open(host: Host, command: String?, onPin: (String) -> Unit): Session {
-        val key = "${host.id}|${command ?: ""}"
-        sessions.firstOrNull { it.id == key }?.let { s ->
+    /** Numbers `fresh` sessions so a second shell on the same host gets its own key. */
+    private var serial = 0
+
+    /**
+     * The open session for this host + command, or a new one (connecting in the background).
+     * `fresh` always opens a new one (the new-shell shortcut). Opening past the limit closes the oldest.
+     */
+    fun open(host: Host, command: String?, fresh: Boolean = false, onPin: (String) -> Unit): Session {
+        var key = "${host.id}|${command ?: ""}"
+        if (fresh) key += "#${++serial}"
+        else sessions.firstOrNull { it.id == key }?.let { s ->
             if (s.controller.phase is Phase.Ended || s.controller.phase is Phase.Failed) scope.launch { s.controller.connect() }
             return s
         }
