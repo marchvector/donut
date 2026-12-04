@@ -15,6 +15,12 @@ class AppLock(private val activity: FragmentActivity) {
     /** DEBUG UI tests only (TestHooks.NO_LOCK): never locked. */
     var bypass = false
         set(v) { field = v; if (v) locked = false }
+    /**
+     * DEBUG UI tests only (TestHooks.MANUAL_LOCK): locked at launch, and only the Unlock button
+     * unlocks (no biometric prompt, no automatic unlock on a device without a screen lock), so a
+     * test can see what waits behind the lock.
+     */
+    var manual = false
     private var backgroundedAt: Long? = null
     private val prefs = activity.getSharedPreferences("donut", 0)
     var enabled: Boolean
@@ -22,7 +28,7 @@ class AppLock(private val activity: FragmentActivity) {
         set(v) { prefs.edit().putBoolean("lockEnabled", v).apply(); if (!v) locked = false }
 
     fun unlock() {
-        if (!enabled || bypass) { locked = false; return }
+        if (!enabled || bypass || manual) { locked = false; return }
         val keyguard = activity.getSystemService(android.app.KeyguardManager::class.java)
         // No screen lock at all: there is nothing to unlock with. Anything else fails closed.
         if (!keyguard.isDeviceSecure) { locked = false; return }
@@ -47,6 +53,6 @@ class AppLock(private val activity: FragmentActivity) {
         val t = backgroundedAt
         if (t != null && System.currentTimeMillis() - t > 60_000 && enabled && !bypass) locked = true
         backgroundedAt = null
-        if (locked) unlock()
+        if (locked && !manual) unlock()
     }
 }

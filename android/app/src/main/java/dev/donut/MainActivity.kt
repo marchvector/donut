@@ -4,6 +4,7 @@ import androidx.compose.ui.platform.testTag
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.BackHandler
@@ -36,9 +37,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import uniffi.donut_ffi.EnrolException
+import uniffi.donut_ffi.attachCommand
 import uniffi.donut_ffi.parseEnrolment
 
 val Accent = Color(0xFFF28CBF)
+
+private const val HELD_LINK = "donut.heldLink"
 
 /**
  * What outlives a configuration change (dark mode, font size, language, a window resize the
@@ -54,18 +58,56 @@ class MainActivity : FragmentActivity() {
     private lateinit var lock: AppLock
     private val model by lazy { androidx.lifecycle.ViewModelProvider(this)[DonutModel::class.java] }
 
+    private lateinit var store: HostStore
+    /** A `donut://` link that came in and hasn't been handed to the UI yet (see onResume). */
+    private var incoming: DeepLink? = null
+    /**
+     * A link waiting to be opened: the UI opens it once unlocked, so nothing a link asks for
+     * opens behind the lock (iOS WindowModel.go / applyPending).
+     */
+    private var pending by mutableStateOf<DeepLink?>(null)
+
     override fun onStart() { super.onStart(); lock.onStart() }
     override fun onStop() { super.onStop(); lock.onStop() }
+
+    // Handed over only now, after onStart has decided whether to lock again (60 s away): a link
+    // that brings the app back is read in onNewIntent, before that check, and would otherwise
+    // be in front of an app that is about to lock.
+    override fun onResume() {
+        super.onResume()
+        incoming?.let { pending = it; incoming = null }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        receive(intent)
+    }
+
+    /** A link from outside: parsed and checked now, against the saved hosts; anything else is dropped. */
+    private fun receive(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        intent.data?.let { parseRoute(it, store.hosts) }?.let { incoming = it }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // A link still held behind the lock survives a recreate (the intent itself is not
+        // replayed: a recreated activity would otherwise open its launch link a second time).
+        (incoming ?: pending)?.let { outState.putString(HELD_LINK, it.toUri()) }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val store = HostStore(applicationContext, TestHooks.seedHosts(intent))
+        store = HostStore(applicationContext, TestHooks.seedHosts(intent))
         // A recreated activity (a configuration change) gets the same sessions back; before, it
         // made new ones and the old terminals ran on where nothing could reach them.
         val sessions = model.sessions
         lock = AppLock(this)
-        lock.bypass = TestHooks.noLock(intent)
+        lock.manual = TestHooks.manualLock(intent)
+        lock.bypass = TestHooks.noLock(intent) && !lock.manual
+        if (savedInstanceState == null) receive(intent)
+        else savedInstanceState.getString(HELD_LINK)?.let { parseRoute(Uri.parse(it), store.hosts) }?.let { incoming = it }
         FocusPins.load(applicationContext)
         if (TestHooks.clearFocus(intent)) FocusPins.clearForTest()
         // Keep terminals and files out of Recents thumbnails and screenshots (a DEBUG test run may
@@ -88,6 +130,25 @@ class MainActivity : FragmentActivity() {
                 var browsing by rememberSaveable { mutableStateOf(false) }
                 // Every saved host at once (#6); an agent opened from it returns to it.
                 var fleet by rememberSaveable { mutableStateOf(false) }
+                // A screen under the host that a link asked for; HostScreen opens it and clears it.
+                var hostEntry by remember { mutableStateOf<DeepLink.Dest?>(null) }
+                // Only reached unlocked (the lock screen returns above), so a held link opens now.
+                LaunchedEffect(pending) {
+                    val l = pending ?: return@LaunchedEffect
+                    pending = null
+                    // Still saved and pinned (it may have been edited while the link waited).
+                    if (store.hosts.none { it.id == l.hostId && it.pin != null }) return@LaunchedEffect
+                    fleet = false
+                    openId = l.hostId
+                    browsing = l.to == DeepLink.Dest.Files
+                    terminal = when (val to = l.to) {
+                        DeepLink.Dest.Shell -> ""
+                        is DeepLink.Dest.Agent -> attachCommand(to.address)
+                        else -> null
+                    }
+                    hostEntry = l.to.takeIf { it is DeepLink.Dest.Company || it is DeepLink.Dest.Forwards ||
+                        it is DeepLink.Dest.Focus || it is DeepLink.Dest.Chat }
+                }
                 val current = store.hosts.firstOrNull { it.id == openId }
                 // The open host's hc dashboard lives as long as the host is open, not just while its
                 // screen shows: a terminal opened from it and closed again comes back to the same
@@ -120,8 +181,11 @@ class MainActivity : FragmentActivity() {
                     }
                     else -> {
                         BackHandler { openId = null }
-                        if (hub != null) HostScreen(current, hub, onPin = { store.setPin(current.id, it) },
-                            onOpen = { cmd -> terminal = cmd ?: "" }, onFiles = { browsing = true }, onBack = { openId = null })
+                        if (hub != null) key(current.id) {
+                            HostScreen(current, hub, onPin = { store.setPin(current.id, it) },
+                                onOpen = { cmd -> terminal = cmd ?: "" }, onFiles = { browsing = true }, onBack = { openId = null },
+                                entry = hostEntry, onEntryTaken = { hostEntry = null })
+                        }
                     }
                 }
             }

@@ -443,11 +443,13 @@ so a scenario can repeat: `DONUT_SCENARIOS="removed removed removed"` hunts a fl
 | `SkewUITests` | `testInRestart…` (the dashboard comes back after hc restarts and renumbers; Peek follows builder to t2), `testInRemoved…` (a terminal removed while open ends with hc's note; a peek of a removed agent says it is gone), `testInScale…` (1,000 terminals fill within 15 s; scrolling, Company and opening an agent stay within budget under churn) |
 | `ChaosUITests` | `testInChaosLossy…` (30 % loss: every line arrives once), `testInChaosBlackout…` (the no-contact banner appears, clears, and what was typed in the dark arrives once) |
 | `LifecycleUITests` | background past the `--fleet` `flaky` server's cut (mosh is the same session and the hc feed reconnects; plain SSH offers Reconnect), finish and relaunch connects afresh, a recreate (any configuration change the manifest doesn't claim) keeps the open terminal and its session, rotation sends the PTY a wider window change |
+| `DeepLinkUITests` | `donut://` links (#30): parseRoute accepts every iOS route and refuses an unknown or unpinned host, a lenient UUID, another scheme or authority and any address that isn't shell-safe; each route opens its screen against testsshd (host, shell, agent terminal on exactly the linked address, files, company, forwards, focus, chat); a refused link opens and connects nothing; a link at launch, or to the running app, while locked waits behind the lock and opens after Unlock, and survives a recreate without opening twice |
 | `NetworkUITests` | a name that doesn't resolve, an unrouted address (names Tailscale), `--fleet` captive portal ("sign in"), a 30 s handshake (times out at 20 s); each with a clear message in time |
 
 The tests launch `MainActivity` with DEBUG-only intent extras (`TestHooks.kt`; a release build
 ignores them): `DONUT_SEED_HOSTS` (start from exactly these hosts), `DONUT_NO_LOCK=1`,
-`DONUT_TEST_CLEAR_FOCUS=1` and `DONUT_ALLOW_SCREENSHOTS=1` (no `FLAG_SECURE`, for a debug run that
+`DONUT_TEST_CLEAR_FOCUS=1`, `DONUT_TEST_MANUAL_LOCK=1` (start locked; only the Unlock button
+unlocks, with no biometric prompt, so a test can see what waits behind the lock) and `DONUT_ALLOW_SCREENSHOTS=1` (no `FLAG_SECURE`, for a debug run that
 wants screenshots; release always sets it). Key UI has `testTag`s named like the iOS identifiers
 (`keybar.compose`, `compose.send`, `editor.save`, `answer-<address>-<n>`, `wall-card-<address>`,
 `fleet-needs-you-count`, `host.edit:<name>` …). The terminal's text is `TerminalGridView`'s
@@ -461,8 +463,7 @@ iPhone matrix. Scenarios with no Android tests yet: `live`, `multi-host`, `repos
 
 Known gaps (2026-12-03, API 37 emulator): the IPv6 fleet server (the emulator's NAT maps only
 IPv4 loopback); the symlink swap during save (the tests don't get the sandbox path yet); push
-taps, deep links while locked and enrolment QR codes (the Android app has no push, no deep links,
-and scans with the Play services scanner, which a test can't feed); the memory-warning,
+taps and enrolment QR codes (the Android app has no push, and scans with the Play services scanner, which a test can't feed); the memory-warning,
 accessibility, soak, monkey and screenshot suites. Lifecycle tests stop the activity
 (`ActivityScenario.moveToState`) rather than kill the process, which runs the tests too.
 

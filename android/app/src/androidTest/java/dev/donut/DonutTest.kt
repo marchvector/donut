@@ -89,11 +89,15 @@ abstract class DonutTest {
     /** The one saved host the app starts with ("testsshd (dev)", so openHost finds it). */
     fun seed(port: Int, pin: String?, useMosh: Boolean = true) = JSONArray().put(hostJson(port = port, pin = pin, useMosh = useMosh)).toString()
 
-    /** (Re)launch MainActivity with these hosts and the test hooks (no lock, no stale focus pin). */
-    fun launch(seed: String?, extra: Map<String, String> = emptyMap()) {
+    /**
+     * (Re)launch MainActivity with these hosts and the test hooks (no lock, no stale focus pin);
+     * with [link], as a `donut://` link would open it (ACTION_VIEW with the link as its data).
+     */
+    fun launch(seed: String?, extra: Map<String, String> = emptyMap(), link: String? = null) {
         activity?.close()
         val intent = Intent(ApplicationProvider.getApplicationContext(), MainActivity::class.java)
             .putExtra(TestHooks.NO_LOCK, "1")
+        link?.let { intent.setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse(it)) }
         seed?.let { intent.putExtra(TestHooks.SEED_HOSTS, it) }
         intent
             .putExtra(TestHooks.CLEAR_FOCUS, "1")

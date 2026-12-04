@@ -16,25 +16,53 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import uniffi.donut_ffi.AgentRow
 
 /** A host's home: herdr agents (Needs you first) when hc is there, plus a plain shell. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: (command: String?) -> Unit, onFiles: () -> Unit, onBack: () -> Unit) {
+fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: (command: String?) -> Unit, onFiles: () -> Unit, onBack: () -> Unit,
+               entry: DeepLink.Dest? = null, onEntryTaken: () -> Unit = {}) {
     var showCompany by remember { mutableStateOf(false) }
     var showForwards by remember { mutableStateOf(false) }
     var showLayouts by remember { mutableStateOf(false) }
     var showFocus by remember { mutableStateOf(FocusPins.takeOpenFocus(host.id)) }
     var showStart by remember { mutableStateOf(false) }
     var showSpend by remember { mutableStateOf(false) }
-    if (showForwards) { ForwardsScreen(host) { showForwards = false }; return }
     val scope = rememberCoroutineScope()
     var peeking by remember { mutableStateOf<AgentRow?>(null) }
     var voicing by remember { mutableStateOf<AgentRow?>(null) }
     var changesOf by remember { mutableStateOf<AgentRow?>(null) }
-    if (showCompany) {
+    // A link's chat (donut://host/<id>/chat/<address>): its peek sheet opens on the agent's
+    // conversation once hc lists it (iOS ChatRoot waits the same way, saying Connecting...).
+    var chatFor by remember { mutableStateOf<String?>(null) }
+    // A link asked for a screen under this host: that screen alone, whatever was open before.
+    LaunchedEffect(entry) {
+        val e = entry ?: return@LaunchedEffect
+        showCompany = false; showForwards = false; showLayouts = false; showFocus = false
+        showStart = false; showSpend = false; peeking = null; voicing = null; changesOf = null; chatFor = null
+        when (e) {
+            DeepLink.Dest.Company -> showCompany = true
+            DeepLink.Dest.Forwards -> showForwards = true
+            DeepLink.Dest.Focus -> showFocus = true
+            is DeepLink.Dest.Chat -> chatFor = e.address
+            else -> {}
+        }
+        onEntryTaken()
+    }
+    LaunchedEffect(chatFor) {
+        val address = chatFor ?: return@LaunchedEffect
+        val a = snapshotFlow { hub.agents.firstOrNull { it.address == address }.takeIf { hub.phase == HubPhase.Live } }
+            .filterNotNull().first()
+        peeking = a; chatFor = null
+    }
+    if (showForwards) { ForwardsScreen(host) { showForwards = false }; return }
+    // Once live, as iOS's CompanyRoot: a link can ask for Company while the hub is still
+    // connecting, and the org read then failed with "not connected" until the agents changed.
+    if (showCompany && hub.phase == HubPhase.Live) {
         CompanyScreen(hub, onAttach = { onOpen(hub.attachCommand(it)) }, onBack = { showCompany = false })
         return
     }
