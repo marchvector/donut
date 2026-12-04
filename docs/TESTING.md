@@ -443,11 +443,13 @@ so a scenario can repeat: `DONUT_SCENARIOS="removed removed removed"` hunts a fl
 | `SkewUITests` | `testInRestart…` (the dashboard comes back after hc restarts and renumbers; Peek follows builder to t2), `testInRemoved…` (a terminal removed while open ends with hc's note; a peek of a removed agent says it is gone), `testInScale…` (1,000 terminals fill within 15 s; scrolling, Company and opening an agent stay within budget under churn) |
 | `ChaosUITests` | `testInChaosLossy…` (30 % loss: every line arrives once), `testInChaosBlackout…` (the no-contact banner appears, clears, and what was typed in the dark arrives once) |
 | `LifecycleUITests` | background past the `--fleet` `flaky` server's cut (mosh is the same session and the hc feed reconnects; plain SSH offers Reconnect), finish and relaunch connects afresh, a recreate (any configuration change the manifest doesn't claim) keeps the open terminal and its session, rotation sends the PTY a wider window change |
+| `EnrolmentUITests` | enrolment QR through the DEBUG text entry (`DONUT_QR_PASTE=1`; the Play services scanner can't be fed by a test), same parse and confirmation as a scan: the host's real code is shown (pin included), Cancel saves nothing, Save then opens the live dashboard with no Trust prompt; a malformed pin, a newer version (asks to update) and garbage (URL, not JSON, extra field, bad host/home/port/user, over 1 KiB) are refused with nothing saved; a well-formed wrong pin is refused on the host screen and in the shell (#34) |
+| `SensitiveCopyUITests` | the key bar's copy (the whole screen, as iOS) and a copy from the file editor's selection put a clip marked `ClipDescription.EXTRA_IS_SENSITIVE` (#35) |
 | `NetworkUITests` | a name that doesn't resolve, an unrouted address (names Tailscale), `--fleet` captive portal ("sign in"), a 30 s handshake (times out at 20 s); each with a clear message in time |
 
 The tests launch `MainActivity` with DEBUG-only intent extras (`TestHooks.kt`; a release build
 ignores them): `DONUT_SEED_HOSTS` (start from exactly these hosts), `DONUT_NO_LOCK=1`,
-`DONUT_TEST_CLEAR_FOCUS=1` and `DONUT_ALLOW_SCREENSHOTS=1` (no `FLAG_SECURE`, for a debug run that
+`DONUT_TEST_CLEAR_FOCUS=1`, `DONUT_QR_PASTE=1` (Scan QR opens a text field instead of the scanner) and `DONUT_ALLOW_SCREENSHOTS=1` (no `FLAG_SECURE`, for a debug run that
 wants screenshots; release always sets it). Key UI has `testTag`s named like the iOS identifiers
 (`keybar.compose`, `compose.send`, `editor.save`, `answer-<address>-<n>`, `wall-card-<address>`,
 `fleet-needs-you-count`, `host.edit:<name>` …). The terminal's text is `TerminalGridView`'s
@@ -461,8 +463,7 @@ iPhone matrix. Scenarios with no Android tests yet: `live`, `multi-host`, `repos
 
 Known gaps (2026-12-03, API 37 emulator): the IPv6 fleet server (the emulator's NAT maps only
 IPv4 loopback); the symlink swap during save (the tests don't get the sandbox path yet); push
-taps, deep links while locked and enrolment QR codes (the Android app has no push, no deep links,
-and scans with the Play services scanner, which a test can't feed); the memory-warning,
+taps and deep links while locked (the Android app has no push and no deep links); the memory-warning,
 accessibility, soak, monkey and screenshot suites. Lifecycle tests stop the activity
 (`ActivityScenario.moveToState`) rather than kill the process, which runs the tests too.
 

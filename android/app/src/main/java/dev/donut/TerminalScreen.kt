@@ -142,6 +142,10 @@ fun KeyBar(c: TerminalController) {
         Key("→") { c.key(TermKey.Right) }
         Key("^C") { c.ctrlC() }
         symbols.forEach { s -> Key(s) { c.type(s) } }
+        // The whole screen, as on iOS (TerminalView.copy); marked sensitive (#35).
+        Key("copy") {
+            c.terminal?.text()?.joinToString("\n")?.let { SensitiveClip.copy(context, "terminal", it) }
+        }
         Key("paste") {
             context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.coerceToText(context)
                 ?.let { c.paste(it.toString()) }

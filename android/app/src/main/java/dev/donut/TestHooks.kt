@@ -18,11 +18,18 @@ object TestHooks {
     /** "1": forget the pinned focus agent, so one test's pin can't open every later launch on it. */
     const val CLEAR_FOCUS = "DONUT_TEST_CLEAR_FOCUS"
 
+    /**
+     * "1": Scan QR opens a text field instead of the Play services scanner (which a test can't
+     * feed), as iOS's DONUT_QR_PASTE. The text goes through the same parse and confirmation.
+     */
+    const val QR_PASTE = "DONUT_QR_PASTE"
+
     private fun flag(intent: Intent?, name: String) = BuildConfig.DEBUG && intent?.getStringExtra(name) == "1"
 
     fun noLock(intent: Intent?) = flag(intent, NO_LOCK)
     fun allowScreenshots(intent: Intent?) = flag(intent, ALLOW_SCREENSHOTS)
     fun clearFocus(intent: Intent?) = flag(intent, CLEAR_FOCUS)
+    fun qrPaste(intent: Intent?) = flag(intent, QR_PASTE)
 
     fun seedHosts(intent: Intent?): List<Host>? {
         if (!BuildConfig.DEBUG) return null

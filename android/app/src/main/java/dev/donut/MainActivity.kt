@@ -61,6 +61,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val store = HostStore(applicationContext, TestHooks.seedHosts(intent))
+        val qrPaste = TestHooks.qrPaste(intent)
         // A recreated activity (a configuration change) gets the same sessions back; before, it
         // made new ones and the old terminals ran on where nothing could reach them.
         val sessions = model.sessions
@@ -110,7 +111,7 @@ class MainActivity : FragmentActivity() {
                 when {
                     fleet && current == null -> FleetScreen(store, onAttach = { h, cmd -> openId = h.id; terminal = cmd },
                         onBack = { fleet = false })
-                    current == null -> HostsScreen(store, onFleet = { fleet = true }) { openId = it.id }
+                    current == null -> HostsScreen(store, qrPaste = qrPaste, onFleet = { fleet = true }) { openId = it.id }
                     browsing -> FilesScreen(current) { browsing = false }
                     terminal != null -> {
                         BackHandler { terminal = null; if (fleet) openId = null }
@@ -131,24 +132,29 @@ class MainActivity : FragmentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HostsScreen(store: HostStore, onFleet: () -> Unit = {}, onOpen: (Host) -> Unit) {
+fun HostsScreen(store: HostStore, qrPaste: Boolean = false, onFleet: () -> Unit = {}, onOpen: (Host) -> Unit) {
     val context = LocalContext.current
     var editing by remember { mutableStateOf<Host?>(null) }
     var showKey by remember { mutableStateOf(false) }
     var scanError by remember { mutableStateOf<String?>(null) }
+    var pasting by remember { mutableStateOf(false) }
+
+    /** A code from the scanner (or the DEBUG text field): parsed strictly, shown, never applied. */
+    fun scanned(text: String) {
+        try {
+            val e = parseEnrolment(text)
+            // Shown in the editor for confirmation; nothing connects until the user saves + taps.
+            editing = Host(name = e.host.substringBefore('.'), host = e.host, port = e.port.toInt(),
+                user = e.user, home = e.home, pin = e.pin)
+        } catch (e: EnrolException) {
+            scanError = describe(e)
+        }
+    }
 
     fun scan() {
+        if (qrPaste) { pasting = true; return }
         val opts = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
-        GmsBarcodeScanning.getClient(context, opts).startScan().addOnSuccessListener { code ->
-            try {
-                val e = parseEnrolment(code.rawValue ?: "")
-                // Shown in the editor for confirmation; nothing connects until the user saves + taps.
-                editing = Host(name = e.host.substringBefore('.'), host = e.host, port = e.port.toInt(),
-                    user = e.user, home = e.home, pin = e.pin)
-            } catch (e: EnrolException) {
-                scanError = describe(e)
-            }
-        }
+        GmsBarcodeScanning.getClient(context, opts).startScan().addOnSuccessListener { code -> scanned(code.rawValue ?: "") }
     }
 
     Scaffold(
@@ -156,7 +162,7 @@ fun HostsScreen(store: HostStore, onFleet: () -> Unit = {}, onOpen: (Host) -> Un
             TopAppBar(title = { Text("donut") }, actions = {
                 if (store.hosts.isNotEmpty()) TextButton(onClick = onFleet, Modifier.testTag("open-fleet")) { Text("Fleet") }
                 IconButton(onClick = { showKey = true }) { Icon(Icons.Default.Key, "This phone's key") }
-                IconButton(onClick = ::scan) { Icon(Icons.Default.QrCodeScanner, "Scan QR") }
+                IconButton(onClick = ::scan, Modifier.testTag("hosts.scan")) { Icon(Icons.Default.QrCodeScanner, "Scan QR") }
             })
         },
         floatingActionButton = {
@@ -194,7 +200,9 @@ fun HostsScreen(store: HostStore, onFleet: () -> Unit = {}, onOpen: (Host) -> Un
     editing?.let { h -> HostEditor(h, onDismiss = { editing = null }) { store.upsert(it); editing = null } }
     if (showKey) DeviceKeyDialog { showKey = false }
     scanError?.let { AlertDialog(onDismissRequest = { scanError = null }, confirmButton = {
-        TextButton(onClick = { scanError = null }) { Text("OK") } }, text = { Text(it) }) }
+        TextButton(onClick = { scanError = null }, Modifier.testTag("enrol.ok")) { Text("OK") } },
+        text = { Text(it, Modifier.testTag("enrol.status")) }) }
+    if (pasting) QrPasteDialog(onDismiss = { pasting = false }) { pasting = false; scanned(it) }
 }
 
 @Composable
@@ -217,7 +225,7 @@ fun HostEditor(initial: Host, onDismiss: () -> Unit, onSave: (Host) -> Unit) {
                     Switch(checked = h.useMosh, onCheckedChange = { h = h.copy(useMosh = it) }, Modifier.testTag("host.mosh"))
                 }
                 Text(h.pin ?: "Host key not pinned; you'll confirm it on first connect.",
-                    fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                    Modifier.testTag("host.pin"), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
@@ -254,5 +262,21 @@ fun DeviceKeyDialog(onDismiss: () -> Unit) {
                     .putExtra(Intent.EXTRA_TEXT, line), null))
             }) { Text("Share") }
         },
+    )
+}
+
+/** DEBUG only (TestHooks.QR_PASTE): QR text typed in place of a scan, for UI tests. */
+@Composable
+private fun QrPasteDialog(onDismiss: () -> Unit, onRead: (String) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Scan enrolment QR") },
+        text = {
+            OutlinedTextField(text, { text = it }, Modifier.testTag("enrol.paste"), label = { Text("QR text") },
+                textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace))
+        },
+        confirmButton = { TextButton(onClick = { onRead(text) }, Modifier.testTag("enrol.read")) { Text("Read QR text") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
