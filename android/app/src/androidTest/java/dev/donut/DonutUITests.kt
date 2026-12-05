@@ -86,7 +86,7 @@ class DonutUITests : DonutTest() {
         openHost()
         // Long-press a row to peek; an agent with a transcript opens on its chat.
         peek("acme-eng-lead")
-        waitText("Chat", 5_000)
+        waitFor("the peek sheet has no Chat chip", 5_000) { exists(hasText("Chat") and hasAnyAncestor(hasTestTag("peek.sheet"))) }
         waitText("Can you make the login page load faster?")
     }
 

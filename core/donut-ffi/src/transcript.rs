@@ -152,7 +152,7 @@ mod tests {
 
     #[test]
     fn paths() {
-        assert_eq!(project_dir("/Users/t/projects/tyevco/donut"), "-Users-t-projects-tyevco-donut");
+        assert_eq!(project_dir("/Users/t/projects/acme/donut"), "-Users-t-projects-acme-donut");
         assert_eq!(project_dir("/private/tmp/claude-501/x.y"), "-private-tmp-claude-501-x-y");
         assert!(transcript_path("/a", "../../etc/passwd").is_none());
         assert_eq!(transcript_path("/a", "249f07c9-fdf6").unwrap(), ".claude/projects/-a/249f07c9-fdf6.jsonl");

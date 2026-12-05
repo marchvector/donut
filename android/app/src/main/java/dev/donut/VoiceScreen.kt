@@ -181,29 +181,23 @@ fun VoiceScreen(host: Host, hub: HubController, agent: AgentRow, onPin: (String)
         if (autoListen && !speaker.busy && !listening) listen()
     }
 
-    val recognizer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+    // On-device only: no audio leaves the phone (OnDeviceDictation.kt).
+    val recognizer = rememberOnDeviceDictation(onNothing = {
+        listening = false
+        speaker.hold = false
+        // Nothing heard (silence, no match, unavailable): auto-listen pauses rather than reopening forever.
+        if (autoListen) { autoListen = false; voice.setConfirm(false); status = "Auto-listen paused." }
+    }) { said ->
         listening = false
         speaker.hold = false // speak what arrived while the microphone was open
-        val said = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        when {
-            r.resultCode == Activity.RESULT_OK && said != null -> handle(voice.hear(said))
-            // Backing out of the recognizer turns auto-listen off rather than reopening it forever.
-            r.resultCode == Activity.RESULT_CANCELED -> if (autoListen) {
-                autoListen = false; voice.setConfirm(false); status = "Auto-listen paused."
-            }
-        }
+        handle(voice.hear(said))
     }
     listen = {
         if (!listening) {
             listening = true
             speaker.stop()
             speaker.hold = true // the recognizer records from the mic: nothing may play into it
-            runCatching {
-                recognizer.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                    .putExtra(RecognizerIntent.EXTRA_PROMPT, if (confirming) "Say yes to send" else "Talk to ${agent.name}"))
-            }.onFailure { listening = false; speaker.hold = false; status = "Speech recognition isn't available on this phone." }
+            recognizer.listen(if (confirming) "Say yes to send" else "Talk to ${agent.name}")
         }
     }
 
@@ -230,9 +224,8 @@ fun VoiceScreen(host: Host, hub: HubController, agent: AgentRow, onPin: (String)
     }
 
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Voice · ${agent.name}", maxLines = 1) },
-            navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
-            actions = { TextButton(onClick = { speaker.stop() }) { Text("Quiet") } })
+        AdaptiveTopBar(title = "Voice · ${agent.name}", navigation = BarAction("Back", onClick = onBack),
+            actions = listOf(BarAction("Quiet") { speaker.stop() }))
     }) { pad ->
         Column(Modifier.padding(pad).padding(16.dp).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {

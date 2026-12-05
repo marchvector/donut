@@ -1,0 +1,6 @@
+node_modules
+dist
+.wrangler
+*.p8
+service-account*.json
+relay-store.json

@@ -1,7 +1,7 @@
 # donut: cross-platform herdr terminal app (iOS + Android)
 
 ## Context
-herdr-mobile (`~/projects/tyevco/herdr-mobile-land`, most advanced branch) is a read-mostly SwiftUI dashboard
+herdr-mobile (the herdr-mobile repo, most advanced branch) is a read-mostly SwiftUI dashboard
 over `hc-gate`. It shows the Company view, Needs you, Sessions, transcript bubbles and gated answers, but it has
 **no real terminal**: no PTY, no mosh, and only reads screen text. Tyler wants a new app, **donut**, that is a real
 terminal client like Moshi or ShellFish, connects to herdr-core (`hc` v0.1.23, a Rust binary with no source here)

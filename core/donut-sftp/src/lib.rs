@@ -20,8 +20,31 @@ pub enum SftpError {
 
 impl From<russh_sftp::client::error::Error> for SftpError {
     fn from(e: russh_sftp::client::error::Error) -> Self {
-        SftpError::Remote(e.to_string())
+        // A status error carries the host's own message text, which is shown: cleaned and bounded.
+        SftpError::Remote(shown(&e.to_string(), MAX_SHOWN_MESSAGE))
     }
+}
+
+/// The most characters of a host's error message an error shows.
+pub const MAX_SHOWN_MESSAGE: usize = 512;
+/// The most characters of a host path an error shows (its start and its end: the file name).
+pub const MAX_SHOWN_PATH: usize = 160;
+
+/// A character that may be shown: no C0/C1 controls, bidi controls or zero-width tricks.
+fn printable(c: char) -> bool {
+    !c.is_control() && !matches!(c, '\u{061C}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}')
+}
+
+/// Host text as an error may show it: controls, bidi and zero-width characters dropped, and at
+/// most `max` characters, the middle elided ("…") so a path keeps its start and its file name.
+pub fn shown(s: &str, max: usize) -> String {
+    let clean: Vec<char> = s.chars().filter(|&c| printable(c)).collect();
+    if clean.len() <= max {
+        return clean.into_iter().collect();
+    }
+    let head = max / 3;
+    let tail = max - head - 1;
+    clean[..head].iter().chain(std::iter::once(&'…')).chain(&clean[clean.len() - tail..]).collect()
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -246,7 +269,10 @@ impl Sftp {
             Err(e) => return Err(e.into()),
         };
         if now != opened {
-            let name = path.trim_end_matches('/').rsplit('/').next().unwrap_or(path);
+            // Every part is host text (`now` is the host's realpath reply, `opened` an earlier
+            // one): shown in a dialog, so cleaned and bounded. The comparison above used them raw.
+            let name = shown(path.trim_end_matches('/').rsplit('/').next().unwrap_or(path), MAX_SHOWN_PATH);
+            let (now, opened) = (shown(&now, MAX_SHOWN_PATH), shown(opened, MAX_SHOWN_PATH));
             return Err(SftpError::Retargeted(format!("{name} now points to {now}, not the file you opened ({opened}); not saving")));
         }
         self.write_atomic(opened, data).await
@@ -281,5 +307,17 @@ mod tests {
         assert_eq!(parent("/a/b/c"), "/a/b");
         assert_eq!(parent("/a"), "/");
         assert_eq!(parent("/a/b/"), "/a");
+    }
+
+    #[test]
+    fn shown_text_is_clean_and_bounded() {
+        assert_eq!(shown("/home/t/secret\u{202E}txt.exe\u{200B}\x1b[31m\u{7}", 100), "/home/t/secrettxt.exe[31m");
+        assert_eq!(shown("a\u{2066}b\u{FEFF}c\u{061C}\u{200F}\u{85}", 100), "abc");
+        let long = format!("/start/{}/the-name.txt", "d".repeat(100_000));
+        let s = shown(&long, MAX_SHOWN_PATH);
+        assert_eq!(s.chars().count(), MAX_SHOWN_PATH);
+        assert!(s.starts_with("/start/d") && s.ends_with("d/the-name.txt") && s.contains('…'), "{s}");
+        assert_eq!(shown("/exactly", 8), "/exactly");
+        assert_eq!(shown("/exactly!", 8).chars().count(), 8);
     }
 }

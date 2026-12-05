@@ -152,6 +152,23 @@ fn message(e: DonutError) -> String {
     }
 }
 
+// ------------------------------------------------------------------ startup
+
+/// The hub opens with its table filled: the first `agents()` after `open_hub` is hc's list, with
+/// no redraw needed. On a host with no timeline (multi-host#beta) a list that waited for the
+/// first `on_agents_changed` stayed empty for good when the app missed that one call.
+#[tokio::test]
+async fn the_hub_opens_with_its_agents_already_listed() {
+    let s = start("beta-open", &["--scenario", "multi-host#beta"]);
+    for i in 0..10 {
+        let (_ssh, hub, _w) = open_hub(&s).await;
+        let names: Vec<String> = hub.agents().into_iter().map(|a| a.name).collect();
+        assert_eq!(names, ["beta-builder", "beta-tester"], "open {i}: the first read after open_hub");
+        assert_eq!(hub.needs_you(), 1, "open {i}");
+        hub.stop();
+    }
+}
+
 // ------------------------------------------------------------------ version skew
 
 #[tokio::test]

@@ -34,7 +34,7 @@ fn all_specs() -> Vec<String> {
 #[test]
 fn ships_the_seven_scenarios_and_default() {
     let names = scenario::builtin_names();
-    for want in ["default", "empty", "big-org", "needs-you", "live", "multi-host", "hostile", "repos"] {
+    for want in ["default", "empty", "big-org", "needs-you", "live", "multi-host", "hostile", "repos", "store"] {
         assert!(names.iter().any(|n| n == want), "missing scenario {want}: {names:?}");
     }
 }
@@ -367,6 +367,10 @@ fn schema_errors_are_refused() {
     refused(r#"{"files": [{"path": "a", "text": {"$file": "/etc/passwd"}}]}"#, "not absolute");
     refused(r#"{"files": [{"path": "a", "text": {"$file": "no-such-file.txt"}}]}"#, "no-such-file.txt");
     refused(r#"{"files": [{"path": "a", "text": {"$file": "x", "extra": 1}}]}"#, "unknown key \"extra\"");
+    refused(r#"{"files": [{"path": "a", "text": "x", "mode": "rwx"}]}"#, "isn't an octal mode");
+    refused(r#"{"files": [{"path": "a", "text": "x", "mode": "0800"}]}"#, "isn't an octal mode");
+    refused(r#"{"files": [{"path": "a", "text": "x", "mode": "177777"}]}"#, "isn't an octal mode");
+    refused(r#"{"files": [{"path": "a", "symlink": "b", "mode": "0600"}]}"#, "no mode of its own");
     refused(r#"{"hosts": {"a": {}}}"#, "pick one host");
     refused(r#"{"mosh": {"resize_flood": "big"}}"#, "resize_flood");
 }
@@ -425,6 +429,21 @@ fn generated_spend_keys_the_devices_local_days() {
     let (sign, hm) = z.trim().split_at(1);
     let mins = hm[..2].parse::<i32>().unwrap() * 60 + hm[2..].parse::<i32>().unwrap();
     assert_eq!(scenario::local_offset_min(), if sign == "-" { -mins } else { mins });
+}
+
+#[test]
+fn a_file_mode_is_set_on_every_start() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = tmp("mode");
+    let sc = load_str("x", r#"{"description": "d", "fresh": false, "files": [{"path": "run.sh", "text": "x", "mode": "0751"}]}"#, Path::new(BUILTIN_DIR), None, &root).unwrap();
+    let mode = || std::fs::metadata(root.join("run.sh")).unwrap().permissions().mode() & 0o7777;
+    sc.materialise(&root).unwrap();
+    assert_eq!(mode(), 0o751);
+    // A run that changed it (the Documents provider test checks a save keeps it) is reset.
+    std::fs::set_permissions(root.join("run.sh"), std::fs::Permissions::from_mode(0o644)).unwrap();
+    sc.materialise(&root).unwrap();
+    assert_eq!(mode(), 0o751, "the mode comes back on the next start");
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]

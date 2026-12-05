@@ -1,6 +1,6 @@
 name: Donut
 options:
-  bundleIdPrefix: co.tyev
+  bundleIdPrefix: com.marchvector
   deploymentTarget:
     iOS: "17.0"
 settings:
@@ -14,7 +14,11 @@ targets:
     type: application
     platform: iOS
     sources:
-      - Donut
+      - path: Donut
+        excludes: ["PrivacyInfo.xcprivacy"]
+      # The privacy manifest (required-reason APIs; no tracking, no collected data).
+      - path: Donut/PrivacyInfo.xcprivacy
+        buildPhase: resources
       - path: Generated/DonutCore.swift
     dependencies:
       - framework: Generated/DonutCore.xcframework
@@ -29,24 +33,34 @@ targets:
         NSCameraUsageDescription: donut scans your host's enrolment QR to pin its SSH host key.
         NSFaceIDUsageDescription: Face ID unlocks donut.
         NSMicrophoneUsageDescription: donut listens while you dictate a message for the terminal.
-        NSSpeechRecognitionUsageDescription: donut turns your dictation into text, on the device when it can.
+        NSSpeechRecognitionUsageDescription: donut turns your dictation into text on this device; the audio never leaves it.
         UIStatusBarStyle: UIStatusBarStyleLightContent
-        DonutAppGroup: group.co.tyev.donut
-        DonutKeychainGroup: $(AppIdentifierPrefix)co.tyev.donut.shared
+        DonutAppGroup: group.com.marchvector.donut
+        DonutKeychainGroup: $(AppIdentifierPrefix)com.marchvector.donut.shared
         UIBackgroundModes: [remote-notification]
+        # Export compliance: non-exempt (SSH/mosh encryption in the app), classified mass market
+        # 5D992.c under License Exception ENC (store/compliance/export-compliance.md).
+        ITSAppUsesNonExemptEncryption: true
         CFBundleURLTypes:
-          - CFBundleURLName: co.tyev.donut
+          - CFBundleURLName: com.marchvector.donut
             CFBundleURLSchemes: [donut]
     entitlements:
       path: Donut/Donut.entitlements
       properties:
-        aps-environment: development
-        com.apple.security.application-groups: [group.co.tyev.donut]
-        keychain-access-groups: [$(AppIdentifierPrefix)co.tyev.donut.shared]
+        # development for Debug (Xcode installs), production for Release (TestFlight, App Store):
+        # DONUT_APS_ENVIRONMENT below, expanded by Xcode when it signs.
+        aps-environment: $(DONUT_APS_ENVIRONMENT)
+        com.apple.security.application-groups: [group.com.marchvector.donut]
+        keychain-access-groups: [$(AppIdentifierPrefix)com.marchvector.donut.shared]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: co.tyev.donut
+        PRODUCT_BUNDLE_IDENTIFIER: com.marchvector.donut
         OTHER_LDFLAGS: ["-lc++"]
+      configs:
+        Debug:
+          DONUT_APS_ENVIRONMENT: development
+        Release:
+          DONUT_APS_ENVIRONMENT: production
   DonutUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -58,7 +72,7 @@ targets:
       - target: Donut
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: co.tyev.donut.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.marchvector.donut.uitests
         TEST_TARGET_NAME: Donut
         GENERATE_INFOPLIST_FILE: YES
 schemes:

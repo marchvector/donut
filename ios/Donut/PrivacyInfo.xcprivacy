@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  donut's privacy manifest. No tracking and no collected data (store/compliance/app-privacy.md).
+  Required-reason APIs:
+  - UserDefaults, CA92.1: settings and the host list, read and written only by this app
+    (@AppStorage, UserDefaults.standard; nothing shared through the app group's defaults).
+  - System boot time, 35F9.1: Rust's Instant (std, tokio timers) and Swift timing measure elapsed
+    time inside the app (timeouts, back-off, the wall's refresh); never sent off the device.
+  - File timestamp, C617.1: the Rust core and Rust std call stat/fstat/lstat on files inside the
+    app's own container (temporary files for Quick Look). Remote file times come over SFTP and
+    are not this API.
+  Disk space (fstatfs/fstatvfs) appears only as unused rustix wrappers in the static library;
+  re-check a Release archive with `nm` before each submission (store/README.md).
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>35F9.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

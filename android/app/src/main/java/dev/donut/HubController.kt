@@ -49,6 +49,7 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
                 })
                 agents = hub?.agents() ?: emptyList()
                 phase = HubPhase.Live
+                registerForPush()
             } catch (e: DonutException.Network) {
                 phase = HubPhase.NoHc(e.detail)
             }
@@ -60,6 +61,21 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
         }
         // Stopped while connecting (the host was closed): don't leave this connection running.
         if (!started) { hub?.stop(); ssh?.disconnect(); hub = null; ssh = null }
+    }
+
+    /**
+     * Put this phone in the host's devices.json so its donut-notifier pushes here (#31). The route
+     * is the id this app gave the host, so a push's tap can only open this host. Best effort: a
+     * host without write access to ~/.config just won't push.
+     */
+    private suspend fun registerForPush() {
+        val token = Push.token ?: return
+        try {
+            hub?.registerDevice("android", token, Push.label, Push.environment, host.id)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
     }
 
     suspend fun trust(fp: String) { host = host.copy(pin = fp); onPin(fp); start() }
@@ -91,6 +107,9 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
             } finally { reconnecting = false }
         }
     }
+
+    /** SFTP over the dashboard's own connection (the share target uploads images with it). */
+    suspend fun openFiles(): uniffi.donut_ffi.RemoteFiles = ssh?.openFiles() ?: throw IllegalStateException("not connected")
 
     suspend fun peek(address: String): String =
         runCatching { hub?.readScreen(address, 60u) }.getOrNull() ?: "Couldn't read the screen."

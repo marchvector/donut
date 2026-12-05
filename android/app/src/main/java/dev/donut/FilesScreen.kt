@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -76,13 +77,11 @@ fun FilesScreen(host: Host, onClose: () -> Unit) {
 
     BackHandler { val p = path; if (p != null && p != "/" && p != home) path = pathParent(p) else onClose() }
 
-    Scaffold(topBar = {
-        TopAppBar(title = { Text(path?.substringAfterLast('/')?.ifEmpty { "/" } ?: "Files", maxLines = 1) },
-            navigationIcon = { TextButton(onClick = onClose) { Text("Close") } },
-            actions = {
-                TextButton(onClick = { naming = "new" to null }) { Text("New folder") }
-                TextButton(onClick = { upload.launch("*/*") }) { Text("Upload") }
-            })
+    Scaffold(Modifier.testTag("files.screen"), topBar = {
+        AdaptiveTopBar(title = path?.substringAfterLast('/')?.ifEmpty { "/" } ?: "Files",
+            navigation = BarAction("Close", onClick = onClose),
+            actions = listOf(BarAction("New folder") { naming = "new" to null }, BarAction("Upload") { upload.launch("*/*") }),
+            overflowTag = "files.more")
     }) { pad ->
         LazyColumn(Modifier.padding(pad)) {
             error?.let { item { Text(it, Modifier.padding(16.dp), color = Color.Red) } }
@@ -127,44 +126,74 @@ fun FilesScreen(host: Host, onClose: () -> Unit) {
 @Composable
 private fun EditorScreen(files: RemoteFiles, entry: FileEntry, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var text by remember { mutableStateOf<String?>(null) }
     var original by remember { mutableStateOf("") }
     var opened by remember { mutableStateOf<UInt?>(null) }
+    /**
+     * The file the editor really opened (symlinks followed), as on iOS: a save goes there, and
+     * only while the path still leads there, so a link re-pointed mid-edit can't redirect it.
+     * (A plain `write` replaced the link itself with a regular file.)
+     */
+    var openedTarget by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var conflict by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<String?>(null) }
     BackHandler(onBack = onClose)
 
     LaunchedEffect(entry.path) {
         try {
-            val bytes = files.read(entry.path)
-            opened = files.stat(entry.path).modified
+            // Resolve first and read that file, so what is shown is what a save would replace.
+            val target = runCatching { files.realPath(entry.path) }.onError { }.getOrDefault(entry.path)
+            val bytes = files.read(target)
+            opened = runCatching { files.stat(target).modified }.onError { }.getOrNull()
+            openedTarget = target
             if (bytes.contains(0)) message = "Not a text file" else { text = bytes.decodeToString(); original = text!! }
-        } catch (e: Exception) { message = describe(e) }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            message = describe(e)
+        }
     }
 
     suspend fun save(force: Boolean) {
         try {
-            if (!force && opened != null && files.stat(entry.path).modified != opened) { conflict = true; return }
-            files.write(entry.path, text!!.encodeToByteArray())
-            original = text!!; opened = files.stat(entry.path).modified
-        } catch (e: Exception) { message = describe(e) }
+            val now = runCatching { files.stat(entry.path).modified }.onError { }.getOrNull()
+            if (!force && opened != null && now != null && now != opened) { conflict = true; return }
+            files.writeOpened(entry.path, openedTarget ?: entry.path, text!!.encodeToByteArray())
+            original = text!!; opened = runCatching { files.stat(entry.path).modified }.onError { }.getOrNull()
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            // Said in a dialog, keeping the text: `message` only shows while nothing is loaded, so
+            // a failed save (a re-pointed link, a lost connection) used to say nothing at all.
+            saveError = describe(e)
+        }
     }
 
     Scaffold(topBar = {
-        TopAppBar(title = { Text(entry.name + if (text != null && text != original) " •" else "") },
-            navigationIcon = { TextButton(onClick = onClose) { Text("Back") } },
-            actions = { TextButton(enabled = text != null && text != original, onClick = { scope.launch { save(false) } }, modifier = Modifier.testTag("editor.save")) { Text("Save") } })
+        AdaptiveTopBar(title = entry.name + if (text != null && text != original) " •" else "",
+            navigation = BarAction("Back", onClick = onClose),
+            actions = listOf(BarAction("Save", "editor.save", enabled = text != null && text != original) { scope.launch { save(false) } }),
+            overflowTag = "editor.more")
     }) { pad ->
         Box(Modifier.padding(pad).fillMaxSize().padding(8.dp)) {
             val t = text
             if (t == null) Text(message ?: "Loading…")
-            else BasicTextField(t, { text = it }, Modifier.fillMaxSize().testTag("editor"),
-                textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = Color.White),
-                cursorBrush = SolidColor(Accent))
+            // Copy and Cut from a remote file are marked sensitive (#35): no clipboard preview.
+            else CompositionLocalProvider(LocalClipboardManager provides remember {
+                SensitiveClipboardManager(context.getSystemService(android.content.ClipboardManager::class.java), "file")
+            }) {
+                BasicTextField(t, { text = it }, Modifier.fillMaxSize().testTag("editor"),
+                    textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = Color.White),
+                    cursorBrush = SolidColor(Accent))
+            }
         }
     }
     if (conflict) AlertDialog(onDismissRequest = { conflict = false },
         title = { Text("Changed on the host") }, text = { Text("${entry.name} was modified after you opened it.") },
         confirmButton = { TextButton(onClick = { conflict = false; scope.launch { save(true) } }) { Text("Overwrite") } },
         dismissButton = { TextButton(onClick = { conflict = false }) { Text("Cancel") } })
+    saveError?.let { why ->
+        AlertDialog(onDismissRequest = { saveError = null }, title = { Text("Save failed") }, text = { Text(why) },
+            confirmButton = { TextButton(onClick = { saveError = null }) { Text("OK") } })
+    }
 }

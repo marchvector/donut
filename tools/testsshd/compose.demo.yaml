@@ -1,0 +1,36 @@
+# The App Review demo host (DEMO.md). From the repository root:
+#   docker compose -f tools/testsshd/compose.demo.yaml up -d --build
+#   docker compose -f tools/testsshd/compose.demo.yaml logs demo | grep '^.*pin '   # the fingerprint
+services:
+  demo:
+    build:
+      context: ../..
+      dockerfile: tools/testsshd/Dockerfile
+    image: donut-demo
+    restart: unless-stopped
+    ports:
+      - "22:2222/tcp"                     # reviewers connect to port 22 (or pick another and say so in the notes)
+      - "60001-60008:60001-60008/udp"     # mosh: the same numbers outside and in (MOSH CONNECT names the port)
+    # Sandboxing: nothing on the image can be changed, the sandbox is a small tmpfs (reset on
+    # every restart), no Linux capabilities, no privilege gain, and bounded memory, CPU,
+    # processes and open files.
+    read_only: true
+    tmpfs:
+      - /srv/demo:size=64m,mode=0700,uid=10001,gid=10001
+      - /tmp:size=16m,mode=1777
+    volumes:
+      - hostkey:/var/lib/donut-demo
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    ulimits:
+      nofile: { soft: 1024, hard: 1024 }
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  hostkey:

@@ -4,7 +4,11 @@ import androidx.compose.ui.platform.testTag
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
+import android.view.KeyboardShortcutInfo
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -21,10 +25,10 @@ import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
@@ -36,38 +40,148 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import uniffi.donut_ffi.EnrolException
+import uniffi.donut_ffi.attachCommand
 import uniffi.donut_ffi.parseEnrolment
 
 val Accent = Color(0xFFF28CBF)
 
+private const val HELD_LINK = "donut.heldLink"
+
 /**
- * What outlives a configuration change (dark mode, font size, language, a window resize the
- * manifest doesn't claim): the open terminals. Cleared when the activity is finished for good,
- * which ends them instead of leaving mosh/SSH connections running in the background.
+ * What outlives a configuration change (dark mode, font size, language, a fold or window resize the
+ * manifest doesn't claim): the open terminals and the window's navigation. Cleared when the activity
+ * is finished for good, which ends them instead of leaving mosh/SSH connections running in the
+ * background.
  */
-class DonutModel : androidx.lifecycle.ViewModel() {
+class DonutModel(handle: androidx.lifecycle.SavedStateHandle) : androidx.lifecycle.ViewModel() {
     val sessions = SessionStore()
+    val window = WindowModel(handle, sessions)
     override fun onCleared() = sessions.closeAll()
 }
 
 class MainActivity : FragmentActivity() {
     private lateinit var lock: AppLock
     private val model by lazy { androidx.lifecycle.ViewModelProvider(this)[DonutModel::class.java] }
+    private lateinit var store: HostStore
+    /** A `donut://` link that came in and hasn't been handed to the UI yet (see onResume). */
+    private var incoming: DeepLink? = null
+    /**
+     * A link waiting to be opened: the UI opens it once unlocked, so nothing a link asks for
+     * opens behind the lock (iOS WindowModel.go / applyPending).
+     */
+    private var pending by mutableStateOf<DeepLink?>(null)
+    /**
+     * An agent's chat to open (a push's tap #31, or ChatRoute #32), held until the app is
+     * unlocked; validated against the saved, pinned hosts as it arrives.
+     */
+    private var pendingChat by mutableStateOf<ChatRoute.Target?>(null)
 
     override fun onStart() { super.onStart(); lock.onStart() }
+
+    /** Push (#31): Firebase's token, and on Android 13+ the permission to show notifications. */
+    private fun startPush() {
+        Push.load(applicationContext)
+        TestHooks.fcmToken(intent)?.let { Push.storeToken(applicationContext, it) }
+        if (!FcmBridge.AVAILABLE) return
+        FcmBridge.start(applicationContext)
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !TestHooks.noPush(intent) &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 31)
+        }
+    }
     override fun onStop() { super.onStop(); lock.onStop() }
+
+    // Handed over only now, after onStart has decided whether to lock again (60 s away): a link
+    // that brings the app back is read in onNewIntent, before that check, and would otherwise
+    // be in front of an app that is about to lock.
+    override fun onResume() {
+        super.onResume()
+        incoming?.let { pending = it; incoming = null }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // Not setIntent: the link or tap is taken here, once; the launch intent stays the activity's
+        // own (a recreate must not replay a tap, and the test runner tracks the activity by it).
+        receive(intent)
+        ChatRoute.from(intent, store.hosts)?.let { pendingChat = it }
+    }
+
+    /**
+     * A link from outside: parsed and checked now, against the saved hosts; anything else is dropped.
+     * An intent Recents replays is not a link anyone tapped: reopening donut from Recents after
+     * leaving it with Back starts a new activity with the task's original intent (the old link)
+     * and no saved state, so without this an old shell or agent link would connect again.
+     */
+    private fun receive(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+        intent.data?.let { parseRoute(it, store.hosts) }?.let { incoming = it }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // A link still held behind the lock survives a recreate (the intent itself is not
+        // replayed: a recreated activity would otherwise open its launch link a second time).
+        (incoming ?: pending)?.let { outState.putString(HELD_LINK, it.toUri()) }
+    }
+
+    /**
+     * Hardware-keyboard commands (ios/Donut/Window/DonutCommands.swift) come here before the
+     * terminal sees the key; anything else goes on to it. The key's release is swallowed with it.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (::lock.isInitialized && !lock.locked && (event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP)) {
+            Shortcut.of(event)?.let { c ->
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) model.window.run(c)
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    /** Meta+/ (the keyboard shortcuts helper) lists them, as holding ⌘ does on an iPad. */
+    override fun onProvideKeyboardShortcuts(data: MutableList<KeyboardShortcutGroup>, menu: android.view.Menu?, deviceId: Int) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        data += KeyboardShortcutGroup("Session", Shortcut.listed.map { (label, key, mods) -> KeyboardShortcutInfo(label, key, mods) })
+    }
+
+    /**
+     * Memory pressure keeps every session, as a memory warning does on iOS: the open terminals
+     * and the host's feed are what the user is looking at, and dropping one would lose its
+     * screen. Nothing here holds a cache worth more than that. The DEBUG probe lets the
+     * memory-pressure test prove the trim arrived.
+     */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        TestHooks.trimmed(level)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        val store = HostStore(applicationContext, TestHooks.seedHosts(intent))
-        // A recreated activity (a configuration change) gets the same sessions back; before, it
-        // made new ones and the old terminals ran on where nothing could reach them.
-        val sessions = model.sessions
+        // donut is always dark: keep the system bars' icons light whatever the system theme,
+        // or the clock and battery vanish on the dark background in light mode.
+        enableEdgeToEdge(
+            statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
+        store = HostStore(applicationContext, TestHooks.seedHosts(intent))
+        // A recreated activity (a configuration change) has already taken its launch intent's chat.
+        if (savedInstanceState == null) pendingChat = ChatRoute.from(intent, store.hosts)
+        // A recreated activity (a configuration change) gets the same sessions and navigation back;
+        // before, it made new ones and the old terminals ran on where nothing could reach them.
+        val w = model.window
+        val qrPaste = TestHooks.qrPaste(intent)
         lock = AppLock(this)
-        lock.bypass = TestHooks.noLock(intent)
+        lock.manual = TestHooks.manualLock(intent)
+        lock.bypass = TestHooks.noLock(intent) && !lock.manual
+        w.hosts = store
+        w.isLocked = { lock.locked }
+        if (savedInstanceState == null) receive(intent)
+        else savedInstanceState.getString(HELD_LINK)?.let { parseRoute(Uri.parse(it), store.hosts) }?.let { incoming = it }
         FocusPins.load(applicationContext)
         if (TestHooks.clearFocus(intent)) FocusPins.clearForTest()
+        startPush()
         // Keep terminals and files out of Recents thumbnails and screenshots (a DEBUG test run may
         // ask for screenshots; a release build always sets it).
         if (!TestHooks.allowScreenshots(intent)) {
@@ -82,18 +196,30 @@ class MainActivity : FragmentActivity() {
                     return@MaterialTheme
                 }
                 // A pinned agent survives relaunch: open its host (pinned host keys only), which opens focus.
-                var openId by rememberSaveable { mutableStateOf(FocusPins.takeLaunchHost()?.takeIf { id -> store.hosts.any { it.id == id && it.pin != null } }) }
-                // null = no terminal; "" = shell; else the command (e.g. hc attach t3)
-                var terminal by rememberSaveable { mutableStateOf<String?>(null) }
-                var browsing by rememberSaveable { mutableStateOf(false) }
-                // Every saved host at once (#6); an agent opened from it returns to it.
-                var fleet by rememberSaveable { mutableStateOf(false) }
-                val current = store.hosts.firstOrNull { it.id == openId }
+                if (!w.started) {
+                    w.started = true
+                    FocusPins.takeLaunchHost()?.takeIf { id -> store.hosts.any { it.id == id && it.pin != null } }?.let { w.openId = it }
+                }
+                // Only reached unlocked (the lock screen returns above), so a held link opens now.
+                LaunchedEffect(pending) {
+                    val l = pending ?: return@LaunchedEffect
+                    pending = null
+                    w.openLink(l)
+                }
+                // A push's tap or ChatRoute: already checked (a saved, pinned host and a valid address)
+                // and opened only now, unlocked (this is the unlocked branch).
+                LaunchedEffect(pendingChat) {
+                    val t = pendingChat ?: return@LaunchedEffect
+                    pendingChat = null
+                    if (store.hosts.any { it.id == t.hostId && it.pin != null }) w.openChat(t.hostId, t.address)
+                }
+                val current = store.hosts.firstOrNull { it.id == w.openId }
                 // The open host's hc dashboard lives as long as the host is open, not just while its
                 // screen shows: a terminal opened from it and closed again comes back to the same
                 // live list instead of a new SSH connection and "Connecting…" (and agents announced
-                // meanwhile, such as one just started, are still there).
-                val hubHost = current?.takeIf { !fleet }
+                // meanwhile, such as one just started, are still there). It sits above the layout,
+                // so a fold or a resize between one pane and two keeps it too.
+                val hubHost = current?.takeIf { !w.fleet }
                 val hub = hubHost?.let { h -> remember(h.id) { HubController(h) { pin -> store.setPin(h.id, pin) } } }
                 LaunchedEffect(hub) { hub?.start() }
                 DisposableEffect(hub) {
@@ -107,48 +233,155 @@ class MainActivity : FragmentActivity() {
                     lifecycle.addObserver(o)
                     onDispose { lifecycle.removeObserver(o) }
                 }
-                when {
-                    fleet && current == null -> FleetScreen(store, onAttach = { h, cmd -> openId = h.id; terminal = cmd },
-                        onBack = { fleet = false })
-                    current == null -> HostsScreen(store, onFleet = { fleet = true }) { openId = it.id }
-                    browsing -> FilesScreen(current) { browsing = false }
-                    terminal != null -> {
-                        BackHandler { terminal = null; if (fleet) openId = null }
-                        val h = current.copy(startCommand = terminal!!.ifEmpty { null })
-                        TerminalScreen(sessions, h, onPin = { store.setPin(current.id, it) },
-                            onClose = { terminal = null; if (fleet) openId = null })
-                    }
-                    else -> {
-                        BackHandler { openId = null }
-                        if (hub != null) HostScreen(current, hub, onPin = { store.setPin(current.id, it) },
-                            onOpen = { cmd -> terminal = cmd ?: "" }, onFiles = { browsing = true }, onBack = { openId = null })
-                    }
+                val screens = rememberScreens(w, store, current, qrPaste)
+                // The space the layout really gets, not the configuration's: while a fold or a resize
+                // is under way the two can disagree for a frame, and two panes in a phone's width
+                // left the detail pane a negative width (a crash measuring its rows).
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                    if (isWide(maxWidth.value.toInt(), maxHeight.value.toInt())) TwoPanes(w, current, hub, screens)
+                    else OnePane(w, current, hub, screens)
+                }
+                if (w.paletteOpen) CommandPalette(w, store, hub, hubHost?.id) { w.paletteOpen = false }
+            }
+        }
+    }
+}
+
+/**
+ * The screens that remember things (an open Port forwards with its SSH and forwards, Voice, Peek or
+ * Chat over the host, the files' connection, folder and an unsaved edit, the fleet's feeds, a host
+ * being edited), each made once above the layout. One pane or two place them, and a fold, an
+ * unfold, a resize across the two-pane line or a terminal opening beside the host moves a screen
+ * from one place to another; as movable content it keeps its state on the way instead of being
+ * torn down and built again. Each is placed at most once per layout. The host's and the files'
+ * start over for another host, as a screen for a new host would.
+ */
+private class Screens(
+    val hosts: @Composable (selected: String?) -> Unit,
+    val host: @Composable (Host, HubController) -> Unit,
+    val files: @Composable (Host) -> Unit,
+    val fleet: @Composable (onBack: () -> Unit) -> Unit,
+    val chat: @Composable (Host, HubController, address: String) -> Unit,
+)
+
+@Composable
+private fun rememberScreens(w: WindowModel, store: HostStore, current: Host?, qrPaste: Boolean): Screens {
+    val hosts = remember(store) {
+        movableContentOf { selected: String? -> HostsScreen(store, selected = selected, qrPaste = qrPaste, onFleet = { w.openFleet() }) { w.openHost(it.id) } }
+    }
+    val host = remember(current?.id) {
+        movableContentOf { h: Host, hub: HubController ->
+            HostScreen(h, hub, onPin = { store.setPin(h.id, it) }, onOpen = { cmd -> w.openTerminal(h, cmd) },
+                onFiles = { w.browsing = true }, onChat = { w.chat = it }, onBack = { w.closeHost() },
+                entry = w.hostEntry, onEntryTaken = { w.hostEntry = null })
+        }
+    }
+    val files = remember(current?.id) { movableContentOf { h: Host -> FilesScreen(h) { w.browsing = false } } }
+    val fleet = remember(store) {
+        movableContentOf { onBack: () -> Unit -> FleetScreen(store, onAttach = { h, cmd -> w.openTerminal(h, cmd) }, onBack = onBack) }
+    }
+    // Made afresh for another host, agent or tap (a tap or link starts the chat over, its Changes
+    // or Voice closed); a fold or a move between panes keeps it.
+    val chat = remember(current?.id, w.chat, w.chatTap) {
+        movableContentOf { h: Host, hub: HubController, address: String ->
+            ChatScreen(h, hub, address, onOpen = { cmd -> w.openTerminal(h, cmd) },
+                onPin = { store.setPin(h.id, it) }, onBack = { w.chat = null })
+        }
+    }
+    return remember(hosts, host, files, fleet, chat) { Screens(hosts, host, files, fleet, chat) }
+}
+
+/** A phone (or a narrow window): one screen at a time. */
+@Composable
+private fun OnePane(w: WindowModel, current: Host?, hub: HubController?, screens: Screens) {
+    when {
+        w.fleet && current == null -> screens.fleet { w.fleet = false }
+        current == null -> screens.hosts(null)
+        w.browsing -> screens.files(current)
+        w.terminal != null -> {
+            BackHandler { w.closeTerminal() }
+            TerminalPane(w, current)
+        }
+        w.chat != null && hub != null -> screens.chat(current, hub, w.chat!!)
+        else -> {
+            BackHandler { w.closeHost() }
+            if (hub != null) screens.host(current, hub)
+        }
+    }
+}
+
+/**
+ * Medium width and up (a tablet, an unfolded foldable, a large window): the list beside the
+ * detail, as the iPad's split view. The hosts sit beside the open host; once a terminal, the
+ * files or an agent's chat are up, the host's agents (or the fleet) sit beside them, so another
+ * agent is one tap away.
+ */
+@Composable
+private fun TwoPanes(w: WindowModel, current: Host?, hub: HubController?, screens: Screens) {
+    Row(Modifier.fillMaxSize()) {
+        Box(Modifier.width(360.dp).fillMaxHeight().testTag("pane.list")) {
+            when {
+                w.fleet -> screens.fleet { w.fleet = false; if (w.terminal == null) w.closeHost() }
+                current != null && hub != null && (w.terminal != null || w.browsing || w.chat != null) -> screens.host(current, hub)
+                else -> screens.hosts(current?.id)
+            }
+        }
+        VerticalDivider()
+        Box(Modifier.weight(1f).fillMaxHeight().testTag("pane.detail")) {
+            when {
+                current == null -> Box(Modifier.fillMaxSize().testTag("detail.empty"), contentAlignment = Alignment.Center) {
+                    Text(if (w.fleet) "Pick an agent" else "Pick a host", style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                w.browsing -> screens.files(current)
+                w.terminal != null -> {
+                    BackHandler { w.closeTerminal() }
+                    TerminalPane(w, current)
+                }
+                w.chat != null && hub != null -> screens.chat(current, hub, w.chat!!)
+                else -> {
+                    BackHandler { w.closeHost() }
+                    if (hub != null) screens.host(current, hub)
                 }
             }
         }
     }
 }
 
+/** The session on screen; with none (the process was restored), it opens again. */
+@Composable
+private fun TerminalPane(w: WindowModel, current: Host) {
+    val sid = w.sessionId?.takeIf { id -> w.sessions.sessions.any { it.id == id } }
+    LaunchedEffect(sid) { if (sid == null) w.restoreOrClose(current) }
+    if (sid != null) TerminalScreen(w.sessions, sid, onSelect = { w.sessionId = it }, onCloseSession = { w.closeSession() },
+        onClose = { w.closeTerminal() })
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HostsScreen(store: HostStore, onFleet: () -> Unit = {}, onOpen: (Host) -> Unit) {
+fun HostsScreen(store: HostStore, selected: String? = null, qrPaste: Boolean = false, onFleet: () -> Unit = {}, onOpen: (Host) -> Unit) {
     val context = LocalContext.current
     var editing by remember { mutableStateOf<Host?>(null) }
     var showKey by remember { mutableStateOf(false) }
     var scanError by remember { mutableStateOf<String?>(null) }
+    var pasting by remember { mutableStateOf(false) }
+
+    /** A code from the scanner (or the DEBUG text field): parsed strictly, shown, never applied. */
+    fun scanned(text: String) {
+        try {
+            val e = parseEnrolment(text)
+            // Shown in the editor for confirmation; nothing connects until the user saves + taps.
+            editing = Host(name = e.host.substringBefore('.'), host = e.host, port = e.port.toInt(),
+                user = e.user, home = e.home, pin = e.pin)
+        } catch (e: EnrolException) {
+            scanError = describe(e)
+        }
+    }
 
     fun scan() {
+        if (qrPaste) { pasting = true; return }
         val opts = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
-        GmsBarcodeScanning.getClient(context, opts).startScan().addOnSuccessListener { code ->
-            try {
-                val e = parseEnrolment(code.rawValue ?: "")
-                // Shown in the editor for confirmation; nothing connects until the user saves + taps.
-                editing = Host(name = e.host.substringBefore('.'), host = e.host, port = e.port.toInt(),
-                    user = e.user, home = e.home, pin = e.pin)
-            } catch (e: EnrolException) {
-                scanError = describe(e)
-            }
-        }
+        GmsBarcodeScanning.getClient(context, opts).startScan().addOnSuccessListener { code -> scanned(code.rawValue ?: "") }
     }
 
     Scaffold(
@@ -156,7 +389,7 @@ fun HostsScreen(store: HostStore, onFleet: () -> Unit = {}, onOpen: (Host) -> Un
             TopAppBar(title = { Text("donut") }, actions = {
                 if (store.hosts.isNotEmpty()) TextButton(onClick = onFleet, Modifier.testTag("open-fleet")) { Text("Fleet") }
                 IconButton(onClick = { showKey = true }) { Icon(Icons.Default.Key, "This phone's key") }
-                IconButton(onClick = ::scan) { Icon(Icons.Default.QrCodeScanner, "Scan QR") }
+                IconButton(onClick = ::scan, Modifier.testTag("hosts.scan")) { Icon(Icons.Default.QrCodeScanner, "Scan QR") }
             })
         },
         floatingActionButton = {
@@ -185,6 +418,9 @@ fun HostsScreen(store: HostStore, onFleet: () -> Unit = {}, onOpen: (Host) -> Un
                             IconButton(onClick = { store.remove(h) }, Modifier.testTag("host.delete:${h.name}")) { Icon(Icons.Default.Delete, "Delete ${h.name}") }
                         }
                     },
+                    // Two panes: the open host stays marked in the list beside it.
+                    colors = if (h.id == selected) ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                        else ListItemDefaults.colors(),
                     modifier = Modifier.clickable { onOpen(h) },
                 )
             }
@@ -194,7 +430,9 @@ fun HostsScreen(store: HostStore, onFleet: () -> Unit = {}, onOpen: (Host) -> Un
     editing?.let { h -> HostEditor(h, onDismiss = { editing = null }) { store.upsert(it); editing = null } }
     if (showKey) DeviceKeyDialog { showKey = false }
     scanError?.let { AlertDialog(onDismissRequest = { scanError = null }, confirmButton = {
-        TextButton(onClick = { scanError = null }) { Text("OK") } }, text = { Text(it) }) }
+        TextButton(onClick = { scanError = null }, Modifier.testTag("enrol.ok")) { Text("OK") } },
+        text = { Text(it, Modifier.testTag("enrol.status")) }) }
+    if (pasting) QrPasteDialog(onDismiss = { pasting = false }) { pasting = false; scanned(it) }
 }
 
 @Composable
@@ -217,7 +455,7 @@ fun HostEditor(initial: Host, onDismiss: () -> Unit, onSave: (Host) -> Unit) {
                     Switch(checked = h.useMosh, onCheckedChange = { h = h.copy(useMosh = it) }, Modifier.testTag("host.mosh"))
                 }
                 Text(h.pin ?: "Host key not pinned; you'll confirm it on first connect.",
-                    fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                    Modifier.testTag("host.pin"), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
@@ -254,5 +492,21 @@ fun DeviceKeyDialog(onDismiss: () -> Unit) {
                     .putExtra(Intent.EXTRA_TEXT, line), null))
             }) { Text("Share") }
         },
+    )
+}
+
+/** DEBUG only (TestHooks.QR_PASTE): QR text typed in place of a scan, for UI tests. */
+@Composable
+private fun QrPasteDialog(onDismiss: () -> Unit, onRead: (String) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Scan enrolment QR") },
+        text = {
+            OutlinedTextField(text, { text = it }, Modifier.testTag("enrol.paste"), label = { Text("QR text") },
+                textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace))
+        },
+        confirmButton = { TextButton(onClick = { onRead(text) }, Modifier.testTag("enrol.read")) { Text("Read QR text") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

@@ -55,7 +55,7 @@ struct ComposeSheet: View {
                     note("This terminal runs each line on Send. Insert joins them into one line.")
                 }
                 if case .denied(let why) = dictation.state { note(why) }
-                if case .failed(let why) = dictation.state { note(why) }
+                if case .failed(let why) = dictation.state { note(why) } else if !dictation.available { note(Dictation.unavailableMessage) }
                 snippetBar
                 // In the content (not a bottom toolbar), so the keyboard never covers Send.
                 HStack {
@@ -63,6 +63,7 @@ struct ComposeSheet: View {
                         Label(dictation.isListening ? "Stop" : "Dictate", systemImage: dictation.isListening ? "stop.circle.fill" : "mic.fill")
                     }
                     .tint(dictation.isListening ? .red : Theme.accent)
+                    .disabled(!dictation.available)
                     Spacer()
                     Button("Insert") { deliver(enter: false) }.disabled(text.isEmpty).accessibilityIdentifier("compose.insert")
                     Button { deliver(enter: true) } label: { Label("Send", systemImage: "arrow.up.circle.fill") }

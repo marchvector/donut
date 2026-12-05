@@ -23,3 +23,5 @@ libc = "0.2"
 [dev-dependencies]
 p256 = { version = "0.13", features = ["ecdsa"] }
 donut-term = { path = "../../core/donut-term" }
+donut-sftp = { path = "../../core/donut-sftp" }
+russh-sftp = "4"

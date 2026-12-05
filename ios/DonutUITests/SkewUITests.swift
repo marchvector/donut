@@ -135,6 +135,6 @@ final class BudgetMetric: NSObject, XCTMetric {
                             to endTime: XCTPerformanceMeasurementTimestamp) throws -> [XCTPerformanceMeasurement] {
         let s = endTime.date.timeIntervalSince(startTime.date)
         seconds.append(s)
-        return [XCTPerformanceMeasurement(identifier: "co.tyev.donut.budget", displayName: "Iteration wall time", doubleValue: s, unitSymbol: "s")]
+        return [XCTPerformanceMeasurement(identifier: "com.marchvector.donut.budget", displayName: "Iteration wall time", doubleValue: s, unitSymbol: "s")]
     }
 }

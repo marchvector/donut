@@ -54,6 +54,25 @@ class SkewUITests : DonutTest() {
     }
 
     /**
+     * doomed's full-screen chat (#32) is open when it is removed at 12 s: the chat keeps
+     * refreshing, so the removal reaches it without a tap, and it says so.
+     */
+    @Test fun testInRemovedChatScreenOfARemovedAgent() {
+        openHost()
+        tapTag("agent.chat:t1", 15_000)
+        waitTag("chat.screen")
+        waitText("doomed is gone", 30_000, substring = true)
+        waitFor("the chat never said the terminal is gone", 15_000) {
+            textsOf(hasTestTag("chat.error")).any { "no such terminal" in it }
+        }
+        assertTrue("the title lost the agent's name", exists(hasText("doomed") and hasAnyAncestor(hasTestTag("chat.screen"))))
+        back()
+        waitGone(hasTestTag("chat.screen"), "Back didn't leave the chat", 5_000)
+        waitText("survivor", 10_000)
+        waitGone(hasText("doomed"), "doomed is still listed after its removal", 10_000)
+    }
+
+    /**
      * doomed's peek is open when it is removed: the sheet says so instead of showing a removed
      * agent as if it were live, and the app stays usable.
      */

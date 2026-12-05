@@ -179,11 +179,14 @@ struct FocusPanel: View {
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12)
             }
             if case .denied(let why) = dictation.state { Text(why).font(.footnote).foregroundStyle(.orange) }
+            if case .failed(let why) = dictation.state { Text(why).font(.footnote).foregroundStyle(.orange) }
+            else if !dictation.available { Text(Dictation.unavailableMessage).font(.footnote).foregroundStyle(.orange) }
             HStack(alignment: .bottom, spacing: 8) {
                 Button { Task { await dictation.toggle() } } label: {
                     Image(systemName: dictation.isListening ? "stop.circle.fill" : "mic.fill").font(.title3)
                 }
                 .tint(dictation.isListening ? .red : Theme.accent)
+                .disabled(!dictation.available)
                 .accessibilityLabel(dictation.isListening ? "Stop dictation" : "Dictate")
                 TextField("Reply to \(a.name)…", text: $draft, axis: .vertical)
                     .lineLimit(1...5).focused($typing).textFieldStyle(.roundedBorder)

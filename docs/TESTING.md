@@ -15,6 +15,7 @@ path. Everything binds to loopback only. None of it is shipped.
 | `scripts/ios-ui-tests.sh` | XCUITests (`ios/DonutUITests`) per scenario, optionally with a fleet | #17 #18 |
 | `scripts/android-ui-tests.sh` | the same flows on an Android emulator (`android/app/src/androidTest`, Compose UI testing), per scenario, optionally with a fleet. See [Android UI tests](#android-ui-tests) | #29 |
 | `notifier/tests/dry_run.rs` | `donut-notifier --dry-run` against a scenario timeline: the exact pushes | #26 |
+| `notifier/tests/fcm.rs` | the FCM HTTP v1 sender against a fake Google (OAuth token endpoint + FCM): the service-account JWT, token cache and refresh, per-env projects, only UNREGISTERED prunes | #31 |
 | `scripts/swift-state-tests.sh` | the app's stored state on macOS: hosts saved by every earlier version (`ios/StateTests/fixtures`), push taps for deleted hosts, a missing or corrupted Keychain key | #26 |
 | lifecycle + accessibility UI tests | background → resume, kill → relaunch, memory warning, rotation, iPhone SE / iPad, accessibility audit, VoiceOver, largest text, right to left | #23 |
 | screenshot goldens | every screen × scenario × light/dark × small/large text, diffed with a tolerance | #27 |
@@ -49,8 +50,10 @@ iPhone simulator, `mosh-server` and `xcodegen`.
 | UI, every other scenario (each runs only its `testIn<Scenario>…` tests and screenshots) | `DONUT_SCENARIOS="empty big-org needs-you live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout" scripts/ios-ui-tests.sh UDID` | ~25 min |
 | UI on the small and large ends (iPhone SE, iPad; the script creates them when missing and shuts down only what it booted) | `scripts/ios-ui-tests.sh UDID --sizes` | ~60 min |
 | Screenshot goldens (6 scenarios × 10 screens × 4 variants) | `DONUT_SCENARIOS="default empty big-org needs-you hostile multi-host#gamma" scripts/ios-ui-tests.sh UDID --snapshots` (compare), `scripts/update-goldens.sh UDID` (record) | ~60 min |
-| Android UI, every scenario with the fleet (needs a booted emulator; `ANDROID_NDK_HOME` for the core) | `DONUT_SCENARIOS="default empty needs-you big-org hostile restart removed scale chaos-lossy chaos-blackout" scripts/android-ui-tests.sh --serial emulator-5554 --fleet` | ~15 min |
-| Nightly, short mode | `scripts/soak.sh --core --smoke`, `scripts/ios-ui-tests.sh UDID --nightly --only testNightlyBackgroundTenMinutes` (`TEST_RUNNER_DONUT_NIGHTLY_BACKGROUND_SECONDS=60` shortens it), `scripts/ios-monkey.sh UDID --minutes 2`, `scripts/fuzz.sh --seconds 30` | ~15 min |
+| Android UI, every scenario with the fleet (needs a booted emulator; `ANDROID_NDK_HOME` for the core; `soak` runs its 60 s CI-short mode) | `DONUT_SCENARIOS="default empty needs-you big-org live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout" scripts/android-ui-tests.sh --serial emulator-5554 --fleet` | ~25 min |
+| Android screenshot goldens (6 scenarios × 10 screens × 4 variants) | `scripts/android-ui-tests.sh --serial emulator-5554 --snapshots` (compare), `scripts/android-update-goldens.sh --serial emulator-5554` (record) | ~60 min |
+| Android snapshot diff and other JVM unit tests (no device) | `(cd android && ./gradlew testDebugUnitTest)` | <1 min |
+| Nightly, short mode | `scripts/soak.sh --core --smoke`, `scripts/ios-ui-tests.sh UDID --nightly --only testNightlyBackgroundTenMinutes` (`TEST_RUNNER_DONUT_NIGHTLY_BACKGROUND_SECONDS=60` shortens it), `scripts/ios-monkey.sh UDID --minutes 2`, `scripts/android-monkey.sh --minutes 2`, `scripts/fuzz.sh --seconds 30` | ~15 min |
 | Nightly, full | `.github/workflows/nightly.yml`: 8 h soak (`scripts/soak.sh --ios --hours 8`), 10 min monkey, 10 min fuzz per target | hours |
 
 `ci.yml` runs the Rust, Swift and type-check lines plus the 3-minute soak smoke on every push.
@@ -64,11 +67,11 @@ What counts as a pass (2026-12-03):
 - `ios-ui-tests.sh` fails a scenario where no test ran ("** TEST SUCCEEDED **" is also what an
   all-skipped run prints). It also fails one that skipped a test asked for by name (`--only`,
   `--snapshots`) or a `testNightly…` under `--nightly`. `android-ui-tests.sh` fails a scenario
-  where no test ran, and a skipped default-scenario test under `--fleet` (that is the skip
-  `requireFleet` gives when the manifest lacks a server).
-- Every scenario has a test of its own on iOS. `testIn<Scenario>` maps `multi-host#alpha` to
-  `MultiHostAlpha`. On Android, `live`, `multi-host`, `repos`, `*-hc` and `soak` still have none,
-  so the Android list leaves them out.
+  where no test ran, a skipped default-scenario test under `--fleet` (that is the skip
+  `requireFleet` gives when the manifest lacks a server), and a skipped screenshot test under
+  `--snapshots` / `--record-goldens` (a device with no goldens).
+- Every scenario has a test of its own on iOS and on Android. `testIn<Scenario>` maps
+  `multi-host#alpha` to `MultiHostAlpha`.
 - Every `expect` key of a scenario is checked by `tests/scenarios.rs`; an unknown key fails.
   `tests/server.rs` also plays the shipped `live`, `restart`, `future-hc` and `default` timelines on the
   running testsshd and checks their `gaps_at_ms` / `blocked_at_ms` / `restart_at_ms`.
@@ -84,8 +87,10 @@ Known gaps (2026-12-03, Xcode beta / iOS 27.0 simulators):
 - No UI test closes an iPad window and then checks that its sessions, hub feeds and SFTP end
   (`SceneLifetime`). XCUITest has no way to close one scene of an app. The iPad tests cover ⌘T,
   ⌘W, ⌘1-9, the ⌘K palette and a second window with its own sessions and lock cover.
-- At AX5 the key bar's labels are wider than its keys and overlap (in the terminal goldens since
-  ff9185c).
+- The key bar (the keyboard's fixed-height input accessory) stops growing at the largest standard
+  Dynamic Type size (xxxLarge) and shrinks a label that still doesn't fit; it scrolls sideways.
+  Before 2026-12-05 its labels outgrew the keys at AX1-AX5 and overlapped. Android's key bar
+  grows with the font scale (it isn't height-capped) and scrolls.
 
 - The iPhone SE and the iPad Pro 13-inch pass the whole `default` suite with the fleet (the iPad
   runs it in its split view). `ios-ui-tests.sh` uninstalls any other build that claims `donut://`
@@ -123,6 +128,7 @@ On start it prints `scenario <name> sandbox <dir>`, then `flags …` if any are 
 | `--bind ::1` | listen on `::1` only, and start `mosh-server` there: an IPv6-only host. Only loopback addresses are accepted |
 | `--handshake-delay S` | every connection waits S seconds before the server sends its SSH version line: a slow handshake |
 | `--captive H` | no SSH at all: a captive portal. `http` answers a 302 to a sign-in page and keeps the connection open, `http-close` closes after it, `garbage` sends binary bytes with no newline and keeps it open |
+| `--demo` | not for tests: the locked-down App Review demo host (`tools/testsshd/DEMO.md`). One user, only the app's own commands, SFTP confined to the sandbox, forwards only to `--demo-forward`, connection limits and timeouts (`--demo-limit`); the only mode that may `--bind` beyond loopback |
 
 What it serves:
 
@@ -175,6 +181,7 @@ and evaluators over it.
     "docs": { "donut.layouts": { "version": 1, "layouts": [] }, "claude.sessions": "…" },
     "templates": { "templates": [ { "name": "fixer", "description": "", "command": "claude" } ] },
     "refuse_send_when_blocked": true,
+    "screen_header": true,       // terminal.read starts with "fake screen of <address>" (false: the screen alone)
     "endless_line": { "after": "templates.list", "bytes": 268435456 },  // hostile: no newline, ever
     "generations": [1],          // what hello speaks; another is refused with unsupported_generation…
     "refuse_generation": true,   // …or, when false, answered with the newest one (an hc that predates the parameter)
@@ -183,7 +190,8 @@ and evaluators over it.
   "files": [                     // into the sandbox, relative paths only; exactly one of text/json/symlink
     { "path": ".config/herdr-app/teams/teams.json", "json": { } },
     { "path": "notes.txt", "text": "hi\n", "keep": true },        // keep: don't overwrite an edited file
-    { "path": ".claude/projects/-x/abc.jsonl", "symlink": "/dev/zero" }
+    { "path": ".claude/projects/-x/abc.jsonl", "symlink": "/dev/zero" },
+    { "path": "bin/run.sh", "text": "#!/bin/sh\n", "mode": "0751" }  // mode: octal, set on every start
   ],
   "repos": [                     // real git repos, rebuilt on every start
     { "path": "repos/alpha", "branch": "main",
@@ -258,7 +266,7 @@ client notices missed events). UI tests may read the same facts.
 | `needs-you` | every prompt kind: Bash, edit and fetch permissions, each with an "always allow" option. Also a described question, a multi-select, a multi-tab question, plan mode (unsure: no one-tap), auth (expired login), a blocked agent with no kind, and a remote permission |
 | `live` | builder goes working → blocked → working → done. reviewer's blocked event is dropped (gap at 4 s). scout is created and removed. A final dropped event is revealed by a heartbeat |
 | `multi-host` | `#alpha` (3 agents), `#beta` (2 agents, its own org), `#gamma` (no hc) |
-| `hostile` | a 1 MiB title, bidi and zero-width names, ANSI in names, 64 KiB labels (`claude.session` / `claude.cwd` on t3: no Chat or Changes offered, reads refused at once), a shell-injection cwd, OSC 52 in screen text and in the mosh banner, planted and mis-shaped prompts, a malformed `donut.layouts`, a 20 000-deep org, a malformed spend.json, a transcript symlinked to `/dev/zero`, a newline in a filename, an endless hc line after `templates.list`, a resize hook that answers with an xterm resize request plus 4 MiB, a transcript whose reply carries fake Approve links (t9), a mosh title naming another machine, and `swap/link.txt` (a symlink the UI tests re-point mid-edit). `tests/hostile.rs` drives the app's core through it (#20); the `testInHostile…` UI tests check the same from the screen (#25) |
+| `hostile` | a 1 MiB title, bidi and zero-width names, ANSI in names, 64 KiB labels (`claude.session` / `claude.cwd` on t3: no Chat or Changes offered, reads refused at once), a shell-injection cwd, OSC 52 in screen text and in the mosh banner, planted and mis-shaped prompts, a malformed `donut.layouts`, a 20 000-deep org, a malformed spend.json, a transcript symlinked to `/dev/zero`, a newline in a filename, an endless hc line after `templates.list`, a resize hook that answers with an xterm resize request plus 4 MiB, a transcript whose reply carries fake Approve links (t9), a mosh title naming another machine, and `swap/link.txt` (a symlink the UI tests re-point mid-edit; `swap/repoint.txt`, a link to `secret.txt`, is what the Android test moves over it), and `swap/far/link.txt` with `swap/far/repoint.txt`, the same swap to a ~500-character target named with a right-to-left override and a zero-width space (the refusal must show that host path cleaned and bounded). `tests/hostile.rs` drives the app's core through it (#20); the `testInHostile…` UI tests check the same from the screen (#25) |
 | `soak` | 7 live agents + Shell = 8 tabs; every mosh session streams `soak NNNNNN HH:MM:SS` every 100 ms and still echoes typing. For `scripts/soak.sh` |
 | `repos` | real repos: alpha (main, edits, a deletion, an untracked file), beta (`feature/login`), gamma (clean), plus agents in them and one outside |
 | `older-hc` | #22: hc speaks generation 0 and answers donut's hello with it. donut refuses it with a clear message |
@@ -267,6 +275,7 @@ client notices missed events). UI tests may read the same facts.
 | `restart` | #22: two gaps, then hc restarts at 6.1 s (seq back to 1, builder and reviewer swap addresses), a lost shell comes back with `restarted`, builder blocks at 6.7 s |
 | `removed` | #22: doomed (t1) removed at 12 s, wrapped-up (t6) finished at 14 s, finished-job (t5) finished already; for fake `hc attach` and Peek of gone terminals |
 | `scale` | #22: 1,000 terminals, 200 agents (20 blocked), and 600 status events at 20 a second from 3 s |
+| `store` | #55: store screenshots. Quillfern, a fictional notes-app company: 4 teams, 11 agents (6 working, 2 idle, 1 done, 3 blocked with one-tap answers: a Bash and an edit permission, each with a lasting option, and a date-format question), a plain shell, spend for everyone, six chat transcripts, three custom layouts (`App board`, `Platform`, `Waiting on me`), fake git branches per project under `/home/dev`, notes in the sandbox and a real `quillfern-web` repo with an uncommitted edit and a new test file |
 
 The mosh `resize_flood` hook is a `WINCH` trap. A shell only runs traps between commands, so a
 scenario that uses it must keep `cat` in the background and `wait` on it, as `hostile` does.
@@ -416,7 +425,7 @@ runs through udp-chaos: `chaos-lossy` is `lossy:rate=0.3`, `chaos-blackout` is
 
 ## Android UI tests
 
-`scripts/android-ui-tests.sh [--serial SERIAL] [--scenario NAME]... [--fleet [SPEC...]] [--only TEST]... [--no-build]`
+`scripts/android-ui-tests.sh [--serial SERIAL] [--scenario NAME]... [--fleet [SPEC...]] [--only TEST]... [--snapshots | --record-goldens] [--no-build]`
 (#29) is the Android twin of `ios-ui-tests.sh`. It builds the core and bindings
 (`scripts/build-android.sh`, skipped with `--no-build`), testsshd and both APKs, starts a web
 server on a free port and, for each scenario, its own testsshd with its own sandbox under a temp
@@ -426,9 +435,14 @@ line per test that ran (another scenario's tests are skipped and left out).
 
 The emulator reaches this Mac's loopback as `10.0.2.2`, so the servers bind `127.0.0.1` as for
 iOS. The tests get instrumentation arguments: `donutScenario`, `donutHost` (`10.0.2.2`),
-`donutPort`, `donutPin`, `donutHttpPort` and, with `--fleet`, `donutManifest` (the fleet manifest,
-base64). `chaos-PROFILE` pseudo-scenarios (`chaos-lossy`, `chaos-blackout`) serve the default
-scenario with its mosh traffic through a udp-chaos relay, as `ios-ui-tests.sh` does. `--only` takes a class (`MultiServerUITests`), `Class#method` or a bare method name.
+`donutPort`, `donutPin`, `donutSandbox` (the scenario's sandbox, canonical, which is also the SFTP
+home), `donutHttpPort` and, with `--fleet`, `donutManifest` (the fleet manifest, base64). With
+`--snapshots` / `--record-goldens`, `donutSnapshotMode` (`compare` / `record`); from
+`DONUT_SOAK_SECONDS` / `DONUT_SOAK_SEED`, `donutSoakSeconds` / `donutSoakSeed`. A multi-host
+scenario runs one host at a time (`--scenario multi-host#alpha`). `chaos-PROFILE`
+pseudo-scenarios (`chaos-lossy`, `chaos-blackout`) serve the default scenario with its mosh
+traffic through a udp-chaos relay, as `ios-ui-tests.sh` does. `--only` takes a class
+(`MultiServerUITests`), `Class#method` or a bare method name.
 `DONUT_UI_LOGS=DIR` keeps the Gradle and testsshd logs and each scenario's result XML (numbered,
 so a scenario can repeat: `DONUT_SCENARIOS="removed removed removed"` hunts a flake);
 `DONUT_STACKS=1` logs every thread's stack to logcat (`DONUTSTACK`) when a wait times out.
@@ -436,35 +450,64 @@ so a scenario can repeat: `DONUT_SCENARIOS="removed removed removed"` hunts a fl
 | Class | What |
 |---|---|
 | `DonutUITests` | dashboard / Needs you, mosh shell typing, compose Send and Insert (`stty -echo; cat` shows a line only once Enter reaches it), files edit-save-reopen, company, chat bubbles, two tabs, a port forward fetched through the phone's port |
+| `ChatUITests` | the full-screen chat (#32): from a Needs-you row (transcript, tool line, one-tap answers in its bottom bar), only agents with a transcript offer it, its terminal button and back to the chat, a chat route (`ChatRoute`, the notification-tap intent) cold and into the running app, and routes that go nowhere (unknown or unpinned host, malformed address, extras without the action). `ChatMarkdownTests`: inline Markdown keeps a link's label only, never a URL or link annotation |
 | `FeatureUITests` | Kanban and Wall layouts, Focus layout answers, one-tap answers (a lasting permission asks again; Cancel sends nothing, Yes sends), spend, Fleet, start an agent |
 | `ScenarioUITests` | `testInEmpty…`, `testInNeedsYou…`, `testInBigOrg…` |
-| `HostileUITests` | `testInHostile…`: OSC 52 doesn't reach the clipboard, a remote title never replaces the host's name, agent names without bidi or control characters, fake Approve links in a transcript are inert |
+| `ScenarioTimelineUITests` | `testInLive…` (builder blocked → working → done, reviewer's dropped block and done land after the re-subscribes, the scout comes and goes), `testInRepos…` (By repo shows the real branches; alpha-agent's Changes and git's diff of app.py), `testInMultiHostAlpha…` / `Beta…` / `Gamma…` (each host's own agents, files and company; gamma has no hc and its shell and Files still work), `testInOlderHc…` / `NewerHc…` (the skew says what to update, the shell works), `testInFutureHc…` (unknown data never blanks the list or resubscribes) |
+| `SoakUITests` | `testInSoakEightStreamingTabs`: seven agents plus the Shell as eight mosh tabs, each streaming; for `donutSoakSeconds` (60 s by default, the CI-short mode; `DONUT_SOAK_SECONDS=28800` overnight) it switches tabs by a seeded PRNG, checks every tab stays open, the visible stream keeps rising and typing echoes |
+| `HostileUITests` | `testInHostile…`: OSC 52 doesn't reach the clipboard, a remote title never replaces the host's name, agent names without bidi or control characters, fake Approve links in a transcript are inert (peek and full-screen chat), a /dev/zero transcript is refused in the chat and a 64 KiB session label offers none, and a symlink re-pointed during an edit makes Save fail with "now points to", writing neither file nor replacing the link (the test re-points it over its own SFTP connection under `donutSandbox`, by moving the scenario's ready-made `swap/repoint.txt` over `swap/link.txt`); and that refusal shows the new target cleaned (no bidi, zero-width or control characters) and bounded when `swap/far/link.txt` is re-pointed at a ~500-character hostile path |
+| `AccessibilityUITests` | Google's Accessibility Test Framework (the checks behind Espresso's `AccessibilityChecks`) over the window's accessibility tree with a screenshot for contrast, on hosts, dashboard, terminal + key bar, Files, Company and Spend; fails on every ERROR except the terminal grid's text contrast and size (the host's colours, as on iOS). TalkBack: keys say words, Ctrl / Alt say Off / Next key / Locked, an agent row says it's blocked, an answer says what it sends. Font scale 2.0: the audit and the whole flow |
+| `SnapshotUITests` | `--snapshots` / `--record-goldens` only: 10 screens × 6 scenarios × dark/light × font scale 0.85/2.0 against `android/app/src/androidTest/assets/goldens/<device>/` (its README has names, tolerance and masks; `SnapshotDiff.kt` is unit-tested by `testDebugUnitTest`) |
 | `MultiServerUITests` | `--fleet`: add / trust / rename / delete a host (saved across launches), a changed host key blocked on the host screen and in the shell, a refused key says what to do, no hc, no mosh (SSH fallback), unreachable, the Fleet view over four hosts |
-| `SkewUITests` | `testInRestart…` (the dashboard comes back after hc restarts and renumbers; Peek follows builder to t2), `testInRemoved…` (a terminal removed while open ends with hc's note; a peek of a removed agent says it is gone), `testInScale…` (1,000 terminals fill within 15 s; scrolling, Company and opening an agent stay within budget under churn) |
+| `SkewUITests` | `testInRestart…` (the dashboard comes back after hc restarts and renumbers; Peek follows builder to t2), `testInRemoved…` (a terminal removed while open ends with hc's note; a peek or full-screen chat of a removed agent says it is gone), `testInScale…` (1,000 terminals fill within 15 s; scrolling, Company and opening an agent stay within budget under churn) |
 | `ChaosUITests` | `testInChaosLossy…` (30 % loss: every line arrives once), `testInChaosBlackout…` (the no-contact banner appears, clears, and what was typed in the dark arrives once) |
-| `LifecycleUITests` | background past the `--fleet` `flaky` server's cut (mosh is the same session and the hc feed reconnects; plain SSH offers Reconnect), finish and relaunch connects afresh, a recreate (any configuration change the manifest doesn't claim) keeps the open terminal and its session, rotation sends the PTY a wider window change |
+| `LifecycleUITests` | background past the `--fleet` `flaky` server's cut (mosh is the same session and the hc feed reconnects; plain SSH offers Reconnect), finish and relaunch connects afresh, a recreate (any configuration change the manifest doesn't claim) keeps the open terminal and its session, rotation sends the PTY a wider window change, memory pressure (`am send-trim-memory … RUNNING_CRITICAL`, its arrival proven by the DEBUG `TestHooks.trimMemoryCalls` probe) keeps both tabs, the screen and the feed |
+| `DeepLinkUITests` | `donut://` links (#30): parseRoute accepts every iOS route and refuses an unknown or unpinned host, a lenient UUID, another scheme or authority and any address that isn't shell-safe; each route opens its screen against testsshd (host, shell, agent terminal on exactly the linked address, files, company, forwards, focus, the full-screen chat); a link sent the way another app sends it (an implicit VIEW from its own task, no NEW_TASK) reaches the running MainActivity and starts no second one (singleTask); a launch link Recents replays after Back (FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) opens and connects nothing; a refused link opens and connects nothing; a link at launch, or to the running app, while locked waits behind the lock and opens after Unlock, and survives a recreate without opening twice |
+| `PushUITests` | push (#31): a donut-notifier data message posted by `Push.show` and tapped through its own PendingIntent opens the agent's chat (from the host list and over an open host); taps for a deleted host or a bad address open nothing; lock-screen text cleaned and bounded; on connect the phone is in the host's devices.json (android, debug, this host's id as route), and a rotated token replaces the old one |
+| `TabletUITests` | #33, the display resized with `wm size` (put back after each test): two panes at medium width (hosts beside the host; its agents beside the terminal, and one tapped there opens in its place), fold / unfold keeps the same activity and session, Ctrl+Shift+T / W / 1-9 / [, Ctrl+Tab switch and close sessions while plain Ctrl+W stays the terminal's, the Ctrl+Shift+K palette ranks (`paletteRank`), opens with Enter and closes with Escape, an open Port forwards keeps its live tunnel across fold / unfold / a shell opening beside it, and no shortcut acts on a session hidden under Files. The tests use Ctrl+Shift chords: Android 16+ (API 37 here) keeps Meta+digit and Meta+K for the system, so they never reach the app. `wm size` on the phone AVD gives the tablet shapes; no tablet AVD is needed |
+| `EnrolmentUITests` | enrolment QR through the DEBUG text entry (`DONUT_QR_PASTE=1`; the Play services scanner can't be fed by a test), same parse and confirmation as a scan: the host's real code is shown (pin included), Cancel saves nothing, Save then opens the live dashboard with no Trust prompt; a malformed pin, a newer version (asks to update) and garbage (URL, not JSON, extra field, bad host/home/port/user, over 1 KiB) are refused with nothing saved; a well-formed wrong pin is refused on the host screen and in the shell (#34) |
+| `SensitiveCopyUITests` | the key bar's copy (the whole screen, as iOS) and a copy from the file editor's selection put a clip marked `ClipDescription.EXTRA_IS_SENSITIVE` (#35) |
+| `DocumentsUITests` | the Documents provider (#37): one root per saved pinned host (none for an unpinned one or a removed one), read through DocumentsContract, a save that is atomic (no temp file left) and keeps `run.sh`'s 0751, `rw` keeping the rest of a file, a save through `link.txt` refused once the host re-points the link (`rw` and `wt`; the new target `secret.txt` untouched), create (a taken name gets ` (1)`) / rename (never onto an existing file) / delete, 8 MiB read and write limits (nothing half-saved), escaped control and bidi names, forged ids and names refused, nothing while locked (no roots, no listing, an open file stops reading) or past the 60 s background grace, and a real ACTION_OPEN_DOCUMENT / ACTION_CREATE_DOCUMENT round trip through the system picker (which hides what sits under a dot folder until its overflow menu's "Show hidden files" is on: the test turns it on, as a person would). Each result is checked on the host over a separate SFTP connection; the files are the default scenario's `.config/donut-documents/` |
 | `NetworkUITests` | a name that doesn't resolve, an unrouted address (names Tailscale), `--fleet` captive portal ("sign in"), a 30 s handshake (times out at 20 s); each with a clear message in time |
+| `ShareUITests` | the share target (#36) launched with real `ACTION_SEND` intents: text lands in compose and sends, a blocked agent asks "Send anyway?" first (and nothing is sent until it is confirmed; acme-eng-lead turns blocked 300 ms in, so every send to it goes through that question), a MediaStore PNG uploads over SFTP to `~/.cache/donut-share/<stamp>/` and its bytes read back from testsshd match, a `file://` URI to donut's own prefs is refused, nothing shows behind the app lock (`DONUT_TEST_LOCKED`). `SharePayloadTests` (no server): text cut at 8 KiB on a character boundary, at most 10 images, own providers and `file://` refused, bounded reads |
 
 The tests launch `MainActivity` with DEBUG-only intent extras (`TestHooks.kt`; a release build
 ignores them): `DONUT_SEED_HOSTS` (start from exactly these hosts), `DONUT_NO_LOCK=1`,
-`DONUT_TEST_CLEAR_FOCUS=1` and `DONUT_ALLOW_SCREENSHOTS=1` (no `FLAG_SECURE`, for a debug run that
-wants screenshots; release always sets it). Key UI has `testTag`s named like the iOS identifiers
+`DONUT_TEST_CLEAR_FOCUS=1`, `DONUT_TEST_MANUAL_LOCK=1` (start locked; only the Unlock button
+unlocks, with no biometric prompt, so a test can see what waits behind the lock), `DONUT_QR_PASTE=1` (Scan QR opens a text field instead of the scanner), `DONUT_ALLOW_SCREENSHOTS=1` (no `FLAG_SECURE`, for a debug run that
+wants screenshots; release always sets it), `DONUT_NO_PUSH=1` (no notification-permission prompt
+in a Firebase build) and `DONUT_TEST_FCM_TOKEN` (a stand-in FCM token, so a build without
+Firebase still registers with hosts). Key UI has `testTag`s named like the iOS identifiers
 (`keybar.compose`, `compose.send`, `editor.save`, `answer-<address>-<n>`, `wall-card-<address>`,
-`fleet-needs-you-count`, `host.edit:<name>` …). The terminal's text is `TerminalGridView`'s
+`fleet-needs-you-count`, `host.edit:<name>`, `agent.chat:<address>`, `chat.screen`, `chat.terminal`, `chat.error` …). The terminal's text is `TerminalGridView`'s
 content description. A wait clicks Wait on the system's own "isn't responding" dialog, which a
 loaded emulator sometimes shows over the app.
 
 Status (2026-12-03): merged into `slice-13-ipad-android` beside the iOS suites. All 47 tests pass
 in the ten scenarios above with the fleet, twice in a row, including a run side by side with the
-iPhone matrix. Scenarios with no Android tests yet: `live`, `multi-host`, `repos`, the three
-`*-hc` skew scenarios and `soak`.
+iPhone matrix.
 
-Known gaps (2026-12-03, API 37 emulator): the IPv6 fleet server (the emulator's NAT maps only
-IPv4 loopback); the symlink swap during save (the tests don't get the sandbox path yet); push
-taps, deep links while locked and enrolment QR codes (the Android app has no push, no deep links,
-and scans with the Play services scanner, which a test can't feed); the memory-warning,
-accessibility, soak, monkey and screenshot suites. Lifecycle tests stop the activity
+2026-12-04 (`android/tests`, #29): every scenario now has Android tests (`ScenarioTimelineUITests`,
+`SoakUITests`), plus the symlink swap, memory pressure, accessibility, screenshot goldens and the
+adb monkey (`scripts/android-monkey.sh`, under Nightly). App fixes they drove: the
+editor's save follows iOS (`realPath` at open, `writeOpened` at save, a "Save failed" dialog: a
+plain `write` replaced a re-pointed link with a file, and a failed save showed nothing), and the
+key bar says words to TalkBack and the sticky modifiers' state.
+
+Known gaps (2026-12-04, API 37 emulator): the IPv6 fleet server (the emulator's NAT maps only
+IPv4 loopback); real FCM delivery (needs the Firebase project, to-do #2920: `PushUITests` start
+at the data message); scanning a real QR code with the camera (`EnrolmentUITests` enter the code
+as text); right to left; the symlink swap can't give secret.txt notes.txt's mtime over SFTP, so
+the test takes Overwrite if the editor sees a change. Lifecycle tests stop the activity
 (`ActivityScenario.moveToState`) rather than kill the process, which runs the tests too.
+Two waits are tight on a loaded Mac (load around 10, 2-core emulator): multi-host#beta's
+"Needs you" (15 s) and big-org's wall cards settling while recording goldens (20 s). Each failed
+once in the 2026-12-04 run and passed on its own rerun.
+
+On a laptop, keep it to one emulator (`-cores 2 -memory 2048`) and one scenario per invocation,
+each behind `scripts/loadguard.sh 10 30` (waits until load1 < 10 and at least 30% memory free);
+`android/gradle.properties` caps Gradle at 4 workers and 2 GB, and `RUST_TEST_THREADS=4` keeps
+`cargo test` from running a server per core.
 
 ## Golden terminal replays
 
@@ -501,6 +544,14 @@ so a re-subscribe after a gap reaches the same fake hc. It checks every push pay
 body, badge, address) of `notifier/tests/fixtures/push-timeline.json` (already blocked at start,
 the quiet period, badges) and of `live` (gap recovery).
 
+`notifier/tests/fcm.rs` (#31) runs the FCM sender against one local HTTP server playing both the
+service account's `token_uri` and `fcm.googleapis.com`: the RS256 assertion verifies with the test
+key's public half (and a flipped bit doesn't), the access token is cached and replaced once on a
+401, a device's `env` picks its Firebase project, and of UNREGISTERED, INVALID_ARGUMENT,
+SENDER_ID_MISMATCH, a bare 404 and 503 only UNREGISTERED removes the phone from devices.json
+(a malformed token is never sent and never removed). `fixtures/fcm-test-key.pem` is a throwaway
+key made for the test.
+
 `ios/StateTests/fixtures/hosts-<commit>.json` are the bytes HostStore saved at each commit that
 changed `Host`'s saved format, made by compiling that commit's own `Host`
 (`ios/StateTests/make-host-fixtures.sh`). When the format changes, add the commit there and a
@@ -518,7 +569,7 @@ check in `ios/StateTests/main.swift`. The UI half (`PushStateUITests.swift`) tap
 | `testNightlyBackgroundTenMinutes` | the honest ten minutes against the normal server. Skipped unless `--nightly` (`.github/workflows/nightly.yml`) |
 | `testKillAndRelaunchConnectsFresh` | killed with a shell and hub open, the relaunch connects afresh |
 | `testKillWhileBackgroundedRestoresFocusPin` | a pinned agent's focus view comes back after the system kills the app |
-| `testMemoryWarningKeepsSessions` | a memory warning (posted by the debug-only `co.tyev.donut.debug.memory-warning` Darwin notification, `DebugHooks`) keeps both tabs, the screen and the feed |
+| `testMemoryWarningKeepsSessions` | a memory warning (posted by the debug-only `com.marchvector.donut.debug.memory-warning` Darwin notification, `DebugHooks`) keeps both tabs, the screen and the feed |
 | `testRotationResizesTerminal`, `testRotationSendsWindowSizeToHost` | landscape resizes the grid, and an SSH PTY hears a wider window change |
 | `testOnSmallPhoneEverythingFits`, `testOnIPadSplitViewKeepsHostsBesideDetail` | run on an SE / iPad only (`--sizes`) |
 | `testAccessibilityAudit` | `performAccessibilityAudit` on hosts, dashboard, terminal + key bar, Files, Company, Spend, on a settled screen scrolled to the top. Every check but the two Dynamic Type ones, which `testLargestDynamicType` runs at the real size. Exceptions: the terminal grid's text size, contrast and clipping (pinch zoom, remote colours); "text clipped" on a List row title (the audit flags every `Label` row, which wraps on screen); and Dynamic Type issues the audit can't name an element for, which are attached to the result with a screenshot instead of failing |
@@ -540,6 +591,15 @@ goldens live in `ios/DonutUITests/Goldens/<device>-iOS-<version>/`. See its READ
 tolerance and masks. `SnapshotDiff.swift` does the comparison, and `scripts/snapshot-diff-check.sh`
 tests it on the Mac (`swift-smoke.sh` runs that too). A failed screen leaves golden / actual / diff
 PNGs and `ios/build/snapshots/report.html`. `scripts/update-goldens.sh` re-records.
+
+## Store screenshots (#56)
+
+`scripts/store-screenshots.sh [ios|android|all]` shoots the App Store and Play Store screenshots.
+It uses the `testStore…` tests (`ios/DonutUITests/StoreScreenshots.swift`,
+`StoreScreenshotsUITests.kt`) against the `store` scenario, in light and dark, on the iPhone 6.9"
+and iPad 13" simulators and on an Android phone, 7" tablet and 10" tablet, one device at a time.
+`scripts/store-frame.py` turns the shots into the exact store sizes, with captions from
+`store/screenshots/captions.json`. See [STORE-SCREENSHOTS.md](STORE-SCREENSHOTS.md).
 
 ## Nightly
 
@@ -581,6 +641,17 @@ scripts/ios-monkey.sh [UDID] --minutes 10 [--seed N]
 swipes, presses random buttons, types (Unicode, ESC, newlines), goes back and rotates, all from a
 SplitMix64 seeded by `DONUT_MONKEY_SEED`. When a link leaves the app it activates it again. If the
 app stops running, the test fails with the seed and the last actions, and attaches the trace.
+
+```sh
+scripts/android-monkey.sh [--serial SERIAL] --minutes 10 [--seed N] [--throttle MS]
+```
+
+The Android twin runs `adb shell monkey` in the debug app (`-p com.marchvector.donut`, no system keys)
+against its own `default` testsshd, after launching the app on that one host with the DEBUG
+extras (no lock). It fails on a crash or ANR the monkey reports, a crash in the crash buffer, or a
+run that didn't inject every event, and prints the seed to replay. The monkey output, the crash
+buffer and logcat go to `target/monkey/<time>/`. Not in `nightly.yml` yet (the hosted macOS
+runners have no emulator job).
 
 ### Fuzzing
 

@@ -42,6 +42,14 @@ abstract class DonutTest {
     /** The Mac's loopback as the emulator sees it. */
     val serverHost: String get() = args.getString("donutHost") ?: "10.0.2.2"
     val httpPort: Int get() = args.getString("donutHttpPort")?.toIntOrNull() ?: 8765
+    /**
+     * This scenario's testsshd sandbox: its absolute path on the Mac, which is also the SFTP
+     * home the app sees. The emulator can't touch the Mac's disk, so a test that changes the
+     * sandbox mid-test (the symlink swap) does it over its own SFTP connection under this path.
+     */
+    val sandbox: String? get() = args.getString("donutSandbox")?.takeIf { it.isNotEmpty() }
+    /** An instrumentation argument (scripts/android-ui-tests.sh passes them). */
+    fun arg(name: String): String? = args.getString(name)?.takeIf { it.isNotEmpty() }
     var activity: ActivityScenario<MainActivity>? = null
 
     /** The fleet manifest (tools/testsshd/fleet.sh): [{name, port, pin, presented, flags}]. */
@@ -77,8 +85,11 @@ abstract class DonutTest {
         val port = args.getString("donutPort")
         val pin = args.getString("donutPin")
         if (port == null || pin == null) fail("run via scripts/android-ui-tests.sh (needs donutPort / donutPin)")
-        launch(seed(port!!.toInt(), pin))
+        start(seed(port!!.toInt(), pin))
     }
+
+    /** What each test starts from: MainActivity with [seed]'s host. ShareUITests launches its own. */
+    open fun start(seed: String) = launch(seed)
 
     @After fun tearDown() { activity?.close(); activity = null }
 
@@ -89,11 +100,21 @@ abstract class DonutTest {
     /** The one saved host the app starts with ("testsshd (dev)", so openHost finds it). */
     fun seed(port: Int, pin: String?, useMosh: Boolean = true) = JSONArray().put(hostJson(port = port, pin = pin, useMosh = useMosh)).toString()
 
-    /** (Re)launch MainActivity with these hosts and the test hooks (no lock, no stale focus pin). */
-    fun launch(seed: String?, extra: Map<String, String> = emptyMap()) {
+    /**
+     * (Re)launch MainActivity with these hosts and the test hooks (no lock, no stale focus pin,
+     * no notification prompt); with [link], as a `donut://` link would open it (ACTION_VIEW with
+     * the link as its data); with [action], an intent of that action (a push's tap);
+     * [flags] are added to the launch intent (Recents' FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY).
+     */
+    fun launch(seed: String?, extra: Map<String, String> = emptyMap(), link: String? = null, flags: Int = 0,
+               action: String? = null) {
         activity?.close()
         val intent = Intent(ApplicationProvider.getApplicationContext(), MainActivity::class.java)
             .putExtra(TestHooks.NO_LOCK, "1")
+            .putExtra(TestHooks.NO_PUSH, "1")
+            .addFlags(flags)
+        action?.let { intent.setAction(it) }
+        link?.let { intent.setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse(it)) }
         seed?.let { intent.putExtra(TestHooks.SEED_HOSTS, it) }
         intent
             .putExtra(TestHooks.CLEAR_FOCUS, "1")
@@ -209,7 +230,7 @@ abstract class DonutTest {
         return out
     }
 
-    private fun findTerminal(v: View): TerminalGridView? {
+    fun findTerminal(v: View): TerminalGridView? {
         if (v is TerminalGridView && v.isShown) return v
         if (v is ViewGroup) for (i in 0 until v.childCount) findTerminal(v.getChildAt(i))?.let { return it }
         return null
@@ -287,6 +308,20 @@ abstract class DonutTest {
             reveal(row, 5_000)
         }
         fail("long-pressing $name never opened its peek sheet; screen: ${screen()}")
+    }
+
+    // ---- agent rows
+
+    /** An agent's row on the host screen (the merged ListItem: its name, then its state line). */
+    fun agentRow(name: String) = hasText(name) and hasClickAction()
+
+    /** The row's whole text ("builder working", "builder blocked · question"), or "" when it isn't composed. */
+    fun rowText(name: String): String = runCatching { textsOf(agentRow(name)).firstOrNull() }.getOrNull()?.trim() ?: ""
+
+    /** A shell command on the device as the shell user (font scale, trim memory, night mode). */
+    fun deviceShell(cmd: String): String {
+        val pfd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(cmd)
+        return android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
     }
 
     /** The host screen is live: Needs you and acme-eng-lead are listed. */

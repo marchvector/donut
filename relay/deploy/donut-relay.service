@@ -1,0 +1,46 @@
+# The relay's Node server as a systemd service (README.md, "Node server").
+#   npm ci && npm run build:node
+#   sudo install -D -m 0644 dist/relay-node.mjs /opt/donut-relay/relay-node.mjs
+#   sudo install -d -m 0750 /etc/donut-relay
+#   sudo install -m 0640 AuthKey_XXXXXXXXXX.p8 /etc/donut-relay/AuthKey.p8
+#   sudo install -m 0640 service-account.json /etc/donut-relay/service-account.json
+#   sudo cp deploy/donut-relay.service /etc/systemd/system/ && sudo systemctl enable --now donut-relay
+# Fill in APNS_KEY_ID / APNS_TEAM_ID below. Keys are passed as credentials (readable only by this
+# service, never in the environment or on disk under its own user).
+[Unit]
+Description=donut push relay (Node)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/node /opt/donut-relay/relay-node.mjs
+Environment=RELAY_HOST=127.0.0.1 RELAY_PORT=8787
+Environment=RELAY_DATA=/var/lib/donut-relay/relay-store.json
+Environment=APNS_KEY_ID=TODO_KEY_ID APNS_TEAM_ID=TODO_TEAM_ID APNS_TOPIC=com.marchvector.donut
+LoadCredential=apns.p8:/etc/donut-relay/AuthKey.p8
+LoadCredential=fcm.json:/etc/donut-relay/service-account.json
+Environment=APNS_KEY_FILE=%d/apns.p8 FCM_SERVICE_ACCOUNT_FILE=%d/fcm.json
+# Uncomment when the proxy in front sets X-Forwarded-For:
+#Environment=RELAY_TRUST_PROXY=1
+DynamicUser=yes
+StateDirectory=donut-relay
+StateDirectoryMode=0700
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

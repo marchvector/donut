@@ -58,7 +58,8 @@ class MultiServerUITests : DonutTest() {
         // apply(), so poll its file; the relaunch below stays in this process and its cache)...
         val prefs = java.io.File(InstrumentationRegistry.getInstrumentation().targetContext.dataDir, "shared_prefs/donut.xml")
         waitFor("the rename and pin never reached ${prefs.path}", 10_000) {
-            prefs.exists() && prefs.readText().let { "renamed box" in it && second.presented!! in it && "second box" !in it }
+            // org.json writes "/" as "\/" (a fingerprint is base64).
+            prefs.exists() && prefs.readText().replace("\\/", "/").let { "renamed box" in it && second.presented!! in it && "second box" !in it }
         }
         // ...and a relaunch with no seed lists "renamed box" and opens it with no Trust prompt.
         activity?.close(); activity = null

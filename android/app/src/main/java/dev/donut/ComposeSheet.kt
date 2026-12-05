@@ -43,12 +43,9 @@ fun ComposeSheet(controller: TerminalController, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val snippets = remember { SnippetStore(context) }
     var text by remember { mutableStateOf("") }
-    val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        if (r.resultCode == Activity.RESULT_OK) {
-            r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { said ->
-                text += (if (text.isEmpty() || text.endsWith(' ') || text.endsWith('\n')) "" else " ") + said
-            }
-        }
+    // On-device only: no audio leaves the phone (OnDeviceDictation.kt).
+    val dictation = rememberOnDeviceDictation { said ->
+        text += (if (text.isEmpty() || text.endsWith(' ') || text.endsWith('\n')) "" else " ") + said
     }
     fun deliver(enter: Boolean) {
         if (enter) {
@@ -71,12 +68,7 @@ fun ComposeSheet(controller: TerminalController, onDismiss: () -> Unit) {
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalIconButton(onClick = {
-                    speech.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                        .putExtra(RecognizerIntent.EXTRA_PROMPT, "Dictate for the terminal"))
-                }) { Icon(Icons.Default.Mic, "Dictate") }
+                DictationButton(dictation, "Dictate for the terminal")
                 Spacer(Modifier.weight(1f))
                 TextButton(enabled = text.isNotEmpty(), onClick = { deliver(false) }, modifier = Modifier.testTag("compose.insert")) { Text("Insert") }
                 Button(enabled = text.isNotEmpty(), onClick = { deliver(true) }, modifier = Modifier.testTag("compose.send")) { Text("Send") }

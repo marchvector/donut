@@ -1,0 +1,38 @@
+donut is a terminal for your own servers and a dashboard for the herdr agents running on them. Connect over SSH or mosh, work in a full terminal, move files, and see at a glance which agent is waiting on you.
+
+A REAL TERMINAL
+- SSH and mosh. The mosh client is written from the protocol, so a session survives a switch from Wi-Fi to cellular and picks up again after the phone sleeps.
+- Session tabs: keep several shells and agents open and switch with a tap.
+- A key bar with Esc, Ctrl, Tab, arrows and sticky modifiers, plus dictation straight into the prompt.
+- Hardware keyboards and a command palette (Cmd-K) to jump to any host, session or agent.
+- Works with any SSH server. The agent features appear when herdr is on the host.
+
+AGENTS, AT A GLANCE
+- Needs you: blocked agents come first, with the question or permission prompt they are stuck on.
+- One-tap answers: the prompt is turned into buttons. Answers that grant a lasting permission ask twice.
+- Chat: read an agent's conversation as a transcript, then reply from its terminal or the Focus view's quick-reply bar.
+- Layouts: Kanban, Wall, Repo, Fleet and Focus views, or your own layouts defined on the host.
+- Fleet: every saved host on one screen, with one combined Needs you list.
+- Focus: pin one agent full screen; the pin comes back after a relaunch.
+- Changes: the files an agent edited and their uncommitted diffs, read-only.
+- Company view and token spend for teams of agents.
+- Start a new agent from a template and a folder, and type or dictate its first prompt.
+- Voice mode: replies are read aloud on the device, and you answer by voice. Nothing is sent until you say so.
+
+PUSH WHEN AN AGENT IS BLOCKED
+Run the donut notifier on your host and your phone buzzes when an agent needs you. A tap opens that agent's chat on the right host. The notification says only "An agent needs you": agent names and terminal contents never reach it.
+
+FILES AND PORTS
+- Browse, open, edit and save files on your hosts over SFTP.
+- Port forwarding: reach a dev server on your host from the phone and open it in an in-app browser that keeps the tunnel alive.
+
+BUILT FOR iPad
+Split View, Stage Manager and multiple windows, each with its own sessions, with your hosts in a sidebar beside the host you are working in.
+
+SECURITY
+- Your SSH key is generated on the device and kept in the Secure Enclave where available. It never leaves the device.
+- Host keys are pinned on first connect, or ahead of time by scanning your host's enrolment QR code.
+- Face ID or passcode lock at launch and after a minute in the background. The app switcher shows a cover, not your terminal.
+- No accounts, no analytics, no ads. donut has no server of its own: your sessions and files go only to the hosts you add.
+
+donut needs a server you can reach over SSH. The agent dashboard needs herdr on that server, and push needs the donut notifier running there.

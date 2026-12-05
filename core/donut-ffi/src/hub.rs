@@ -14,6 +14,8 @@ use crate::{on_runtime, DonutError, RUNTIME};
 
 /// hc heartbeats every 15 s; three missed means the channel is dead.
 const DEAD_AFTER: Duration = Duration::from_secs(45);
+/// How long `start` waits for the events subscription's first snapshot (or its first failure).
+const FIRST_SNAPSHOT_WAIT: Duration = Duration::from_secs(10);
 
 #[uniffi::export(with_foreign)]
 pub trait HubObserver: Send + Sync {
@@ -287,7 +289,16 @@ impl HcHub {
             layouts: Default::default(),
             wall: Default::default(),
         });
-        RUNTIME.spawn(Self::events_loop(hub.session.clone(), hub.table.clone(), observer, stop_rx));
+        // Return once the table holds hc's snapshot (or the first subscription failed), so the
+        // caller's first `agents()` is the real list. Returning straight after hello raced the
+        // subscription: the app's first read found an empty table and the list then hung on one
+        // `on_agents_changed` call crossing two threads (Android posts it to the main thread,
+        // where it reads the hub field `start`'s caller assigns). When that update didn't land,
+        // a host with no timeline showed live with no agents for good: the multi-host#beta flake
+        // ("Agents" with no rows after 15 s, under load).
+        let (ready_tx, mut ready_rx) = tokio::sync::watch::channel(false);
+        RUNTIME.spawn(Self::events_loop(hub.session.clone(), hub.table.clone(), observer, stop_rx, ready_tx));
+        let _ = tokio::time::timeout(FIRST_SNAPSHOT_WAIT, ready_rx.wait_for(|r| *r)).await;
         Ok(hub)
     }
 
@@ -296,12 +307,16 @@ impl HcHub {
         table: Arc<Mutex<Table>>,
         observer: Arc<dyn HubObserver>,
         mut stop: tokio::sync::watch::Receiver<bool>,
+        ready: tokio::sync::watch::Sender<bool>,
     ) {
         const FIRST_RETRY: Duration = Duration::from_secs(1);
         let mut backoff = FIRST_RETRY;
         loop {
             let mut healthy = false;
-            let problem = match Self::subscribe_once(&session, &table, &observer, &mut stop, &mut healthy).await {
+            let result = Self::subscribe_once(&session, &table, &observer, &mut stop, &mut healthy, &ready).await;
+            // A first attempt that failed doesn't hold `start` up either.
+            let _ = ready.send(true);
+            let problem = match result {
                 Ok(()) => return, // stopped
                 Err(e) => e.to_string(),
             };
@@ -332,6 +347,7 @@ impl HcHub {
         observer: &Arc<dyn HubObserver>,
         stop: &mut tokio::sync::watch::Receiver<bool>,
         healthy: &mut bool,
+        ready: &tokio::sync::watch::Sender<bool>,
     ) -> Result<(), DonutError> {
         let mut ch = LineChannel::open(session).await?;
         ch.send(donut_hc::hello(1))?;
@@ -350,6 +366,7 @@ impl HcHub {
                 Message::Response { id: 2, result } => {
                     let terminals = result.get("terminals").and_then(|t| t.as_array()).cloned().unwrap_or_default();
                     table.lock().unwrap().snapshot(result.get("seq").and_then(|s| s.as_u64()).unwrap_or(0), &terminals);
+                    let _ = ready.send(true);
                     Applied::Changed
                 }
                 Message::Error { id: Some(2), message, .. } => {

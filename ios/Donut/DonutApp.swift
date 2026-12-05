@@ -46,7 +46,7 @@ struct DonutApp: App {
 enum DebugHooks {
     /// The Darwin notification the UI tests post for a memory warning (#23): a test can't ask the
     /// simulator for one, so the app posts the one UIKit posts.
-    static let memoryWarning = "co.tyev.donut.debug.memory-warning"
+    static let memoryWarning = "com.marchvector.donut.debug.memory-warning"
 
     static func install() {
         CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, _, _, _ in
