@@ -126,6 +126,7 @@ On start it prints `scenario <name> sandbox <dir>`, then `flags …` if any are 
 | `--bind ::1` | listen on `::1` only, and start `mosh-server` there: an IPv6-only host. Only loopback addresses are accepted |
 | `--handshake-delay S` | every connection waits S seconds before the server sends its SSH version line: a slow handshake |
 | `--captive H` | no SSH at all: a captive portal. `http` answers a 302 to a sign-in page and keeps the connection open, `http-close` closes after it, `garbage` sends binary bytes with no newline and keeps it open |
+| `--demo` | not for tests: the locked-down App Review demo host (`tools/testsshd/DEMO.md`). One user, only the app's own commands, SFTP confined to the sandbox, forwards only to `--demo-forward`, connection limits and timeouts (`--demo-limit`); the only mode that may `--bind` beyond loopback |
 
 What it serves:
 

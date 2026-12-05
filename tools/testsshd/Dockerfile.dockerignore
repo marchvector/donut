@@ -1,0 +1,12 @@
+# Build context for tools/testsshd/Dockerfile (the repository root): only what the Rust
+# workspace needs.
+target
+android
+ios
+store
+relay
+fuzz/corpus
+.git
+.claude
+**/node_modules
+**/.venv
