@@ -168,7 +168,7 @@ mod tests {
     use p256::pkcs8::EncodePrivateKey;
 
     fn cfg() -> ApnsConfig {
-        ApnsConfig { key_path: String::new(), key_id: "KEY123".into(), team_id: "TEAM456".into(), topic: "co.tyev.donut".into(), sandbox: true }
+        ApnsConfig { key_path: String::new(), key_id: "KEY123".into(), team_id: "TEAM456".into(), topic: "com.marchvector.donut".into(), sandbox: true }
     }
 
     fn test_key() -> (String, VerifyingKey) {
@@ -238,7 +238,7 @@ mod tests {
         assert_eq!(out, Outcome::Sent);
         let req = req.await.unwrap().to_lowercase();
         assert!(req.starts_with("post /3/device/abcdef0123 "));
-        for h in ["apns-topic: co.tyev.donut", "apns-push-type: alert", "apns-collapse-id: t1", "authorization: bearer ey"] {
+        for h in ["apns-topic: com.marchvector.donut", "apns-push-type: alert", "apns-collapse-id: t1", "authorization: bearer ey"] {
             assert!(req.contains(h), "missing {h} in {req}");
         }
     }

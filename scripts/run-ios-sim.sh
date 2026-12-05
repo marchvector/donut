@@ -10,6 +10,6 @@ scripts/build-ios.sh >/dev/null
   -destination 'generic/platform=iOS Simulator' -derivedDataPath build build -quiet)
 dev=$(xcrun simctl list devices booted | grep -oE '[0-9A-F-]{36}' | head -1)
 [ -n "$dev" ] || { echo "boot a simulator first (xcrun simctl boot <id>)"; exit 1; }
-xcrun simctl terminate "$dev" co.tyev.donut 2>/dev/null || true
+xcrun simctl terminate "$dev" com.marchvector.donut 2>/dev/null || true
 xcrun simctl install "$dev" ios/build/Build/Products/Debug-iphonesimulator/Donut.app
-if [ $# -gt 0 ]; then xcrun simctl launch "$dev" co.tyev.donut --open-url "$1"; else xcrun simctl launch "$dev" co.tyev.donut; fi
+if [ $# -gt 0 ]; then xcrun simctl launch "$dev" com.marchvector.donut --open-url "$1"; else xcrun simctl launch "$dev" com.marchvector.donut; fi

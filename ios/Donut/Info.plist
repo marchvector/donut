@@ -22,7 +22,7 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>co.tyev.donut</string>
+			<string>com.marchvector.donut</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>donut</string>
@@ -32,9 +32,9 @@
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>DonutAppGroup</key>
-	<string>group.co.tyev.donut</string>
+	<string>group.com.marchvector.donut</string>
 	<key>DonutKeychainGroup</key>
-	<string>$(AppIdentifierPrefix)co.tyev.donut.shared</string>
+	<string>$(AppIdentifierPrefix)com.marchvector.donut.shared</string>
 	<key>NSCameraUsageDescription</key>
 	<string>donut scans your host's enrolment QR to pin its SSH host key.</string>
 	<key>NSFaceIDUsageDescription</key>

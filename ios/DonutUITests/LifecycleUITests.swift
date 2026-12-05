@@ -275,7 +275,7 @@ extension DonutUITests {
 
         // DebugHooks in the app turns this Darwin notification into UIKit's memory warning.
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
-                                             CFNotificationName("co.tyev.donut.debug.memory-warning" as CFString), nil, nil, true)
+                                             CFNotificationName("com.marchvector.donut.debug.memory-warning" as CFString), nil, nil, true)
         // The app got it: UIKit's memory warning reached its observers. Without this, "nothing
         // happened" would also pass when the warning never arrived.
         waitFor("the memory warning to arrive", timeout: 10) { warnings() == 1 }

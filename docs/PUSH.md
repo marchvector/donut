@@ -24,15 +24,15 @@ host. Terminal titles never reach the lock screen.
    key_path = "/Users/YOU/.config/donut/apns.p8"
    key_id = "XXXXXXXXXX"        # from the key's page
    team_id = "43FWY7NGK9"
-   topic = "co.tyev.donut"
+   topic = "com.marchvector.donut"
    sandbox = true               # Xcode installs; false for TestFlight
    TOML
    ```
 3. Build, install, and start it with launchd:
    ```sh
    cargo build --release -p donut-notifier && cp target/release/donut-notifier ~/.local/bin/
-   sed "s#HOME_DIR#$HOME#g" notifier/launchd/co.tyev.donut.notifier.plist > ~/Library/LaunchAgents/co.tyev.donut.notifier.plist
-   launchctl load -w ~/Library/LaunchAgents/co.tyev.donut.notifier.plist
+   sed "s#HOME_DIR#$HOME#g" notifier/launchd/com.marchvector.donut.notifier.plist > ~/Library/LaunchAgents/com.marchvector.donut.notifier.plist
+   launchctl load -w ~/Library/LaunchAgents/com.marchvector.donut.notifier.plist
    ```
 4. Open the host in the app once (it registers the phone), then: `donut-notifier --test`.
 
@@ -50,7 +50,7 @@ Firebase is optional at build time: without `android/app/google-services.json` t
 runs and tests as before (`src/nofcm`'s FcmBridge does nothing and the FCM service is disabled), it
 just never registers for push. To turn it on, once the Firebase project exists (to-do #2920):
 
-1. Firebase console → the project → Add app → Android, package `co.tyev.donut`; download
+1. Firebase console → the project → Add app → Android, package `com.marchvector.donut`; download
    `google-services.json` into `android/app/` (git-ignored). `./gradlew assembleDebug` now applies
    the google-services plugin, adds `firebase-messaging` and builds `src/fcm`. On Android 13+ the
    app asks for notification permission at launch.
@@ -66,7 +66,7 @@ just never registers for push. To turn it on, once the Firebase project exists (
    TOML
    ```
    `[apns]` and `[fcm]` are each optional; at least one is needed. Restart the notifier
-   (`launchctl kickstart -k gui/$(id -u)/co.tyev.donut.notifier`).
+   (`launchctl kickstart -k gui/$(id -u)/com.marchvector.donut.notifier`).
 3. Open the host in the Android app once, then `donut-notifier --test`.
 
 `donut-notifier --dry-run` watches hc and prints each push it would send (its APNs payload, with

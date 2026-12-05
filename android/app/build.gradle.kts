@@ -14,7 +14,7 @@ android {
     namespace = "dev.donut"
     compileSdk = 35
     defaultConfig {
-        applicationId = "co.tyev.donut"
+        applicationId = "com.marchvector.donut"
         minSdk = 28
         targetSdk = 35
         versionCode = 1

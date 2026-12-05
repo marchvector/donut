@@ -17,7 +17,7 @@ export PATH="$(brew --prefix rustup 2>/dev/null)/bin:$HOME/.cargo/bin:$PATH"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home}"
 adb="$ANDROID_HOME/platform-tools/adb"
-pkg=co.tyev.donut
+pkg=com.marchvector.donut
 
 serial="${ANDROID_SERIAL:-}" minutes=10 seed="" throttle=150 build=1
 while [ $# -gt 0 ]; do

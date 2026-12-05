@@ -1,6 +1,6 @@
 name: Donut
 options:
-  bundleIdPrefix: co.tyev
+  bundleIdPrefix: com.marchvector
   deploymentTarget:
     iOS: "17.0"
 settings:
@@ -31,21 +31,21 @@ targets:
         NSMicrophoneUsageDescription: donut listens while you dictate a message for the terminal.
         NSSpeechRecognitionUsageDescription: donut turns your dictation into text, on the device when it can.
         UIStatusBarStyle: UIStatusBarStyleLightContent
-        DonutAppGroup: group.co.tyev.donut
-        DonutKeychainGroup: $(AppIdentifierPrefix)co.tyev.donut.shared
+        DonutAppGroup: group.com.marchvector.donut
+        DonutKeychainGroup: $(AppIdentifierPrefix)com.marchvector.donut.shared
         UIBackgroundModes: [remote-notification]
         CFBundleURLTypes:
-          - CFBundleURLName: co.tyev.donut
+          - CFBundleURLName: com.marchvector.donut
             CFBundleURLSchemes: [donut]
     entitlements:
       path: Donut/Donut.entitlements
       properties:
         aps-environment: development
-        com.apple.security.application-groups: [group.co.tyev.donut]
-        keychain-access-groups: [$(AppIdentifierPrefix)co.tyev.donut.shared]
+        com.apple.security.application-groups: [group.com.marchvector.donut]
+        keychain-access-groups: [$(AppIdentifierPrefix)com.marchvector.donut.shared]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: co.tyev.donut
+        PRODUCT_BUNDLE_IDENTIFIER: com.marchvector.donut
         OTHER_LDFLAGS: ["-lc++"]
   DonutUITests:
     type: bundle.ui-testing
@@ -58,7 +58,7 @@ targets:
       - target: Donut
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: co.tyev.donut.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.marchvector.donut.uitests
         TEST_TARGET_NAME: Donut
         GENERATE_INFOPLIST_FILE: YES
 schemes:

@@ -566,7 +566,7 @@ check in `ios/StateTests/main.swift`. The UI half (`PushStateUITests.swift`) tap
 | `testNightlyBackgroundTenMinutes` | the honest ten minutes against the normal server. Skipped unless `--nightly` (`.github/workflows/nightly.yml`) |
 | `testKillAndRelaunchConnectsFresh` | killed with a shell and hub open, the relaunch connects afresh |
 | `testKillWhileBackgroundedRestoresFocusPin` | a pinned agent's focus view comes back after the system kills the app |
-| `testMemoryWarningKeepsSessions` | a memory warning (posted by the debug-only `co.tyev.donut.debug.memory-warning` Darwin notification, `DebugHooks`) keeps both tabs, the screen and the feed |
+| `testMemoryWarningKeepsSessions` | a memory warning (posted by the debug-only `com.marchvector.donut.debug.memory-warning` Darwin notification, `DebugHooks`) keeps both tabs, the screen and the feed |
 | `testRotationResizesTerminal`, `testRotationSendsWindowSizeToHost` | landscape resizes the grid, and an SSH PTY hears a wider window change |
 | `testOnSmallPhoneEverythingFits`, `testOnIPadSplitViewKeepsHostsBesideDetail` | run on an SE / iPad only (`--sizes`) |
 | `testAccessibilityAudit` | `performAccessibilityAudit` on hosts, dashboard, terminal + key bar, Files, Company, Spend, on a settled screen scrolled to the top. Every check but the two Dynamic Type ones, which `testLargestDynamicType` runs at the real size. Exceptions: the terminal grid's text size, contrast and clipping (pinch zoom, remote colours); "text clipped" on a List row title (the audit flags every `Label` row, which wraps on screen); and Dynamic Type issues the audit can't name an element for, which are attached to the result with a screenshot instead of failing |
@@ -643,7 +643,7 @@ app stops running, the test fails with the seed and the last actions, and attach
 scripts/android-monkey.sh [--serial SERIAL] --minutes 10 [--seed N] [--throttle MS]
 ```
 
-The Android twin runs `adb shell monkey` in the debug app (`-p co.tyev.donut`, no system keys)
+The Android twin runs `adb shell monkey` in the debug app (`-p com.marchvector.donut`, no system keys)
 against its own `default` testsshd, after launching the app on that one host with the DEBUG
 extras (no lock). It fails on a crash or ANR the monkey reports, a crash in the crash buffer, or a
 run that didn't inject every event, and prints the seed to replay. The monkey output, the crash

@@ -49,7 +49,7 @@ fn default_quiet() -> u64 {
     60
 }
 fn default_topic() -> String {
-    "co.tyev.donut".into()
+    "com.marchvector.donut".into()
 }
 fn default_true() -> bool {
     true
@@ -78,7 +78,7 @@ mod tests {
     fn defaults() {
         let c = super::Config::parse("[apns]\nkey_path = \"/k.p8\"\nkey_id = \"ABC\"\nteam_id = \"T\"\n").unwrap();
         let a = c.apns.clone().unwrap();
-        assert_eq!((a.topic.as_str(), a.sandbox), ("co.tyev.donut", true));
+        assert_eq!((a.topic.as_str(), a.sandbox), ("com.marchvector.donut", true));
         assert_eq!((c.detail.as_str(), c.quiet_seconds), ("detailed", 60));
         assert!(!c.private());
         let typo = super::Config::parse("detail = \"privte\"\n").unwrap();
