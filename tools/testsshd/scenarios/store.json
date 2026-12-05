@@ -1,0 +1,751 @@
+{
+ "description": "Store screenshots (#55): Quillfern, a fictional four-team notes-app company. 11 agents across HQ, App, Platform and Growth (6 working, 2 idle, 1 done, 3 blocked with one-tap answers: a Bash permission, an edit permission and a date-format question), a plain shell, teams.json and spend for everyone, six chat transcripts, three custom layouts, tidy notes in the sandbox and a real quillfern-web repo with an uncommitted edit and a new test file.",
+ "hc": {
+  "screen_header": false,
+  "terminals": [
+   {
+    "address": "t1",
+    "name": "hq-ceo",
+    "agent": true,
+    "cwd": "/home/dev/quillfern",
+    "status": "idle",
+    "status_ms": 1764840000000,
+    "turn": 3,
+    "title": "Weekly plan",
+    "labels": {
+     "team.member": "m-sable",
+     "herdr.space": "sp-sable",
+     "team.company": "quillfern",
+     "quillfern.team": "hq"
+    },
+    "screen_text": "⏺ This week: ship 2.4, take sync v2 to 25%, publish pricing.\n  I posted the plan to notes/weekly-plan.md.\n\n> "
+   },
+   {
+    "address": "t2",
+    "name": "app-lead",
+    "agent": true,
+    "cwd": "/home/dev/quillfern",
+    "status": "working",
+    "status_ms": 1764840045000,
+    "turn": 14,
+    "title": "Release 2.4 checklist",
+    "labels": {
+     "team.member": "m-juno",
+     "herdr.space": "sp-juno",
+     "team.company": "quillfern",
+     "quillfern.team": "app",
+     "claude.session": "00000000-0000-4000-8000-0000000000c2",
+     "claude.cwd": "/home/dev/quillfern"
+    },
+    "screen_text": "⏺ Release 2.4 is close. Three items left on the checklist.\n\n⏺ Read(docs/release-2.4.md)\n  ⎿  Read 42 lines\n\n⏺ iOS sync tests are waiting on Pip, the web footer on Tali.\n  Desktop offline drafts are in review.\n\n✻ Drafting the release notes… (esc to interrupt)\n\n> "
+   },
+   {
+    "address": "t3",
+    "name": "app-ios",
+    "agent": true,
+    "cwd": "/home/dev/quillfern-ios",
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "permission",
+     "msg": "Run swift test?"
+    },
+    "status_ms": 1764840090000,
+    "turn": 9,
+    "title": "Sync tests",
+    "labels": {
+     "team.member": "m-pip",
+     "herdr.space": "sp-pip",
+     "team.company": "quillfern",
+     "quillfern.team": "app",
+     "claude.session": "00000000-0000-4000-8000-0000000000c3",
+     "claude.cwd": "/home/dev/quillfern-ios"
+    },
+    "screen_text": "⏺ Running the sync tests before I push.\n\n Bash command\n\n   swift test --filter SyncTests\n   Run the sync test suite\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. Yes, and don't ask again for swift test commands in /home/dev/quillfern-ios\n   3. No, and tell the agent what to do differently (esc)\n"
+   },
+   {
+    "address": "t4",
+    "name": "app-desktop",
+    "agent": true,
+    "cwd": "/home/dev/quillfern-desktop",
+    "status": "working",
+    "status_ms": 1764840135000,
+    "turn": 11,
+    "title": "Offline drafts",
+    "labels": {
+     "team.member": "m-wren",
+     "herdr.space": "sp-wren",
+     "team.company": "quillfern",
+     "quillfern.team": "app"
+    },
+    "screen_text": "⏺ Offline drafts now queue while the laptop is offline.\n\n⏺ Update(src/drafts/queue.ts)\n  ⎿  Updated with 24 additions and 3 removals\n\n⏺ Bash(npm test -- drafts)\n  ⎿  18 passed in 6.2s\n\n✻ Writing the retry test… (esc to interrupt)\n\n> "
+   },
+   {
+    "address": "t5",
+    "name": "app-web",
+    "agent": true,
+    "cwd": "/home/dev/quillfern-web",
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "question",
+     "msg": "Pick a date format"
+    },
+    "status_ms": 1764840180000,
+    "turn": 7,
+    "title": "Editor footer",
+    "labels": {
+     "team.member": "m-tali",
+     "herdr.space": "sp-tali",
+     "team.company": "quillfern",
+     "quillfern.team": "app",
+     "claude.session": "00000000-0000-4000-8000-0000000000c5",
+     "claude.cwd": "/home/dev/quillfern-web"
+    },
+    "screen_text": "⏺ One choice before I finish the editor footer.\n\n──────────────────────────────────────────────────────────────────────────────\n ☐ Dates\n\nHow should the footer show when a note was last edited?\n\n❯ 1. Relative\n     \"2 hours ago\", then a date after a week\n  2. Short date\n     \"Dec 4\", the same everywhere\n  3. Date and time\n     \"Dec 4, 10:42\", the most precise\n  4. Type something.\n\nEnter to select · ↑/↓ to navigate · Esc to cancel\n"
+   },
+   {
+    "address": "t6",
+    "name": "platform-lead",
+    "agent": true,
+    "cwd": "/home/dev/sync-api",
+    "status": "working",
+    "status_ms": 1764840225000,
+    "turn": 18,
+    "title": "Sync v2 rollout",
+    "labels": {
+     "team.member": "m-orrin",
+     "herdr.space": "sp-orrin",
+     "team.company": "quillfern",
+     "quillfern.team": "platform",
+     "claude.session": "00000000-0000-4000-8000-0000000000c6",
+     "claude.cwd": "/home/dev/sync-api"
+    },
+    "screen_text": "⏺ Sync v2 is live for 10% of accounts. Error rate is flat.\n\n⏺ Bash(./scripts/rollout.sh status)\n  ⎿  sync-v2  10%  errors 0.02%  p95 180 ms\n\n⏺ Next step is 25% once Kit's merge fix lands.\n\n✻ Watching the dashboards… (esc to interrupt)\n\n> "
+   },
+   {
+    "address": "t7",
+    "name": "platform-api",
+    "agent": true,
+    "cwd": "/home/dev/sync-api",
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "permission",
+     "msg": "Edit merge.rs?"
+    },
+    "status_ms": 1764840270000,
+    "turn": 6,
+    "title": "Merge conflicts",
+    "labels": {
+     "team.member": "m-kit",
+     "herdr.space": "sp-kit",
+     "team.company": "quillfern",
+     "quillfern.team": "platform",
+     "claude.session": "00000000-0000-4000-8000-0000000000c7",
+     "claude.cwd": "/home/dev/sync-api"
+    },
+    "screen_text": "⏺ Update(src/sync/merge.rs)\n Edit file\n src/sync/merge.rs\n╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\n  48 -    let winner = newest(a, b);\n  48 +    let winner = merge_fields(a, b);\n╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\n Do you want to make this edit to merge.rs?\n ❯ 1. Yes\n   2. Yes, allow all edits during this session (shift+tab)\n   3. No, and tell the agent what to do differently (esc)\n"
+   },
+   {
+    "address": "t8",
+    "name": "platform-infra",
+    "agent": true,
+    "cwd": "/home/dev/infra",
+    "status": "working",
+    "status_ms": 1764840315000,
+    "turn": 5,
+    "title": "Nightly backups",
+    "labels": {
+     "team.member": "m-bram",
+     "herdr.space": "sp-bram",
+     "team.company": "quillfern",
+     "quillfern.team": "platform"
+    },
+    "screen_text": "⏺ Backups now run at 02:00 and keep 30 days.\n\n⏺ Update(backups/schedule.yml)\n  ⎿  Updated with 6 additions and 2 removals\n\n⏺ Bash(./backups/restore-check.sh --latest)\n  ⎿  restore ok  4.1 GB  2m 12s\n\n✻ Adding an alert for a missed run… (esc to interrupt)\n\n> "
+   },
+   {
+    "address": "t9",
+    "name": "platform-data",
+    "agent": true,
+    "cwd": "/home/dev/analytics",
+    "status": "done",
+    "status_ms": 1764840360000,
+    "turn": 8,
+    "title": "Weekly usage report",
+    "labels": {
+     "team.member": "m-nell",
+     "herdr.space": "sp-nell",
+     "team.company": "quillfern",
+     "quillfern.team": "platform"
+    },
+    "screen_text": "⏺ Weekly usage report is ready.\n\n  Active writers  +6% week on week\n  Notes created   +9%\n  Sync errors     0.02%\n\n  Saved to reports/week-48.md.\n\n> "
+   },
+   {
+    "address": "t10",
+    "name": "growth-lead",
+    "agent": true,
+    "cwd": "/home/dev/site",
+    "status": "working",
+    "status_ms": 1764840405000,
+    "turn": 10,
+    "title": "Pricing page copy",
+    "labels": {
+     "team.member": "m-sage",
+     "herdr.space": "sp-sage",
+     "team.company": "quillfern",
+     "quillfern.team": "growth",
+     "claude.session": "00000000-0000-4000-8000-0000000000ca",
+     "claude.cwd": "/home/dev/site"
+    },
+    "screen_text": "⏺ Pricing page: two plans, one table, no fine print.\n\n⏺ Update(content/pricing.md)\n  ⎿  Updated with 31 additions and 18 removals\n\n⏺ Free stays free. Pro adds version history.\n\n✻ Tightening the FAQ… (esc to interrupt)\n\n> "
+   },
+   {
+    "address": "t11",
+    "name": "growth-docs",
+    "agent": true,
+    "cwd": "/home/dev/site",
+    "status": "idle",
+    "status_ms": 1764840450000,
+    "turn": 4,
+    "title": "2.4 changelog",
+    "labels": {
+     "team.member": "m-lark",
+     "herdr.space": "sp-lark",
+     "team.company": "quillfern",
+     "quillfern.team": "growth"
+    },
+    "screen_text": "⏺ The 2.4 changelog is drafted in content/changelog/2.4.md.\n  I'll add the web footer line once Tali's change merges.\n\n> "
+   },
+   {
+    "address": "t12",
+    "argv": [
+     "zsh"
+    ],
+    "cwd": "/home/dev",
+    "pid": 1012,
+    "foreground": {
+     "pid": 1012,
+     "name": "zsh",
+     "argv": [
+      "-zsh"
+     ],
+     "cwd": "/home/dev"
+    },
+    "screen_text": "dev@quillfern ~ % git -C quillfern-web status -s\n M src/editor/dates.ts\n?? src/editor/dates.test.ts\ndev@quillfern ~ % "
+   }
+  ],
+  "docs": {
+   "donut.layouts": {
+    "version": 1,
+    "layouts": [
+     {
+      "id": "app-board",
+      "name": "App board",
+      "description": "The app team's agents by lane",
+      "style": "board",
+      "filter": {
+       "agents": true,
+       "labels": {
+        "quillfern.team": "app"
+       }
+      },
+      "group_by": "lane",
+      "empty_groups": true,
+      "card": "tail",
+      "tail_lines": 1
+     },
+     {
+      "id": "platform",
+      "name": "Platform",
+      "description": "Sync API, infra and data",
+      "filter": {
+       "agents": true,
+       "labels": {
+        "quillfern.team": "platform"
+       }
+      },
+      "card": "tail",
+      "tail_lines": 3
+     },
+     {
+      "id": "waiting",
+      "name": "Waiting on me",
+      "description": "Agents with a question for you",
+      "filter": {
+       "status": [
+        "blocked"
+       ]
+      },
+      "card": "tail",
+      "tail_lines": 4,
+      "sort": "recent"
+     }
+    ]
+   }
+  },
+  "templates": {
+   "templates": [
+    {
+     "name": "reviewer",
+     "description": "Reviews the current diff and leaves comments",
+     "command": "claude --model opus"
+    },
+    {
+     "name": "fixer",
+     "description": "Fixes failing tests, one at a time",
+     "command": "claude"
+    },
+    {
+     "name": "writer",
+     "description": "Drafts docs and release notes",
+     "command": "claude"
+    }
+   ]
+  }
+ },
+ "files": [
+  {
+   "path": ".config/herdr-app/teams/teams.json",
+   "json": {
+    "version": 3,
+    "teams": {
+     "qf-hq": {
+      "parent": null,
+      "lead": "m-sable",
+      "deputy": null,
+      "about": "Quillfern HQ",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "qf-app": {
+      "parent": "qf-hq",
+      "lead": "m-juno",
+      "deputy": "m-pip",
+      "about": "Apps: iOS, desktop and web",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "qf-platform": {
+      "parent": "qf-hq",
+      "lead": "m-orrin",
+      "deputy": null,
+      "about": "Sync API, infra and data",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "qf-growth": {
+      "parent": "qf-hq",
+      "lead": "m-sage",
+      "deputy": null,
+      "about": "Site, docs and launches",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     }
+    },
+    "members": {
+     "m-sable": {
+      "kind": "agent",
+      "name": "Sable",
+      "team": "qf-hq",
+      "role": {
+       "ref": "ceo",
+       "note": "Weekly plan"
+      },
+      "state": "active",
+      "since": "2026-11-16T09:00:00.000Z",
+      "space": "sp-sable",
+      "hcName": "hq-ceo",
+      "cwd": "/home/dev/quillfern",
+      "hired": {
+       "by": "human",
+       "at": "2026-11-16T09:00:00.000Z"
+      }
+     },
+     "m-juno": {
+      "kind": "agent",
+      "name": "Juno",
+      "team": "qf-app",
+      "role": {
+       "ref": "lead",
+       "note": "Release 2.4 checklist"
+      },
+      "state": "active",
+      "since": "2026-11-16T09:00:00.000Z",
+      "space": "sp-juno",
+      "hcName": "app-lead",
+      "cwd": "/home/dev/quillfern",
+      "hired": {
+       "by": "human",
+       "at": "2026-11-16T09:00:00.000Z"
+      }
+     },
+     "m-pip": {
+      "kind": "agent",
+      "name": "Pip",
+      "team": "qf-app",
+      "role": {
+       "ref": "engineer",
+       "note": "Sync tests"
+      },
+      "state": "active",
+      "since": "2026-11-16T09:00:00.000Z",
+      "space": "sp-pip",
+      "hcName": "app-ios",
+      "cwd": "/home/dev/quillfern-ios",
+      "hired": {
+       "by": "human",
+       "at": "2026-11-16T09:00:00.000Z"
+      }
+     },
+     "m-wren": {
+      "kind": "agent",
+      "name": "Wren",
+      "team": "qf-app",
+      "role": {
+       "ref": "engineer",
+       "note": "Offline drafts"
+      },
+      "state": "active",
+      "since": "2026-11-16T09:00:00.000Z",
+      "space": "sp-wren",
+      "hcName": "app-desktop",
+      "cwd": "/home/dev/quillfern-desktop",
+      "hired": {
+       "by": "human",
+       "at": "2026-11-16T09:00:00.000Z"
+      }
+     },
+     "m-tali": {
+      "kind": "agent",
+      "name": "Tali",
+      "team": "qf-app",
+      "role": {
+       "ref": "engineer",
+       "note": "Editor footer"
+      },
+      "state": "active",
+      "since": "2026-11-16T09:00:00.000Z",
+      "space": "sp-tali",
+      "hcName": "app-web",
+      "cwd": "/home/dev/quillfern-web",
+      "hired": {
+       "by": "human",
+       "at": "2026-11-16T09:00:00.000Z"
+      }
+     },
+     "m-orrin": {
+      "kind": "agent",
+      "name": "Orrin",
+      "team": "qf-platform",
+      "role": {
+       "ref": "lead",
+       "note": "Sync v2 rollout"
+      },
+      "state": "active",
+      "since": "2026-11-16T09:00:00.000Z",
+      "space": "sp-orrin",
+      "hcName": "platform-lead",
+      "cwd": "/home/dev/sync-api",
+      "hired": {
+       "by": "human",
+       "at": "2026-11-16T09:00:00.000Z"
+      }
+     },
+     "m-kit": {
+      "kind": "agent",
+      "name": "Kit",
+      "team": "qf-platform",
+      "role": {
+       "ref": "engineer",
+       "note": "Merge conflicts"
+      },
+      "state": "active",
+      "since": "2026-11-16T09:00:00.000Z",
+      "space": "sp-kit",
+      "hcName": "platform-api",
+      "cwd": "/home/dev/sync-api",
+      "hired": {
+       "by": "human",
+       "at": "2026-11-16T09:00:00.000Z"
+      }
+     },
+     "m-bram": {
+      "kind": "agent",
+      "name": "Bram",
+      "team": "qf-platform",
+      "role": {
+       "ref": "ops",
+       "note": "Nightly backups"
+      },
+      "state": "active",
+      "since": "2026-11-16T09:00:00.000Z",
+      "space": "sp-bram",
+      "hcName": "platform-infra",
+      "cwd": "/home/dev/infra",
+      "hired": {
+       "by": "human",
+       "at": "2026-11-16T09:00:00.000Z"
+      }
+     },
+     "m-nell": {
+      "kind": "agent",
+      "name": "Nell",
+      "team": "qf-platform",
+      "role": {
+       "ref": "analyst",
+       "note": "Weekly usage report"
+      },
+      "state": "active",
+      "since": "2026-11-16T09:00:00.000Z",
+      "space": "sp-nell",
+      "hcName": "platform-data",
+      "cwd": "/home/dev/analytics",
+      "hired": {
+       "by": "human",
+       "at": "2026-11-16T09:00:00.000Z"
+      }
+     },
+     "m-sage": {
+      "kind": "agent",
+      "name": "Sage",
+      "team": "qf-growth",
+      "role": {
+       "ref": "lead",
+       "note": "Pricing page copy"
+      },
+      "state": "active",
+      "since": "2026-11-16T09:00:00.000Z",
+      "space": "sp-sage",
+      "hcName": "growth-lead",
+      "cwd": "/home/dev/site",
+      "hired": {
+       "by": "human",
+       "at": "2026-11-16T09:00:00.000Z"
+      }
+     },
+     "m-lark": {
+      "kind": "agent",
+      "name": "Lark",
+      "team": "qf-growth",
+      "role": {
+       "ref": "writer",
+       "note": "2.4 changelog"
+      },
+      "state": "active",
+      "since": "2026-11-16T09:00:00.000Z",
+      "space": "sp-lark",
+      "hcName": "growth-docs",
+      "cwd": "/home/dev/site",
+      "hired": {
+       "by": "human",
+       "at": "2026-11-16T09:00:00.000Z"
+      }
+     }
+    },
+    "links": [],
+    "requests": {},
+    "alumni": {},
+    "alumni_teams": {},
+    "grants": {},
+    "companies": {
+     "quillfern": {
+      "name": "Quillfern",
+      "root": "qf-hq",
+      "partners": [],
+      "created": "2026-09-01T09:00:00.000Z",
+      "by": "human"
+     }
+    }
+   }
+  },
+  {
+   "path": ".config/herdr-app/teams/spend.json",
+   "json": {
+    "$gen": "spend",
+    "members": {
+     "m-sable": 180000,
+     "m-juno": 420000,
+     "m-pip": 310000,
+     "m-wren": 360000,
+     "m-tali": 290000,
+     "m-orrin": 450000,
+     "m-kit": 380000,
+     "m-bram": 210000,
+     "m-nell": 150000,
+     "m-sage": 240000,
+     "m-lark": 120000
+    }
+   }
+  },
+  {
+   "path": ".claude/projects/-home-dev-quillfern/00000000-0000-4000-8000-0000000000c2.jsonl",
+   "text": "{\"type\": \"user\", \"message\": {\"content\": \"Where are we on 2.4?\"}, \"timestamp\": \"2026-12-04T09:02:00Z\"}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"Checking the release checklist.\"}, {\"type\": \"tool_use\", \"name\": \"Read\", \"input\": {\"file_path\": \"/home/dev/quillfern/docs/release-2.4.md\"}}]}, \"timestamp\": \"2026-12-04T09:02:06Z\"}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"Three items left:\\n\\n1. iOS sync tests (Pip, running now)\\n2. Web editor footer (Tali, needs a date format decision)\\n3. Desktop offline drafts (Wren, in review)\\n\\nEverything else is done. I can draft the release notes while those finish.\"}]}, \"timestamp\": \"2026-12-04T09:02:20Z\"}\n{\"type\": \"user\", \"message\": {\"content\": \"Yes, draft them.\"}, \"timestamp\": \"2026-12-04T09:03:10Z\"}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"On it. I'll keep them to one screen.\"}]}, \"timestamp\": \"2026-12-04T09:03:14Z\"}\n"
+  },
+  {
+   "path": ".claude/projects/-home-dev-quillfern-ios/00000000-0000-4000-8000-0000000000c3.jsonl",
+   "text": "{\"type\": \"user\", \"message\": {\"content\": \"Fix the flaky sync test and get the suite green.\"}, \"timestamp\": \"2026-12-04T09:20:00Z\"}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"The flake is a race: the test checks the store before the merge finishes. I'll await the merge instead of sleeping.\"}, {\"type\": \"tool_use\", \"name\": \"Edit\", \"input\": {\"file_path\": \"/home/dev/quillfern-ios/Tests/SyncTests/MergeTests.swift\", \"old_string\": \"try await Task.sleep(for: .milliseconds(200))\", \"new_string\": \"try await store.waitForMerge()\"}}]}, \"timestamp\": \"2026-12-04T09:21:40Z\"}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"Running the sync tests before I push.\"}, {\"type\": \"tool_use\", \"name\": \"Bash\", \"input\": {\"description\": \"Run the sync test suite\", \"command\": \"swift test --filter SyncTests\"}}]}, \"timestamp\": \"2026-12-04T09:22:05Z\"}\n"
+  },
+  {
+   "path": ".claude/projects/-home-dev-quillfern-web/00000000-0000-4000-8000-0000000000c5.jsonl",
+   "text": "{\"type\": \"user\", \"message\": {\"content\": \"Add a 'last edited' line to the editor footer.\"}, \"timestamp\": \"2026-12-04T10:05:00Z\"}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"Adding a formatter next to the word count.\"}, {\"type\": \"tool_use\", \"name\": \"Edit\", \"input\": {\"file_path\": \"${SANDBOX}/quillfern-web/src/editor/dates.ts\", \"old_string\": \"export function shortDate\", \"new_string\": \"export function lastEdited\"}}]}, \"timestamp\": \"2026-12-04T10:06:12Z\"}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"name\": \"Write\", \"input\": {\"file_path\": \"${SANDBOX}/quillfern-web/src/editor/dates.test.ts\", \"content\": \"tests\\n\"}}]}, \"timestamp\": \"2026-12-04T10:06:40Z\"}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"The footer works. One choice before I finish: how should the date read? Relative is friendliest; a short date is the same for everyone.\"}]}, \"timestamp\": \"2026-12-04T10:07:02Z\"}\n"
+  },
+  {
+   "path": ".claude/projects/-home-dev-sync-api/00000000-0000-4000-8000-0000000000c6.jsonl",
+   "text": "{\"type\": \"user\", \"message\": {\"content\": \"How is the sync v2 rollout going?\"}, \"timestamp\": \"2026-12-04T08:40:00Z\"}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"name\": \"Bash\", \"input\": {\"description\": \"Check rollout status\", \"command\": \"./scripts/rollout.sh status\"}}]}, \"timestamp\": \"2026-12-04T08:40:05Z\"}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"Sync v2 is at 10% of accounts. Errors are 0.02%, the same as v1, and p95 latency dropped from 240 ms to 180 ms.\\n\\nI'd go to 25% once Kit's merge fix lands, likely this afternoon.\"}]}, \"timestamp\": \"2026-12-04T08:40:18Z\"}\n{\"type\": \"user\", \"message\": {\"content\": \"Sounds good. Ping me before 25%.\"}, \"timestamp\": \"2026-12-04T08:41:00Z\"}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"Will do.\"}]}, \"timestamp\": \"2026-12-04T08:41:03Z\"}\n"
+  },
+  {
+   "path": ".claude/projects/-home-dev-sync-api/00000000-0000-4000-8000-0000000000c7.jsonl",
+   "text": "{\"type\": \"user\", \"message\": {\"content\": \"Two devices editing the same note lose one side's changes. Fix it.\"}, \"timestamp\": \"2026-12-04T09:50:00Z\"}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"Found it: on a conflict we keep the newest note whole. I'll merge field by field instead, so a title edit on one phone and a body edit on the other both survive.\"}, {\"type\": \"tool_use\", \"name\": \"Grep\", \"input\": {\"pattern\": \"fn newest\", \"path\": \"src/sync\"}}]}, \"timestamp\": \"2026-12-04T09:51:30Z\"}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"name\": \"Edit\", \"input\": {\"file_path\": \"/home/dev/sync-api/src/sync/merge.rs\", \"old_string\": \"let winner = newest(a, b);\", \"new_string\": \"let winner = merge_fields(a, b);\"}}]}, \"timestamp\": \"2026-12-04T09:52:10Z\"}\n"
+  },
+  {
+   "path": ".claude/projects/-home-dev-site/00000000-0000-4000-8000-0000000000ca.jsonl",
+   "text": "{\"type\": \"user\", \"message\": {\"content\": \"Rewrite the pricing page. Short and plain.\"}, \"timestamp\": \"2026-12-04T09:30:00Z\"}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"name\": \"Read\", \"input\": {\"file_path\": \"/home/dev/site/content/pricing.md\"}}]}, \"timestamp\": \"2026-12-04T09:30:04Z\"}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"The current page has four plans and a long FAQ. I'll cut it to Free and Pro with one comparison table and five questions.\"}]}, \"timestamp\": \"2026-12-04T09:30:22Z\"}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"name\": \"Edit\", \"input\": {\"file_path\": \"/home/dev/site/content/pricing.md\", \"old_string\": \"## Plans\", \"new_string\": \"## Two plans\"}}]}, \"timestamp\": \"2026-12-04T09:34:50Z\"}\n"
+  },
+  {
+   "path": "README.md",
+   "text": "# Quillfern\n\nNotes that sync everywhere. This box runs the team's agents.\n\n- `notes/` plans and checklists\n- `quillfern-web/` the web app\n- `scripts/` small helpers\n",
+   "keep": true
+  },
+  {
+   "path": "notes/release-2.4.md",
+   "text": "# Release 2.4\n\n- [x] Search across notebooks\n- [x] Pinned notes on desktop\n- [ ] iOS sync tests green\n- [ ] Web editor footer\n- [ ] Desktop offline drafts\n\nTarget: Thursday.\n",
+   "keep": true
+  },
+  {
+   "path": "notes/weekly-plan.md",
+   "text": "# This week\n\n1. Ship 2.4\n2. Sync v2 to 25% of accounts\n3. Publish the new pricing page\n",
+   "keep": true
+  },
+  {
+   "path": "notes/ideas.md",
+   "text": "# Ideas\n\n- Daily note template\n- Share a notebook by link\n- Markdown tables in the editor\n",
+   "keep": true
+  },
+  {
+   "path": "reports/week-48.md",
+   "text": "# Week 48\n\n| Metric | Change |\n|---|---|\n| Active writers | +6% |\n| Notes created | +9% |\n| Sync errors | 0.02% |\n"
+  },
+  {
+   "path": "scripts/deploy.sh",
+   "text": "#!/bin/sh\nset -e\necho \"Deploying quillfern-web\"\nnpm run build\n",
+   "mode": "0755"
+  },
+  {
+   "path": "scripts/backup-check.sh",
+   "text": "#!/bin/sh\necho \"Latest backup: ok\"\n",
+   "mode": "0755"
+  }
+ ],
+ "repos": [
+  {
+   "path": "quillfern-web",
+   "branch": "main",
+   "commits": [
+    {
+     "message": "Editor shell with word count",
+     "files": {
+      "README.md": "# quillfern-web\n\nThe Quillfern web app.\n",
+      "package.json": "{\n  \"name\": \"quillfern-web\",\n  \"version\": \"2.3.0\",\n  \"private\": true\n}\n",
+      "src/editor/Footer.tsx": "import { wordCount } from './words';\n\nexport function Footer({ text }: { text: string }) {\n  return <footer>{wordCount(text)} words</footer>;\n}\n",
+      "src/editor/words.ts": "export function wordCount(text: string): number {\n  return text.split(/\\s+/).filter(Boolean).length;\n}\n",
+      ".gitignore": "node_modules/\ndist/\n.env\n",
+      "tsconfig.json": "{\n  \"compilerOptions\": { \"strict\": true, \"target\": \"ES2022\", \"jsx\": \"react-jsx\" }\n}\n",
+      "vite.config.ts": "import { defineConfig } from \"vite\";\n\nexport default defineConfig({ server: { port: 5173 } });\n",
+      "public/favicon.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"7\"/></svg>\n",
+      "docs/CONTRIBUTING.md": "# Contributing\n\nRun `npm test` before you push.\n",
+      "src/main.tsx": "import { createRoot } from \"react-dom/client\";\nimport { Editor } from \"./editor/Editor\";\n\ncreateRoot(document.getElementById(\"root\")!).render(<Editor />);\n"
+     }
+    },
+    {
+     "message": "Add date helpers",
+     "files": {
+      "src/editor/dates.ts": "export function shortDate(d: Date): string {\n  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });\n}\n"
+     }
+    },
+    {
+     "message": "Bump to 2.4.0",
+     "files": {
+      "package.json": "{\n  \"name\": \"quillfern-web\",\n  \"version\": \"2.4.0\",\n  \"private\": true\n}\n"
+     }
+    }
+   ],
+   "worktree": {
+    "src/editor/dates.ts": "export function shortDate(d: Date): string {\n  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });\n}\n\nexport function lastEdited(d: Date, now = new Date()): string {\n  const mins = Math.round((now.getTime() - d.getTime()) / 60000);\n  if (mins < 60) return `${mins} min ago`;\n  if (mins < 60 * 24) return `${Math.round(mins / 60)} hours ago`;\n  return shortDate(d);\n}\n",
+    "src/editor/dates.test.ts": "import { lastEdited } from './dates';\n\ntest('minutes', () => {\n  const now = new Date('2026-12-04T10:00:00Z');\n  expect(lastEdited(new Date('2026-12-04T09:58:00Z'), now)).toBe('2 min ago');\n});\n"
+   }
+  }
+ ],
+ "git": {
+  "/home/dev/quillfern": "main",
+  "/home/dev/quillfern-ios": "fix/sync-tests",
+  "/home/dev/quillfern-desktop": "feature/offline-drafts",
+  "/home/dev/quillfern-web": "feature/editor-footer",
+  "/home/dev/sync-api": "fix/field-merge",
+  "/home/dev/infra": "main",
+  "/home/dev/analytics": "main",
+  "/home/dev/site": "pricing-refresh"
+ },
+ "mosh": {
+  "shell": "cat <<'EOT'\nQuillfern dev box\n\n~/quillfern-web $ git log --oneline -4\na1c9e02 Footer shows when a note was edited\n7f3b2d1 Word count skips code blocks\n4e8a610 Sync v2 behind a flag\n19d0c3b Release notes for 2.4\n~/quillfern-web $ git status -s\n M src/editor/dates.ts\n?? src/editor/dates.test.ts\n~/quillfern-web $ npm test --silent\n PASS  src/editor/words.test.ts\n PASS  src/editor/dates.test.ts\nTests: 18 passed, 18 total\nEOT\nprintf '~/quillfern-web $ '; stty -echo; cat"
+ },
+ "expect": {
+  "hc": true,
+  "agents": 11,
+  "blocked": 3,
+  "one_tap": [
+   "t3",
+   "t5",
+   "t7"
+  ],
+  "lasting": {
+   "t3": 2,
+   "t7": 2
+  },
+  "teams": true,
+  "members": 11,
+  "companies": [
+   "Quillfern"
+  ],
+  "spend": true,
+  "user_layouts": 3,
+  "repos": {
+   "quillfern-web": "main"
+  },
+  "dirty": {
+   "quillfern-web": [
+    "src/editor/dates.ts",
+    "src/editor/dates.test.ts"
+   ]
+  },
+  "gaps_at_ms": []
+ }
+}

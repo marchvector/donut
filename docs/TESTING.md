@@ -178,6 +178,7 @@ and evaluators over it.
     "docs": { "donut.layouts": { "version": 1, "layouts": [] }, "claude.sessions": "…" },
     "templates": { "templates": [ { "name": "fixer", "description": "", "command": "claude" } ] },
     "refuse_send_when_blocked": true,
+    "screen_header": true,       // terminal.read starts with "fake screen of <address>" (false: the screen alone)
     "endless_line": { "after": "templates.list", "bytes": 268435456 },  // hostile: no newline, ever
     "generations": [1],          // what hello speaks; another is refused with unsupported_generation…
     "refuse_generation": true,   // …or, when false, answered with the newest one (an hc that predates the parameter)
@@ -271,6 +272,7 @@ client notices missed events). UI tests may read the same facts.
 | `restart` | #22: two gaps, then hc restarts at 6.1 s (seq back to 1, builder and reviewer swap addresses), a lost shell comes back with `restarted`, builder blocks at 6.7 s |
 | `removed` | #22: doomed (t1) removed at 12 s, wrapped-up (t6) finished at 14 s, finished-job (t5) finished already; for fake `hc attach` and Peek of gone terminals |
 | `scale` | #22: 1,000 terminals, 200 agents (20 blocked), and 600 status events at 20 a second from 3 s |
+| `store` | #55: store screenshots. Quillfern, a fictional notes-app company: 4 teams, 11 agents (6 working, 2 idle, 1 done, 3 blocked with one-tap answers: a Bash and an edit permission, each with a lasting option, and a date-format question), a plain shell, spend for everyone, six chat transcripts, three custom layouts (`App board`, `Platform`, `Waiting on me`), fake git branches per project under `/home/dev`, notes in the sandbox and a real `quillfern-web` repo with an uncommitted edit and a new test file |
 
 The mosh `resize_flood` hook is a `WINCH` trap. A shell only runs traps between commands, so a
 scenario that uses it must keep `cat` in the background and `wait` on it, as `hostile` does.
@@ -586,6 +588,15 @@ goldens live in `ios/DonutUITests/Goldens/<device>-iOS-<version>/`. See its READ
 tolerance and masks. `SnapshotDiff.swift` does the comparison, and `scripts/snapshot-diff-check.sh`
 tests it on the Mac (`swift-smoke.sh` runs that too). A failed screen leaves golden / actual / diff
 PNGs and `ios/build/snapshots/report.html`. `scripts/update-goldens.sh` re-records.
+
+## Store screenshots (#56)
+
+`scripts/store-screenshots.sh [ios|android|all]` shoots the App Store and Play Store screenshots.
+It uses the `testStore…` tests (`ios/DonutUITests/StoreScreenshots.swift`,
+`StoreScreenshotsUITests.kt`) against the `store` scenario, in light and dark, on the iPhone 6.9"
+and iPad 13" simulators and on an Android phone, 7" tablet and 10" tablet, one device at a time.
+`scripts/store-frame.py` turns the shots into the exact store sizes, with captions from
+`store/screenshots/captions.json`. See [STORE-SCREENSHOTS.md](STORE-SCREENSHOTS.md).
 
 ## Nightly
 

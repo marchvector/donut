@@ -39,6 +39,11 @@ final class DonutUITests: XCTestCase {
 
     func runsInThisScenario() -> Bool {
         let method = name.split(separator: " ").last.map { String($0.dropLast()) } ?? name
+        // Store screenshots (#56, StoreScreenshots.swift): the store scenario, or asked for by
+        // TEST_RUNNER_STORE_SHOTS=1 (scripts/store-screenshots.sh) against any other.
+        if method.hasPrefix("testStore") {
+            return scenario == "store" || ProcessInfo.processInfo.environment["STORE_SHOTS"] == "1"
+        }
         if method.hasPrefix("testIn") { return method.hasPrefix("testIn" + Self.camel(scenario)) }
         // Screenshot goldens (#27) are taken on every scenario but `live`, whose timeline moves.
         if method.hasPrefix("testSnapshot") { return Self.snapshotScenarios.contains(scenario) }

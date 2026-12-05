@@ -34,7 +34,7 @@ fn all_specs() -> Vec<String> {
 #[test]
 fn ships_the_seven_scenarios_and_default() {
     let names = scenario::builtin_names();
-    for want in ["default", "empty", "big-org", "needs-you", "live", "multi-host", "hostile", "repos"] {
+    for want in ["default", "empty", "big-org", "needs-you", "live", "multi-host", "hostile", "repos", "store"] {
         assert!(names.iter().any(|n| n == want), "missing scenario {want}: {names:?}");
     }
 }

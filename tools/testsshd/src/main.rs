@@ -468,7 +468,7 @@ fn fake_hc_reply(line: &str, ch: ChannelId, s: &mut Session, srv: &Srv) -> Resul
                 (g.table.iter().any(|t| t["address"] == who), g.screens.get(who).cloned().unwrap_or_else(|| "> ".into()))
             };
             if known {
-                let text = format!("fake screen of {who}\n{screen}");
+                let text = if h.screen_header { format!("fake screen of {who}\n{screen}") } else { screen };
                 s.data(ch, rpc_reply(&id, json!({"complete": true, "how": "screen", "text": text})).into_bytes())?
             } else {
                 // Like hc: a removed (or never seen) terminal can't be read.

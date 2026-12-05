@@ -12,3 +12,6 @@ android/app/google-services.json
 android/app/src/main/jniLibs/
 android/app/src/main/java/uniffi/
 .DS_Store
+# Store screenshots (docs/STORE-SCREENSHOTS.md): raw captures are regenerated; the framing venv is local.
+store/screenshots/raw/
+store/.venv/

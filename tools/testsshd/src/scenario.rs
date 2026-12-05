@@ -120,6 +120,10 @@ struct RawHc {
     templates: Option<Value>,
     #[serde(default = "yes")]
     refuse_send_when_blocked: bool,
+    /// `terminal.read` text starts with a `fake screen of <address>` line (default true; tests
+    /// look for it). The store scenario turns it off so wall cards show only the screen.
+    #[serde(default = "yes")]
+    screen_header: bool,
     #[serde(default)]
     endless_line: Option<EndlessLine>,
     /// Protocol generations this hc speaks (default `[1]`): a `hello` asking for another is
@@ -251,6 +255,7 @@ pub struct Hc {
     /// The `templates.list` result.
     pub templates: Value,
     pub refuse_send_when_blocked: bool,
+    pub screen_header: bool,
     pub endless_line: Option<EndlessLine>,
     pub generations: Vec<u64>,
     pub refuse_generation: bool,
@@ -696,6 +701,7 @@ fn build(name: &str, raw: Raw) -> Result<Scenario, Error> {
                 docs: h.docs,
                 templates,
                 refuse_send_when_blocked: h.refuse_send_when_blocked,
+                screen_header: h.screen_header,
                 endless_line: h.endless_line,
                 generations: h.generations,
                 refuse_generation: h.refuse_generation,

@@ -1,0 +1,1 @@
+terminal,sftp,shell,console,server,port forward,dashboard,devops,remote,client,keys,tunnel,admin,ai
