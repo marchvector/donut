@@ -1,0 +1,14 @@
+[package]
+name = "donut-soak"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+publish = false
+description = "Dev-only core soak (#28): N tabs of the soak scenario's streaming mosh shell through udp-chaos, driven by the app's own mosh client and terminal, for as long as asked"
+
+[dependencies]
+donut-mosh = { path = "../../core/donut-mosh" }
+donut-term = { path = "../../core/donut-term" }
+donut-testsshd = { path = "../testsshd" }
+udp-chaos = { path = "../udp-chaos" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "process", "sync"] }

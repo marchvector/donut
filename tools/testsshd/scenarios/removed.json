@@ -1,0 +1,26 @@
+{
+ "description": "Terminals that go away while someone looks at them, and one that is already over (#22). doomed (t1) is removed at 12 s; wrapped-up (t6) finishes at 14 s; finished-job (t5) finished before the app connected. hc attach on any of them (over SSH or mosh) is faked: a live terminal's attach ends with hc's note when the timeline removes or finishes it, and attaching to a finished or removed one is refused. terminal.read of a removed terminal is not_found. Run testsshd with --timeline-speed to make it quicker.",
+ "hc": {
+  "seq": 70,
+  "terminals": [
+   {"address": "t1", "name": "doomed", "agent": true, "cwd": "/home/fake/acme", "status": "working", "turn": 3,
+    "labels": {"claude.session": "00000000-0000-4000-8000-0000000000d1"}, "screen_text": "Doomed work…\n> "},
+   {"address": "t2", "name": "survivor", "agent": true, "cwd": "/home/fake/acme", "status": "working", "screen_text": "Still here.\n> "},
+   {"address": "t5", "name": "finished-job", "agent": true, "state": "finished", "status": null, "exit_code": 0,
+    "finished_ms": 1763800500000, "screen_text": "All done.\n$ "},
+   {"address": "t6", "name": "wrapped-up", "agent": true, "status": "working", "screen_text": "Wrapping up…\n> "}
+  ],
+  "timeline": [
+   {"at_ms": 12000, "terminal": "t1", "type": "removed", "data": {}},
+   {"at_ms": 14000, "terminal": "t6", "type": "finished", "data": {"exit_code": 0, "reason": "exited"}}
+  ]
+ },
+ "expect": {
+  "hc": true,
+  "agents": 3,
+  "blocked": 0,
+  "removed_at_ms": {"t1": 12000},
+  "finished_at_ms": {"t6": 14000},
+  "finished": ["t5"]
+ }
+}

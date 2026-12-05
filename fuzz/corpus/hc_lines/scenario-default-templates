@@ -1,0 +1,1 @@
+{"id":3,"result":{"templates":[{"name":"reviewer","description":"Reviews the current diff and leaves comments","command":"claude --model opus"},{"name":"fixer","description":"Fixes failing tests, one at a time","command":"claude"},{"name":"broken","description":"","command":"","error":"template file has no command line"}]}}

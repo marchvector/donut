@@ -1,0 +1,133 @@
+{
+ "description": "A timeline: builder (t1) goes working → blocked on a question at 2 s → working at 5 s → done at 8 s; reviewer (t2) turns blocked at 3 s in an event that is never sent (a missed-event gap the client must notice at 4 s and re-subscribe over); a scout (t7) is created at 6 s and removed at 9.5 s; a final dropped event at 10 s is revealed by a heartbeat at 11 s.",
+ "hc": {
+  "seq": 500,
+  "terminals": [
+   {
+    "address": "t1",
+    "name": "builder",
+    "agent": true,
+    "cwd": "/home/fake/acme",
+    "status": "working",
+    "turn": 1,
+    "screen_text": "Building…\n> "
+   },
+   {
+    "address": "t2",
+    "name": "reviewer",
+    "agent": true,
+    "cwd": "/home/fake/acme",
+    "status": "working",
+    "turn": 4,
+    "screen_text": "Reviewing…\n> "
+   },
+   {
+    "address": "t3",
+    "name": null,
+    "cwd": "/home/fake"
+   }
+  ],
+  "timeline": [
+   {
+    "at_ms": 1000,
+    "terminal": "t1",
+    "type": "turn",
+    "data": {
+     "turn": 2
+    }
+   },
+   {
+    "at_ms": 2000,
+    "terminal": "t1",
+    "status": "blocked",
+    "kind": "question",
+    "msg": "Pick one",
+    "screen_text": {
+     "$file": "../../../core/donut-hc/tests/fixtures/prompts/question-colour.handbuilt.txt"
+    }
+   },
+   {
+    "at_ms": 3000,
+    "terminal": "t2",
+    "status": "blocked",
+    "kind": "permission",
+    "drop": true,
+    "screen_text": {
+     "$file": "../../../core/donut-hc/tests/fixtures/prompts/permission-edit-file.handbuilt.txt"
+    },
+    "note": "the gap: never sent"
+   },
+   {
+    "at_ms": 4000,
+    "terminal": "t1",
+    "type": "title",
+    "data": {
+     "title": "picking a colour"
+    }
+   },
+   {
+    "at_ms": 5000,
+    "terminal": "t1",
+    "status": "working",
+    "screen_text": "Painting it red…\n> "
+   },
+   {
+    "at_ms": 6000,
+    "type": "created",
+    "data": {
+     "address": "t7",
+     "name": "scout",
+     "agent": true,
+     "cwd": "/home/fake/acme",
+     "status": "working",
+     "screen_text": "Scouting…\n> "
+    }
+   },
+   {
+    "at_ms": 8000,
+    "terminal": "t1",
+    "status": "done",
+    "screen_text": "Done: the button is red.\n> "
+   },
+   {
+    "at_ms": 9500,
+    "terminal": "t7",
+    "type": "removed"
+   },
+   {
+    "at_ms": 10000,
+    "terminal": "t2",
+    "status": "done",
+    "drop": true,
+    "screen_text": "Review done.\n> "
+   },
+   {
+    "at_ms": 11000,
+    "heartbeat": true
+   }
+  ]
+ },
+ "git": {
+  "/home/fake/acme": "main"
+ },
+ "expect": {
+  "agents": 2,
+  "blocked_at_ms": {
+   "2500": [
+    "t1"
+   ],
+   "4500": [
+    "t1",
+    "t2"
+   ],
+   "5500": [
+    "t2"
+   ],
+   "12000": []
+  },
+  "gaps_at_ms": [
+   4000,
+   11000
+  ]
+ }
+}

@@ -1,0 +1,16 @@
+⏺ I need one decision before I wire up the cache.
+
+────────────────────────────────────────────────────────────────────────────────
+ ☐ Cache
+
+Which store should back the session cache?
+
+❯ 1. Redis
+     In-memory, supports TTLs; needs a running service
+  2. SQLite
+     Embedded file, no extra service
+  3. Keep the in-process map
+     Simplest; lost on restart
+  4. Type something.
+
+Enter to select · ↑/↓ to navigate · Esc to cancel

@@ -1,0 +1,108 @@
+# Nightly (#28, #23): fuzzing, a deep proptest pass, the core soak, the app soak, the UI monkey, and the slow UI tests
+# (ten real minutes in the background; every test on an iPhone SE and an iPad).
+# docs/TESTING.md#nightly. Reports and fuzz reproducers are uploaded as artifacts.
+name: nightly
+on:
+  schedule:
+    - cron: "0 7 * * *" # 07:00 UTC
+  workflow_dispatch:
+    inputs:
+      fuzz_seconds: { description: "Seconds per fuzz target", default: "600" }
+      soak_hours: { description: "App soak length (hours); GitHub-hosted runners stop at 6 h", default: "5" }
+      monkey_minutes: { description: "UI monkey length (minutes)", default: "10" }
+      chaos: { description: "udp-chaos profile for the soaks", default: "lossy:rate=0.1" }
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install nightly --profile minimal && cargo install cargo-fuzz --locked
+      - name: Fuzz every untrusted parser
+        run: scripts/fuzz.sh --seconds "${{ inputs.fuzz_seconds || '600' }}" --keep
+      - name: New corpus entries and reproducers
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-${{ github.run_id }}
+          path: |
+            fuzz/artifacts/
+            fuzz/corpus/
+          if-no-files-found: ignore
+
+  proptest-deep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Corpus replay + 50k proptest mutations per target (stable)
+        run: PROPTEST_CASES=50000 cargo test -p donut-fuzz --release
+
+  soak-core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y mosh
+      - name: 8 tabs of streaming mosh through udp-chaos, 1 hour
+        run: scripts/soak.sh --core --hours 1 --chaos "${{ inputs.chaos || 'lossy:rate=0.1' }}" --out soak-core
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: soak-core-${{ github.run_id }}, path: soak-core/ }
+
+  soak-ios:
+    # The issue asks for 8 h; set the repo variable DONUT_SOAK_RUNNER to a self-hosted macOS
+    # runner label to go past GitHub-hosted runners' 6 h cap.
+    runs-on: ${{ vars.DONUT_SOAK_RUNNER || 'macos-15' }}
+    timeout-minutes: 600
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+      - run: brew install xcodegen mosh
+      - name: Boot a simulator
+        run: |
+          udid=$(xcrun simctl list devices available | grep -E 'iPhone' | grep -oE '[0-9A-F-]{36}' | head -1)
+          xcrun simctl boot "$udid" || true
+          echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
+      - name: App soak (8 tabs, chaos, memory/CPU over time)
+        env:
+          XCODEBUILD_EXTRA: CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Manual
+        run: scripts/soak.sh --ios "$SIM_UDID" --hours "${{ inputs.soak_hours || '5' }}" --chaos "${{ inputs.chaos || 'lossy:rate=0.1' }}" --out soak-ios
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: soak-ios-${{ github.run_id }}, path: soak-ios/ }
+
+  monkey:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+      - run: brew install xcodegen mosh
+      - name: Boot a simulator
+        run: |
+          udid=$(xcrun simctl list devices available | grep -E 'iPhone' | grep -oE '[0-9A-F-]{36}' | head -1)
+          xcrun simctl boot "$udid" || true
+          echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
+      - name: UI monkey (seed = run number, so a failure replays)
+        env:
+          XCODEBUILD_EXTRA: CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Manual
+        run: scripts/ios-monkey.sh "$SIM_UDID" --minutes "${{ inputs.monkey_minutes || '10' }}" --seed "${{ github.run_number }}"
+
+  ios-ui-nightly:
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+      - run: brew install xcodegen mosh
+      - name: Boot a simulator
+        run: |
+          udid=$(xcrun simctl list devices available | grep -E 'iPhone' | grep -oE '[0-9A-F-]{36}' | head -1)
+          xcrun simctl boot "$udid" || true
+          echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
+      - name: Ten minutes in the background
+        run: XCODEBUILD_EXTRA="CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Manual" scripts/ios-ui-tests.sh "$SIM_UDID" --nightly --only testNightlyBackgroundTenMinutes
+      - name: Every test on an iPhone SE and an iPad
+        run: XCODEBUILD_EXTRA="CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Manual" scripts/ios-ui-tests.sh "$SIM_UDID" --sizes

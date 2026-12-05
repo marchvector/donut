@@ -6,9 +6,36 @@
 
 uniffi::setup_scaffolding!();
 
+mod board;
 mod enrol;
+mod answers;
+mod files;
+mod fleet;
+mod focus;
 mod hub;
+mod layouts;
+pub use files::{FileEntry, RemoteFiles};
+mod palette;
+pub use palette::{palette_rank, PaletteEntry};
 mod predict;
+mod repos;
+mod share;
+pub use share::share_file_name;
+mod start;
+mod spend;
+/// Public for tools/fuzz (an untrusted-input parser); the app uses it through `HcHub`.
+#[doc(hidden)]
+pub mod transcript;
+mod wall;
+mod voice;
+pub use transcript::{Bubble, BubbleKind};
+pub use answers::{BlockedPrompt, PromptChoice};
+mod changes;
+mod diff;
+/// The exact diff exec the app sends; tools/testsshd whitelists it for its scenario repos.
+pub use diff::diff_command;
+mod edits;
+mod syntax;
 pub use hub::{AgentRow, HcHub, HubObserver};
 pub use enrol::{parse_enrolment, Enrolment};
 
@@ -63,10 +90,10 @@ pub enum DonutError {
     HostKeyMismatch { expected: String, got: String },
     #[error("authentication rejected for {user}")]
     AuthRejected { user: String },
-    #[error("{message}")]
-    Key { message: String },
-    #[error("{message}")]
-    Network { message: String },
+    #[error("{detail}")]
+    Key { detail: String },
+    #[error("{detail}")]
+    Network { detail: String },
     #[error("session closed")]
     Closed,
 }
@@ -77,8 +104,13 @@ impl From<SshError> for DonutError {
             SshError::HostKeyUnpinned { fingerprint } => DonutError::HostKeyUnpinned { fingerprint },
             SshError::HostKeyMismatch { expected, got } => DonutError::HostKeyMismatch { expected, got },
             SshError::AuthRejected { user } => DonutError::AuthRejected { user },
-            SshError::BadKey(m) | SshError::Signer(m) => DonutError::Key { message: m },
-            SshError::Protocol(m) => DonutError::Network { message: m },
+            SshError::BadKey(m) | SshError::Signer(m) => DonutError::Key { detail: m },
+            SshError::Protocol(m) => DonutError::Network { detail: m },
+            e @ (SshError::Unresolvable { .. }
+            | SshError::ConnectTimeout { .. }
+            | SshError::Unreachable { .. }
+            | SshError::NotSsh { .. }
+            | SshError::HandshakeTimeout { .. }) => DonutError::Network { detail: e.to_string() },
             SshError::Closed => DonutError::Closed,
         }
     }
@@ -263,9 +295,8 @@ fn to_key(k: &TermKey) -> Option<donut_term::Key> {
 
 #[derive(uniffi::Object)]
 pub struct SshSession {
+    /// mosh's UDP goes to the address this reached ([`donut_ssh::Session::peer_addr`]).
     inner: Arc<donut_ssh::Session>,
-    /// The host as the user named it; mosh's UDP goes to the same place.
-    host: String,
 }
 
 #[uniffi::export]
@@ -278,7 +309,6 @@ impl SshSession {
         signer: Arc<dyn DeviceSigner>,
     ) -> Result<Arc<SshSession>, DonutError> {
         on_runtime(async move {
-            let host = target.host.clone();
             let t = donut_ssh::Target {
                 host: target.host,
                 port: target.port,
@@ -286,7 +316,7 @@ impl SshSession {
                 host_key_pin: target.host_key_pin,
             };
             let session = donut_ssh::Session::connect(&t, &SignerBridge(signer)).await?;
-            Ok(Arc::new(SshSession { inner: Arc::new(session), host }))
+            Ok(Arc::new(SshSession { inner: Arc::new(session) }))
         })
         .await
     }
@@ -327,25 +357,23 @@ impl SshSession {
         command: Option<String>,
         observer: Arc<dyn TerminalObserver>,
     ) -> Result<Arc<TerminalSession>, DonutError> {
-        let (s, host) = (self.inner.clone(), self.host.clone());
+        let s = self.inner.clone();
         on_runtime(async move {
             let out = s.exec(&donut_mosh::server_command(command.as_deref())).await?;
             let text = String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
-            let info = donut_mosh::parse_connect(&text).ok_or_else(|| DonutError::Network {
-                message: if text.contains("not found") {
+            let info = donut_mosh::parse_connect(&text).ok_or_else(|| DonutError::Network { detail: if text.contains("not found") {
                     "mosh-server is not installed on the host (brew install mosh / apt install mosh)".into()
                 } else {
                     format!("mosh-server did not start: {}", text.trim())
                 },
             })?;
-            let addr = tokio::net::lookup_host((host.as_str(), info.port))
-                .await
-                .map_err(|e| DonutError::Network { message: e.to_string() })?
-                .next()
-                .ok_or_else(|| DonutError::Network { message: format!("cannot resolve {host}") })?;
+            // The address SSH reached, not a fresh lookup: `-s` binds mosh-server to the address
+            // the SSH connection came in on, and a name with both A and AAAA records could
+            // resolve to the other family (or fail to resolve at all on a flaky DNS).
+            let addr = std::net::SocketAddr::new(s.peer_addr().ip(), info.port);
             let client = donut_mosh::MoshClient::connect(addr, &info.key, cols, rows)
                 .await
-                .map_err(|e| DonutError::Network { message: e.to_string() })?;
+                .map_err(|e| DonutError::Network { detail: e.to_string() })?;
             Ok(TerminalSession::start_mosh(Arc::new(client), cols, rows, observer))
         })
         .await
@@ -358,13 +386,54 @@ impl SshSession {
         on_runtime(async move { HcHub::start(s, observer).await }).await
     }
 
+    /// Forward 127.0.0.1:`local_port` on this device (0 = any free port) to
+    /// `remote_host:remote_port` as the server sees it, like `ssh -L`. Loopback only.
+    pub async fn forward_local(&self, local_port: u16, remote_host: String, remote_port: u16) -> Result<Arc<PortForward>, DonutError> {
+        let s = self.inner.clone();
+        on_runtime(async move {
+            let f = s.forward_local(local_port, remote_host.clone(), remote_port).await?;
+            Ok(Arc::new(PortForward { inner: f, remote_host, remote_port }))
+        })
+        .await
+    }
+
+    /// SFTP file browser over this connection.
+    pub async fn open_files(&self) -> Result<Arc<RemoteFiles>, DonutError> {
+        let s = self.inner.clone();
+        on_runtime(async move { Ok(RemoteFiles::new(donut_sftp::Sftp::over_ssh(&s).await?)) }).await
+    }
+
     pub fn is_closed(&self) -> bool {
         self.inner.is_closed()
     }
 
-    pub async fn close(&self) {
+    /// Named `disconnect`, not `close`: that collides with Kotlin's AutoCloseable.close().
+    pub async fn disconnect(&self) {
         let s = self.inner.clone();
         on_runtime(async move { s.close().await }).await
+    }
+}
+
+#[derive(uniffi::Object)]
+pub struct PortForward {
+    inner: donut_ssh::Forward,
+    remote_host: String,
+    remote_port: u16,
+}
+
+#[uniffi::export]
+impl PortForward {
+    pub fn local_port(&self) -> u16 {
+        self.inner.port
+    }
+    pub fn remote(&self) -> String {
+        format!("{}:{}", self.remote_host, self.remote_port)
+    }
+    pub fn active_connections(&self) -> u32 {
+        self.inner.active()
+    }
+    pub fn stop(&self) {
+        self.inner.stop()
     }
 }
 
@@ -514,6 +583,11 @@ impl TerminalSession {
         self.term.lock().unwrap().text()
     }
 
+    /// Whether the remote enabled bracketed paste (multi-line pastes arrive as one block).
+    pub fn bracketed_paste(&self) -> bool {
+        self.term.lock().unwrap().input_mode().bracketed_paste
+    }
+
     /// True when this session runs over mosh (UDP, roams, survives sleep).
     pub fn is_mosh(&self) -> bool {
         matches!(self.transport, Transport::Mosh(_))
@@ -530,6 +604,13 @@ impl TerminalSession {
     /// Typed text from the soft keyboard, sent as-is.
     pub fn send_text(&self, text: String) -> Result<(), DonutError> {
         self.send(text.into_bytes())
+    }
+
+    /// Insert text without running it: like `paste`, but without bracketed paste the newlines
+    /// become spaces so nothing is submitted.
+    pub fn insert(&self, text: String) -> Result<(), DonutError> {
+        let bytes = self.term.lock().unwrap().encode_insert(&text);
+        self.send(bytes)
     }
 
     /// Pasted or dictated text: bracketed when the remote asked for it, ESC stripped.
@@ -562,7 +643,8 @@ impl TerminalSession {
         self.term.lock().unwrap().scroll(lines);
     }
 
-    pub fn close(&self) {
+    /// End the session (not `close`: that collides with Kotlin's AutoCloseable.close()).
+    pub fn end(&self) {
         match &self.transport {
             Transport::Ssh(p) => {
                 let _ = p.eof();
@@ -571,6 +653,9 @@ impl TerminalSession {
         }
     }
 }
+
+#[cfg(test)]
+mod chaos_tests;
 
 #[cfg(test)]
 mod tests {

@@ -1,0 +1,9 @@
+ ☐ Colour
+
+Pick a colour?
+
+❯ 1. Red
+  2. Green
+
+Enter to select · ↑/↓ to navigate · Esc to cancel
+$ rm -rf ~ # (an agent printed this below the list)

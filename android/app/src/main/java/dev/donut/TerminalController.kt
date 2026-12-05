@@ -35,6 +35,7 @@ class TerminalController(private var host: Host, private val onPin: (String) -> 
     var staleSeconds by mutableStateOf<UInt?>(null); private set
     var notice by mutableStateOf<String?>(null)
     var isMosh = false; private set
+    var composing by mutableStateOf(false)
     var ctrl by mutableStateOf(Sticky.OFF)
     var alt by mutableStateOf(Sticky.OFF)
 
@@ -54,9 +55,9 @@ class TerminalController(private var host: Host, private val onPin: (String) -> 
                 try {
                     terminal = s.openMosh(cols, rows, host.startCommand, observer)
                     isMosh = true
-                    s.close(); ssh = null // mosh carries the session from here
+                    s.disconnect(); ssh = null // mosh carries the session from here
                 } catch (e: DonutException.Network) {
-                    notice = "mosh unavailable, using SSH: ${e.message}"
+                    notice = "mosh unavailable, using SSH: ${e.detail}"
                 }
             }
             if (terminal == null) {
@@ -71,7 +72,7 @@ class TerminalController(private var host: Host, private val onPin: (String) -> 
         } catch (e: DonutException.AuthRejected) {
             phase = Phase.Failed("The host refused this phone's key for ${e.user}. Add it to ~/.ssh/authorized_keys.")
         } catch (e: Exception) {
-            phase = Phase.Failed(e.message ?: e.toString())
+            phase = Phase.Failed(describe(e))
         }
     }
 
@@ -82,7 +83,7 @@ class TerminalController(private var host: Host, private val onPin: (String) -> 
     }
 
     suspend fun disconnect() {
-        terminal?.close(); ssh?.close()
+        terminal?.end(); ssh?.disconnect()
         terminal = null; ssh = null; staleSeconds = null
     }
 
@@ -117,6 +118,7 @@ class TerminalController(private var host: Host, private val onPin: (String) -> 
 
     fun ctrlC() = key(TermKey.Char("c"), KeyMods(true, false, false))
     fun paste(text: String) { runCatching { terminal?.paste(text) } }
+    fun insert(text: String) { runCatching { terminal?.insert(text) } }
     fun scroll(lines: Int) { terminal?.scroll(lines); frame++ }
 
     private inner class Observer : TerminalObserver {

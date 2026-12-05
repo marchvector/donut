@@ -1,0 +1,22 @@
+{
+  "_comment": "Captions above each store screenshot (scripts/store-frame.py). Keys are the shots' NN-name; reviewed with the listing copy. 'overrides' replaces a caption for one platform/device folder (e.g. android/tablet10).",
+  "style": {
+    "band": 0.15,
+    "margin": 0.05,
+    "corner": 0.035,
+    "font": null,
+    "light": { "background": "#F3EFE6", "text": "#1C1B1F", "border": "#D6D0C4" },
+    "dark": { "background": "#141417", "text": "#F3EFE6", "border": "#2E2E34" }
+  },
+  "screens": {
+    "01-needs-you": "Answer your agents in one tap",
+    "02-terminal": "A real terminal, over SSH or mosh",
+    "03-kanban": "Every agent on one board",
+    "04-wall": "Watch live screens side by side",
+    "05-chat": "Read the chat, not the scrollback",
+    "06-files": "Browse and edit files over SFTP",
+    "07-company": "Your whole agent org at a glance",
+    "08-ipad-split": "Hosts and agents side by side on iPad"
+  },
+  "overrides": {}
+}

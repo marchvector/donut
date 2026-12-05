@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Copy to ~/Library/LaunchAgents/, replace HOME_DIR, then: launchctl load -w ~/Library/LaunchAgents/com.marchvector.donut.notifier.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.marchvector.donut.notifier</string>
+  <key>ProgramArguments</key><array><string>HOME_DIR/.local/bin/donut-notifier</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>10</integer>
+  <key>StandardErrorPath</key><string>HOME_DIR/Library/Logs/donut-notifier.log</string>
+</dict>
+</plist>

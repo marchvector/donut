@@ -1,0 +1,26 @@
+donut-rec 1 80 24
+o 10
+[?1034h$ o 17
+cat unicode.txt
+o 814
+emoji: 😀 🎉 👍🏽 🇺🇸 ✅ ❤️ ⭐ end
+cjk:   日本語のテキスト 中文字符 한국어 ｆｕｌｌｗｉｄｔｈ end
+comb:  é ä ñ Z̵̡ ộ q̇ end
+zwj:   👨‍👩‍👧‍👦 🏳️‍🌈 👩🏽‍💻 🧑‍🚀 end
+rtl:   שלום עולם · مرحبا بالعالم · abc אבג 123 end
+bidi:  ‮evil‬ ⁦iso⁩ ​zero​width end
+box:   ┌─┬─┐ ╭──╮ ═══ ▁▂▃▄▅▆▇█ ⠿⣿ end
+math:  ∀x∈ℝ: x²≥0 · ∑ ∫ √ ∞ ≠ ≤ end
+wrap:  あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん end
+odd:   x日本語のテキストが右端でちょうど折り返されるかどうかを確かめるための長い行です end
+o 2
+$ m stress
+r 41 24
+o 6
+[K$ m narrow
+o 1
+eo 3
+xito 2
+
+o 6
+exit

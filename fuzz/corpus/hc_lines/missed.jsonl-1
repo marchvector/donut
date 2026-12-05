@@ -1,0 +1,1 @@
+{"id":1,"jsonrpc":"2.0","result":{"core":{"id":"38f8fa78bac6138f14f7268423abee0e","name":"demo-1"},"features":["events"],"framed":false,"generation":1,"version":"0.1.21","methods":["hello","events.subscribe"]}}

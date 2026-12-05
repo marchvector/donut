@@ -1,0 +1,90 @@
+# Handoff (2026-12-05)
+
+State: stacked draft PRs #38 (slice-1) … #60 (slice-18-push-relay) on marchvector/donut, each on
+its parent branch; main = the scaffold. Review as a chain, then collapse into one PR to main.
+slice-15 store listings + screenshots (#57), slice-16 bundle id com.marchvector.donut (#58),
+slice-17 store decisions (#59), slice-18 hosted push relay (#60).
+
+## Where things are
+- slice-11-features: issues #2-#8, #11-#13, #15, #16.
+- slice-12-testing: testing issues #17-#28 (scenarios, fleet mocks, udp-chaos, golden replays, skew,
+  hostile, network, push/state, lifecycle/visual, nightly).
+- slice-13-ipad-android: the iPad / iPhone SE fixes, terminal goldens that follow the grid down to
+  the key bar, and the `android-tests` branch merged in (#29: the first Android build, 47 Compose UI
+  tests against testsshd, 7 Android app bugs fixed, one of them in the shared mosh core).
+
+Verified on this branch after the merge (2026-12-03):
+
+| Suite | Result |
+|---|---|
+| `cargo test --workspace`, `cargo clippy --workspace --tests` | green, 0 warnings |
+| `swift-smoke.sh`, `swift-state-tests.sh`, `ios-typecheck.sh` | green |
+| iPhone 17 Pro, `default` | 45 passed, 45 skipped (the earlier `default` + `--fleet` run: 54 passed, testAccessibilityAudit failed once under load and passed on rerun) |
+| iPhone 17 Pro, the other 18 shipped scenarios (incl. chaos-lossy / chaos-blackout) | all passed (66 tests) |
+| iPhone SE and iPad Pro 13, `default` + `--fleet` | 39/39 each (screenshot tests skip: no goldens for them) |
+| Android emulator (API 37), 10 scenarios + `--fleet` | 47/47, twice |
+
+The one failure the merge run found was the test fixture, not an app: testsshd keyed its generated
+spend.json in UTC days while the apps sum local days, so after 16:00 PST the Spend screenshot showed
+half the 7-day total. Fixed in testsshd with a test; no golden re-recorded.
+
+Test-quality pass (2026-12-03, after the merge): 36 review findings addressed in 9a85024, 54629a1,
+954a884 and later. What changed: tests that passed without running now fail, mosh tests fail without
+mosh-server, every scenario `expect` key is checked, goldens carry columns and scrollback, iOS gained
+scenario, fleet, hostile and iPad UI tests, and the runners fail a run where no test ran. App bugs
+fixed along the way: an iOS host couldn't be deleted, a newline in a file name hid the rest of it on
+iOS, and an agent with an unusable session label was offered Chat. Open items are in docs/TESTING.md
+under known gaps.
+
+## slice-14-android-parity (2026-12-04)
+
+Merged one at a time (`--no-ff`, each branch's fix tip): android/deeplinks (#30), android/push
+(#31), android/chat (#32), android/tablet (#33), android/qr-clip (#34 #35), android/share (#36),
+android/documents (#37), android/tests (#29). How the overlaps were resolved:
+
+- One full-screen chat (#32's `ChatScreen`) serves an agent row, a push's tap, `ChatRoute` and a
+  `donut://…/chat/<address>` link (the link opened a peek sheet before; iOS opens ChatView).
+  `ChatRoute.from` takes push's tap action too; `Push.target` is `ChatRoute.target`.
+- Navigation lives in #33's `WindowModel`: links (`openLink`), chats (`openChat`, `chat`,
+  `chatTap`) and a link's host screen (`hostEntry`) included, so they survive a fold or recreate.
+  The chat is movable content; in two panes it sits beside the host's agents.
+- MainActivity stays `singleTask` (#30) with the tablet's `configChanges`, and no longer calls
+  `setIntent` in `onNewIntent` (a tap or link is taken once; the test runner tracked the activity
+  by its intent and lost it).
+- AppLock keeps both test hooks: `MANUAL_LOCK` (#30) and `TEST_LOCKED` (#36); `DocumentsGate`
+  follows every lock change (#37).
+
+App bugs the emulator runs found and fixed (03a90e8, 4732b35): the keyboard stayed up after
+leaving the terminal (it covered Files and swallowed its first Back); a resize crashed measuring a
+negative-width pane (two panes are now decided by the layout's own constraints); the session chips
+vanished in any landscape window with the keyboard up (now only in a short one); one-tap answers
+were 42 dp touch targets (now 48); the share sheet couldn't reach Send over the keyboard (it
+scrolls now); a removed agent's chat waited for its next refresh to say so; in a light system
+theme the status bar's clock and battery were dark on donut's dark background (both activities now
+ask for light system-bar icons, `SystemBarStyle.dark`).
+
+Resource limits for local runs: `android/gradle.properties` caps Gradle at 4 workers and 2 GB, and
+`scripts/loadguard.sh [max-load] [min-free-%]` blocks until the Mac is quiet enough for the next
+heavy step (run one emulator scenario per invocation behind it).
+
+Verified on this branch (2026-12-04):
+
+| Suite | Result |
+|---|---|
+| `cargo test --workspace`, `cargo clippy --workspace --tests` | green, 0 warnings |
+| `swift-smoke.sh`, `ios-typecheck.sh` | green |
+| iPhone 17 Pro, `default` + `--fleet` | 54 passed, 1 failed under load (testAccessibilityAudit waiting on Spend, with the emulator recording goldens beside it); passed on its own rerun |
+| Android emulator (API 37), all 19 scenarios + `--fleet` | run 1 (before the last fixes) found the bugs above; run 2: every scenario green (default + fleet 108, empty 8, hostile 14, removed 9, the rest 7 each); multi-host#beta failed once under load (its agents not listed within 15 s) and passed on its own rerun |
+| Android screenshot goldens | re-recorded after the status-bar fix (224, light ones looked at), then `--snapshots` 60/60 green across the six snapshot scenarios; big-org's wall timed out once while recording (cards still loading) and recorded on a rerun |
+
+## Next, in order
+1. Review the two test-acceptance changes in dfee8f4 (contrast findings overridden when the
+   screenshot's own pixels measure at least 4.5:1, and the notifier change) before landing.
+2. Android: real FCM delivery waits on the Firebase project (#2920); still missing are the IPv6
+   fleet server and right-to-left. Meta chords (Meta+1, Meta+K) never reach the app on Android 16+,
+   so hardware-keyboard users there get Ctrl+Shift only.
+3. Goldens for the iPhone SE and iPad (the screenshot tests skip devices with no folder).
+4. Native hc attach (slice 8) still waits on the frame-layout spec (#2919).
+5. Collapse the stack into one PR against main once push access lands (#2921).
+
+Blocked on the user: #2921 (push access), #2963 (Apple migration), #2919 (hc frame spec).

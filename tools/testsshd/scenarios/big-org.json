@@ -1,0 +1,2256 @@
+{
+ "description": "A large herdr-teams org: 3 companies (Acme Robotics, Globex Labs, Initech), 21 teams up to 6 deep, 58 agent members each with a live hc terminal (60 live agents incl. 2 remote on lab-box, 7 blocked), spend for every member around today, and 4 custom layouts in donut.layouts.",
+ "hc": {
+  "terminals": [
+   {
+    "address": "t1",
+    "name": "acme-hq-ceo-01",
+    "agent": true,
+    "cwd": "/home/fake/acme",
+    "status": "working",
+    "status_ms": 1763841060000,
+    "turn": 1,
+    "labels": {
+     "team.member": "m-01",
+     "herdr.space": "sp-01",
+     "team.company": "acme"
+    },
+    "screen_text": "Bo Hash is working on acme-hq…\n> "
+   },
+   {
+    "address": "t2",
+    "name": "acme-eng-lead-02",
+    "agent": true,
+    "cwd": "/home/fake/acme/eng",
+    "status": "working",
+    "status_ms": 1763841120000,
+    "turn": 2,
+    "labels": {
+     "team.member": "m-02",
+     "herdr.space": "sp-02",
+     "team.company": "acme"
+    },
+    "screen_text": "Cy Opt is working on acme-eng…\n> "
+   },
+   {
+    "address": "t3",
+    "name": "acme-eng-engineer-03",
+    "agent": true,
+    "cwd": "/home/fake/acme/eng",
+    "status": "working",
+    "status_ms": 1763841180000,
+    "turn": 3,
+    "labels": {
+     "team.member": "m-03",
+     "herdr.space": "sp-03",
+     "team.company": "acme"
+    },
+    "screen_text": "Di Byte is working on acme-eng…\n> "
+   },
+   {
+    "address": "t4",
+    "name": "acme-eng-engineer-04",
+    "agent": true,
+    "cwd": "/home/fake/acme/eng",
+    "status": "working",
+    "status_ms": 1763841240000,
+    "turn": 4,
+    "labels": {
+     "team.member": "m-04",
+     "herdr.space": "sp-04",
+     "team.company": "acme"
+    },
+    "screen_text": "Ed Ion is working on acme-eng…\n> "
+   },
+   {
+    "address": "t5",
+    "name": "acme-eng-engineer-05",
+    "agent": true,
+    "cwd": "/home/fake/acme/eng",
+    "status": "idle",
+    "status_ms": 1763841300000,
+    "turn": 5,
+    "labels": {
+     "team.member": "m-05",
+     "herdr.space": "sp-05",
+     "team.company": "acme"
+    }
+   },
+   {
+    "address": "t6",
+    "name": "acme-platform-lead-06",
+    "agent": true,
+    "cwd": "/home/fake/acme/eng/platform",
+    "status": "working",
+    "status_ms": 1763841360000,
+    "turn": 6,
+    "labels": {
+     "team.member": "m-06",
+     "herdr.space": "sp-06",
+     "team.company": "acme"
+    },
+    "screen_text": "Gus Core is working on acme-platform…\n> "
+   },
+   {
+    "address": "t7",
+    "name": "acme-platform-engineer-07",
+    "agent": true,
+    "cwd": "/home/fake/acme/eng/platform",
+    "status": "working",
+    "status_ms": 1763841420000,
+    "turn": 7,
+    "labels": {
+     "team.member": "m-07",
+     "herdr.space": "sp-07",
+     "team.company": "acme"
+    },
+    "screen_text": "Hal Jit is working on acme-platform…\n> "
+   },
+   {
+    "address": "t8",
+    "name": "acme-platform-engineer-08",
+    "agent": true,
+    "cwd": "/home/fake/acme/eng/platform",
+    "status": "working",
+    "status_ms": 1763841480000,
+    "turn": 8,
+    "labels": {
+     "team.member": "m-08",
+     "herdr.space": "sp-08",
+     "team.company": "acme"
+    },
+    "screen_text": "Ivy Quark is working on acme-platform…\n> "
+   },
+   {
+    "address": "t9",
+    "name": "acme-infra-lead-09",
+    "agent": true,
+    "cwd": "/home/fake/acme/eng/platform/infra",
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "question"
+    },
+    "status_ms": 1763841540000,
+    "turn": 9,
+    "labels": {
+     "team.member": "m-09",
+     "herdr.space": "sp-09",
+     "team.company": "acme"
+    },
+    "screen_text": {
+     "$file": "../../../core/donut-hc/tests/fixtures/prompts/question-colour.handbuilt.txt"
+    }
+   },
+   {
+    "address": "t10",
+    "name": "acme-infra-engineer-10",
+    "agent": true,
+    "cwd": "/home/fake/acme/eng/platform/infra",
+    "status": "idle",
+    "status_ms": 1763841600000,
+    "turn": 10,
+    "labels": {
+     "team.member": "m-10",
+     "herdr.space": "sp-10",
+     "team.company": "acme"
+    }
+   },
+   {
+    "address": "t11",
+    "name": "acme-sre-lead-11",
+    "agent": true,
+    "cwd": "/home/fake/acme/eng/platform/infra/sre",
+    "status": "working",
+    "status_ms": 1763841660000,
+    "turn": 11,
+    "labels": {
+     "team.member": "m-11",
+     "herdr.space": "sp-11",
+     "team.company": "acme"
+    },
+    "screen_text": "Lu Ram is working on acme-sre…\n> "
+   },
+   {
+    "address": "t12",
+    "name": "acme-sre-engineer-12",
+    "agent": true,
+    "cwd": "/home/fake/acme/eng/platform/infra/sre",
+    "status": "working",
+    "status_ms": 1763841720000,
+    "turn": 12,
+    "labels": {
+     "team.member": "m-12",
+     "herdr.space": "sp-12",
+     "team.company": "acme"
+    },
+    "screen_text": "Max Edge is working on acme-sre…\n> "
+   },
+   {
+    "address": "t13",
+    "name": "acme-oncall-lead-13",
+    "agent": true,
+    "cwd": "/home/fake/acme/eng/platform/infra/sre/oncall",
+    "status": "done",
+    "status_ms": 1763841780000,
+    "turn": 13,
+    "labels": {
+     "team.member": "m-13",
+     "herdr.space": "sp-13",
+     "team.company": "acme"
+    }
+   },
+   {
+    "address": "t14",
+    "name": "acme-oncall-engineer-14",
+    "agent": true,
+    "cwd": "/home/fake/acme/eng/platform/infra/sre/oncall",
+    "status": "working",
+    "status_ms": 1763841840000,
+    "turn": 14,
+    "labels": {
+     "team.member": "m-14",
+     "herdr.space": "sp-14",
+     "team.company": "acme"
+    },
+    "screen_text": "Oz Sync is working on acme-oncall…\n> "
+   },
+   {
+    "address": "t15",
+    "name": "acme-web-lead-15",
+    "agent": true,
+    "cwd": "/home/fake/acme/eng/web",
+    "status": "idle",
+    "status_ms": 1763841900000,
+    "turn": 15,
+    "labels": {
+     "team.member": "m-15",
+     "herdr.space": "sp-15",
+     "team.company": "acme"
+    }
+   },
+   {
+    "address": "t16",
+    "name": "acme-web-engineer-16",
+    "agent": true,
+    "cwd": "/home/fake/acme/eng/web",
+    "status": "working",
+    "status_ms": 1763841960000,
+    "turn": 16,
+    "labels": {
+     "team.member": "m-16",
+     "herdr.space": "sp-16",
+     "team.company": "acme"
+    },
+    "screen_text": "Quin Mesh is working on acme-web…\n> "
+   },
+   {
+    "address": "t17",
+    "name": "acme-web-engineer-17",
+    "agent": true,
+    "cwd": "/home/fake/acme/eng/web",
+    "status": "working",
+    "status_ms": 1763842020000,
+    "turn": 0,
+    "labels": {
+     "team.member": "m-17",
+     "herdr.space": "sp-17",
+     "team.company": "acme"
+    },
+    "screen_text": "Rae Tick is working on acme-web…\n> "
+   },
+   {
+    "address": "t18",
+    "name": "acme-checkout-lead-18",
+    "agent": true,
+    "cwd": "/home/fake/acme/eng/web/checkout",
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "permission"
+    },
+    "status_ms": 1763842080000,
+    "turn": 1,
+    "labels": {
+     "team.member": "m-18",
+     "herdr.space": "sp-18",
+     "team.company": "acme"
+    },
+    "screen_text": {
+     "$file": "../../../core/donut-hc/tests/fixtures/prompts/permission-bash-mkdir.v2.1.321.recorded.txt"
+    }
+   },
+   {
+    "address": "t19",
+    "name": "acme-checkout-engineer-19",
+    "agent": true,
+    "cwd": "/home/fake/acme/eng/web/checkout",
+    "status": "working",
+    "status_ms": 1763842140000,
+    "turn": 2,
+    "labels": {
+     "team.member": "m-19",
+     "herdr.space": "sp-19",
+     "team.company": "acme"
+    },
+    "screen_text": "Tia Node is working on acme-checkout…\n> "
+   },
+   {
+    "address": "t20",
+    "name": "acme-mobile-lead-20",
+    "agent": true,
+    "cwd": "/home/fake/acme/eng/mobile",
+    "status": "idle",
+    "status_ms": 1763842200000,
+    "turn": 3,
+    "labels": {
+     "team.member": "m-20",
+     "herdr.space": "sp-20",
+     "team.company": "acme"
+    }
+   },
+   {
+    "address": "t21",
+    "name": "acme-mobile-engineer-21",
+    "agent": true,
+    "cwd": "/home/fake/acme/eng/mobile",
+    "status": "working",
+    "status_ms": 1763842260000,
+    "turn": 4,
+    "labels": {
+     "team.member": "m-21",
+     "herdr.space": "sp-21",
+     "team.company": "acme"
+    },
+    "screen_text": "Vic Hash is working on acme-mobile…\n> "
+   },
+   {
+    "address": "t22",
+    "name": "acme-mobile-engineer-22",
+    "agent": true,
+    "cwd": "/home/fake/acme/eng/mobile",
+    "status": "working",
+    "status_ms": 1763842320000,
+    "turn": 5,
+    "labels": {
+     "team.member": "m-22",
+     "herdr.space": "sp-22",
+     "team.company": "acme"
+    },
+    "screen_text": "Wes Opt is working on acme-mobile…\n> "
+   },
+   {
+    "address": "t23",
+    "name": "acme-ops-lead-23",
+    "agent": true,
+    "cwd": "/home/fake/acme/ops",
+    "status": "working",
+    "status_ms": 1763842380000,
+    "turn": 6,
+    "labels": {
+     "team.member": "m-23",
+     "herdr.space": "sp-23",
+     "team.company": "acme"
+    },
+    "screen_text": "Xan Byte is working on acme-ops…\n> "
+   },
+   {
+    "address": "t24",
+    "name": "acme-ops-engineer-24",
+    "agent": true,
+    "cwd": "/home/fake/acme/ops",
+    "status": "working",
+    "status_ms": 1763842440000,
+    "turn": 7,
+    "labels": {
+     "team.member": "m-24",
+     "herdr.space": "sp-24",
+     "team.company": "acme"
+    },
+    "screen_text": "Yui Ion is working on acme-ops…\n> "
+   },
+   {
+    "address": "t25",
+    "name": "acme-ops-engineer-25",
+    "agent": true,
+    "cwd": "/home/fake/acme/ops",
+    "status": "idle",
+    "status_ms": 1763842500000,
+    "turn": 8,
+    "labels": {
+     "team.member": "m-25",
+     "herdr.space": "sp-25",
+     "team.company": "acme"
+    }
+   },
+   {
+    "address": "t26",
+    "name": "acme-ops-engineer-26",
+    "agent": true,
+    "cwd": "/home/fake/acme/ops",
+    "status": "done",
+    "status_ms": 1763842560000,
+    "turn": 9,
+    "labels": {
+     "team.member": "m-26",
+     "herdr.space": "sp-26",
+     "team.company": "acme"
+    }
+   },
+   {
+    "address": "t27",
+    "name": "acme-support-lead-27",
+    "agent": true,
+    "cwd": "/home/fake/acme/ops/support",
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "question"
+    },
+    "status_ms": 1763842620000,
+    "turn": 10,
+    "labels": {
+     "team.member": "m-27",
+     "herdr.space": "sp-27",
+     "team.company": "acme"
+    },
+    "screen_text": {
+     "$file": "../../../core/donut-hc/tests/fixtures/prompts/question-colour.handbuilt.txt"
+    }
+   },
+   {
+    "address": "t28",
+    "name": "acme-support-engineer-28",
+    "agent": true,
+    "cwd": "/home/fake/acme/ops/support",
+    "status": "working",
+    "status_ms": 1763842680000,
+    "turn": 11,
+    "labels": {
+     "team.member": "m-28",
+     "herdr.space": "sp-28",
+     "team.company": "acme"
+    },
+    "screen_text": "Cy Quark is working on acme-support…\n> "
+   },
+   {
+    "address": "t29",
+    "name": "acme-support-engineer-29",
+    "agent": true,
+    "cwd": "/home/fake/acme/ops/support",
+    "status": "working",
+    "status_ms": 1763842740000,
+    "turn": 12,
+    "labels": {
+     "team.member": "m-29",
+     "herdr.space": "sp-29",
+     "team.company": "acme"
+    },
+    "screen_text": "Di Dock is working on acme-support…\n> "
+   },
+   {
+    "address": "t30",
+    "name": "globex-hq-ceo-30",
+    "agent": true,
+    "cwd": "/home/fake/globex",
+    "status": "idle",
+    "status_ms": 1763842800000,
+    "turn": 13,
+    "labels": {
+     "team.member": "m-30",
+     "herdr.space": "sp-30",
+     "team.company": "globex"
+    }
+   },
+   {
+    "address": "t31",
+    "name": "globex-research-lead-31",
+    "agent": true,
+    "cwd": "/home/fake/globex/research",
+    "status": "working",
+    "status_ms": 1763842860000,
+    "turn": 14,
+    "labels": {
+     "team.member": "m-31",
+     "herdr.space": "sp-31",
+     "team.company": "globex"
+    },
+    "screen_text": "Flo Ram is working on globex-research…\n> "
+   },
+   {
+    "address": "t32",
+    "name": "globex-research-engineer-32",
+    "agent": true,
+    "cwd": "/home/fake/globex/research",
+    "status": "working",
+    "status_ms": 1763842920000,
+    "turn": 15,
+    "labels": {
+     "team.member": "m-32",
+     "herdr.space": "sp-32",
+     "team.company": "globex"
+    },
+    "screen_text": "Gus Edge is working on globex-research…\n> "
+   },
+   {
+    "address": "t33",
+    "name": "globex-research-engineer-33",
+    "agent": true,
+    "cwd": "/home/fake/globex/research",
+    "status": "working",
+    "status_ms": 1763842980000,
+    "turn": 16,
+    "labels": {
+     "team.member": "m-33",
+     "herdr.space": "sp-33",
+     "team.company": "globex"
+    },
+    "screen_text": "Hal Loop is working on globex-research…\n> "
+   },
+   {
+    "address": "t34",
+    "name": "globex-research-engineer-34",
+    "agent": true,
+    "cwd": "/home/fake/globex/research",
+    "status": "working",
+    "status_ms": 1763843040000,
+    "turn": 0,
+    "labels": {
+     "team.member": "m-34",
+     "herdr.space": "sp-34",
+     "team.company": "globex"
+    },
+    "screen_text": "Ivy Sync is working on globex-research…\n> "
+   },
+   {
+    "address": "t35",
+    "name": "globex-ml-lead-35",
+    "agent": true,
+    "cwd": "/home/fake/globex/research/ml",
+    "status": "idle",
+    "status_ms": 1763843100000,
+    "turn": 1,
+    "labels": {
+     "team.member": "m-35",
+     "herdr.space": "sp-35",
+     "team.company": "globex"
+    }
+   },
+   {
+    "address": "t36",
+    "name": "globex-ml-engineer-36",
+    "agent": true,
+    "cwd": "/home/fake/globex/research/ml",
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "permission"
+    },
+    "status_ms": 1763843160000,
+    "turn": 2,
+    "labels": {
+     "team.member": "m-36",
+     "herdr.space": "sp-36",
+     "team.company": "globex"
+    },
+    "screen_text": {
+     "$file": "../../../core/donut-hc/tests/fixtures/prompts/permission-bash-mkdir.v2.1.321.recorded.txt"
+    }
+   },
+   {
+    "address": "t37",
+    "name": "globex-ml-engineer-37",
+    "agent": true,
+    "cwd": "/home/fake/globex/research/ml",
+    "status": "working",
+    "status_ms": 1763843220000,
+    "turn": 3,
+    "labels": {
+     "team.member": "m-37",
+     "herdr.space": "sp-37",
+     "team.company": "globex"
+    },
+    "screen_text": "Lu Tick is working on globex-ml…\n> "
+   },
+   {
+    "address": "t38",
+    "name": "globex-vision-lead-38",
+    "agent": true,
+    "cwd": "/home/fake/globex/research/ml/vision",
+    "status": "working",
+    "status_ms": 1763843280000,
+    "turn": 4,
+    "labels": {
+     "team.member": "m-38",
+     "herdr.space": "sp-38",
+     "team.company": "globex"
+    },
+    "screen_text": "Max Grid is working on globex-vision…\n> "
+   },
+   {
+    "address": "t39",
+    "name": "globex-vision-engineer-39",
+    "agent": true,
+    "cwd": "/home/fake/globex/research/ml/vision",
+    "status": "done",
+    "status_ms": 1763843340000,
+    "turn": 5,
+    "labels": {
+     "team.member": "m-39",
+     "herdr.space": "sp-39",
+     "team.company": "globex"
+    }
+   },
+   {
+    "address": "t40",
+    "name": "globex-bio-lead-40",
+    "agent": true,
+    "cwd": "/home/fake/globex/research/bio",
+    "status": "idle",
+    "status_ms": 1763843400000,
+    "turn": 6,
+    "labels": {
+     "team.member": "m-40",
+     "herdr.space": "sp-40",
+     "team.company": "globex"
+    }
+   },
+   {
+    "address": "t41",
+    "name": "globex-bio-engineer-41",
+    "agent": true,
+    "cwd": "/home/fake/globex/research/bio",
+    "status": "working",
+    "status_ms": 1763843460000,
+    "turn": 7,
+    "labels": {
+     "team.member": "m-41",
+     "herdr.space": "sp-41",
+     "team.company": "globex"
+    },
+    "screen_text": "Pia Hash is working on globex-bio…\n> "
+   },
+   {
+    "address": "t42",
+    "name": "globex-bio-engineer-42",
+    "agent": true,
+    "cwd": "/home/fake/globex/research/bio",
+    "status": "working",
+    "status_ms": 1763843520000,
+    "turn": 8,
+    "labels": {
+     "team.member": "m-42",
+     "herdr.space": "sp-42",
+     "team.company": "globex"
+    },
+    "screen_text": "Quin Opt is working on globex-bio…\n> "
+   },
+   {
+    "address": "t43",
+    "name": "globex-legal-lead-43",
+    "agent": true,
+    "cwd": "/home/fake/globex/legal",
+    "status": "working",
+    "status_ms": 1763843580000,
+    "turn": 9,
+    "labels": {
+     "team.member": "m-43",
+     "herdr.space": "sp-43",
+     "team.company": "globex"
+    },
+    "screen_text": "Rae Byte is working on globex-legal…\n> "
+   },
+   {
+    "address": "t44",
+    "name": "globex-legal-engineer-44",
+    "agent": true,
+    "cwd": "/home/fake/globex/legal",
+    "status": "working",
+    "status_ms": 1763843640000,
+    "turn": 10,
+    "labels": {
+     "team.member": "m-44",
+     "herdr.space": "sp-44",
+     "team.company": "globex"
+    },
+    "screen_text": "Sol Ion is working on globex-legal…\n> "
+   },
+   {
+    "address": "t45",
+    "name": "globex-legal-engineer-45",
+    "agent": true,
+    "cwd": "/home/fake/globex/legal",
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "question"
+    },
+    "status_ms": 1763843700000,
+    "turn": 11,
+    "labels": {
+     "team.member": "m-45",
+     "herdr.space": "sp-45",
+     "team.company": "globex"
+    },
+    "screen_text": {
+     "$file": "../../../core/donut-hc/tests/fixtures/prompts/question-colour.handbuilt.txt"
+    }
+   },
+   {
+    "address": "t46",
+    "name": "globex-legal-engineer-46",
+    "agent": true,
+    "cwd": "/home/fake/globex/legal",
+    "status": "working",
+    "status_ms": 1763843760000,
+    "turn": 12,
+    "labels": {
+     "team.member": "m-46",
+     "herdr.space": "sp-46",
+     "team.company": "globex"
+    },
+    "screen_text": "Uma Core is working on globex-legal…\n> "
+   },
+   {
+    "address": "t47",
+    "name": "initech-hq-ceo-47",
+    "agent": true,
+    "cwd": "/home/fake/initech",
+    "status": "working",
+    "status_ms": 1763843820000,
+    "turn": 13,
+    "labels": {
+     "team.member": "m-47",
+     "herdr.space": "sp-47",
+     "team.company": "initech"
+    },
+    "screen_text": "Vic Jit is working on initech-hq…\n> "
+   },
+   {
+    "address": "t48",
+    "name": "initech-tps-lead-48",
+    "agent": true,
+    "cwd": "/home/fake/initech/tps",
+    "status": "working",
+    "status_ms": 1763843880000,
+    "turn": 14,
+    "labels": {
+     "team.member": "m-48",
+     "herdr.space": "sp-48",
+     "team.company": "initech"
+    },
+    "screen_text": "Wes Quark is working on initech-tps…\n> "
+   },
+   {
+    "address": "t49",
+    "name": "initech-tps-engineer-49",
+    "agent": true,
+    "cwd": "/home/fake/initech/tps",
+    "status": "working",
+    "status_ms": 1763843940000,
+    "turn": 15,
+    "labels": {
+     "team.member": "m-49",
+     "herdr.space": "sp-49",
+     "team.company": "initech"
+    },
+    "screen_text": "Xan Dock is working on initech-tps…\n> "
+   },
+   {
+    "address": "t50",
+    "name": "initech-tps-engineer-50",
+    "agent": true,
+    "cwd": "/home/fake/initech/tps",
+    "status": "idle",
+    "status_ms": 1763844000000,
+    "turn": 16,
+    "labels": {
+     "team.member": "m-50",
+     "herdr.space": "sp-50",
+     "team.company": "initech"
+    }
+   },
+   {
+    "address": "t51",
+    "name": "initech-tps-engineer-51",
+    "agent": true,
+    "cwd": "/home/fake/initech/tps",
+    "status": "working",
+    "status_ms": 1763844060000,
+    "turn": 0,
+    "labels": {
+     "team.member": "m-51",
+     "herdr.space": "sp-51",
+     "team.company": "initech"
+    },
+    "screen_text": "Zed Ram is working on initech-tps…\n> "
+   },
+   {
+    "address": "t52",
+    "name": "initech-audit-lead-52",
+    "agent": true,
+    "cwd": "/home/fake/initech/tps/audit",
+    "status": "done",
+    "status_ms": 1763844120000,
+    "turn": 1,
+    "labels": {
+     "team.member": "m-52",
+     "herdr.space": "sp-52",
+     "team.company": "initech"
+    }
+   },
+   {
+    "address": "t53",
+    "name": "initech-audit-engineer-53",
+    "agent": true,
+    "cwd": "/home/fake/initech/tps/audit",
+    "status": "working",
+    "status_ms": 1763844180000,
+    "turn": 2,
+    "labels": {
+     "team.member": "m-53",
+     "herdr.space": "sp-53",
+     "team.company": "initech"
+    },
+    "screen_text": "Bo Loop is working on initech-audit…\n> "
+   },
+   {
+    "address": "t54",
+    "name": "initech-audit-engineer-54",
+    "agent": true,
+    "cwd": "/home/fake/initech/tps/audit",
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "permission"
+    },
+    "status_ms": 1763844240000,
+    "turn": 3,
+    "labels": {
+     "team.member": "m-54",
+     "herdr.space": "sp-54",
+     "team.company": "initech"
+    },
+    "screen_text": {
+     "$file": "../../../core/donut-hc/tests/fixtures/prompts/permission-bash-mkdir.v2.1.321.recorded.txt"
+    }
+   },
+   {
+    "address": "t55",
+    "name": "initech-it-lead-55",
+    "agent": true,
+    "cwd": "/home/fake/initech/it",
+    "status": "idle",
+    "status_ms": 1763844300000,
+    "turn": 4,
+    "labels": {
+     "team.member": "m-55",
+     "herdr.space": "sp-55",
+     "team.company": "initech"
+    }
+   },
+   {
+    "address": "t56",
+    "name": "initech-it-engineer-56",
+    "agent": true,
+    "cwd": "/home/fake/initech/it",
+    "status": "working",
+    "status_ms": 1763844360000,
+    "turn": 5,
+    "labels": {
+     "team.member": "m-56",
+     "herdr.space": "sp-56",
+     "team.company": "initech"
+    },
+    "screen_text": "Ed Mesh is working on initech-it…\n> "
+   },
+   {
+    "address": "t57",
+    "name": "initech-it-engineer-57",
+    "agent": true,
+    "cwd": "/home/fake/initech/it",
+    "status": "working",
+    "status_ms": 1763844420000,
+    "turn": 6,
+    "labels": {
+     "team.member": "m-57",
+     "herdr.space": "sp-57",
+     "team.company": "initech"
+    },
+    "screen_text": "Flo Tick is working on initech-it…\n> "
+   },
+   {
+    "address": "t58",
+    "name": "initech-it-engineer-58",
+    "agent": true,
+    "cwd": "/home/fake/initech/it",
+    "status": "working",
+    "status_ms": 1763844480000,
+    "turn": 7,
+    "labels": {
+     "team.member": "m-58",
+     "herdr.space": "sp-58",
+     "team.company": "initech"
+    },
+    "screen_text": "Gus Grid is working on initech-it…\n> "
+   },
+   {
+    "address": "lab-box/t1",
+    "name": "lab-runner",
+    "agent": true,
+    "cwd": "/srv/lab",
+    "screen": "inexact",
+    "status": "working"
+   },
+   {
+    "address": "lab-box/t2",
+    "name": "lab-blocked",
+    "agent": true,
+    "cwd": "/srv/lab",
+    "screen": "inexact",
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "permission"
+    },
+    "screen_text": {
+     "$file": "../../../core/donut-hc/tests/fixtures/prompts/permission-web-fetch.handbuilt.txt"
+    }
+   },
+   {
+    "address": "t900",
+    "name": null,
+    "cwd": "/home/fake"
+   },
+   {
+    "address": "t901",
+    "name": "old-job",
+    "argv": [
+     "make"
+    ],
+    "cwd": "/home/fake",
+    "state": "finished",
+    "exit_code": 0
+   }
+  ],
+  "docs": {
+   "donut.layouts": {
+    "version": 1,
+    "layouts": [
+     {
+      "id": "acme",
+      "name": "Acme",
+      "description": "Everything under ~/acme by member",
+      "filter": {
+       "cwd_prefix": "/home/fake/acme"
+      },
+      "group_by": "label:team.member",
+      "card": "tail",
+      "tail_lines": 3
+     },
+     {
+      "id": "globex-blocked",
+      "name": "Globex blockers",
+      "filter": {
+       "cwd_prefix": "/home/fake/globex",
+       "status": [
+        "blocked"
+       ]
+      },
+      "card": "metrics"
+     },
+     {
+      "id": "by-company",
+      "name": "By company",
+      "filter": {
+       "agents": true
+      },
+      "group_by": "label:team.company",
+      "sort": "status"
+     },
+     {
+      "id": "lab",
+      "name": "Lab box",
+      "filter": {
+       "machine": "lab-box"
+      },
+      "card": "metrics",
+      "empty_groups": true
+     }
+    ]
+   }
+  },
+  "templates": {
+   "templates": [
+    {
+     "name": "reviewer",
+     "description": "Reviews the current diff",
+     "command": "claude --model opus"
+    },
+    {
+     "name": "fixer",
+     "description": "Fixes failing tests",
+     "command": "claude"
+    }
+   ]
+  }
+ },
+ "files": [
+  {
+   "path": ".config/herdr-app/teams/teams.json",
+   "json": {
+    "version": 3,
+    "teams": {
+     "acme-hq": {
+      "parent": null,
+      "lead": "m-01",
+      "deputy": null,
+      "about": "Acme Robotics HQ",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "acme-eng": {
+      "parent": "acme-hq",
+      "lead": "m-02",
+      "deputy": "m-03",
+      "about": "Engineering",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "acme-platform": {
+      "parent": "acme-eng",
+      "lead": "m-06",
+      "deputy": null,
+      "about": "Platform",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "acme-infra": {
+      "parent": "acme-platform",
+      "lead": "m-09",
+      "deputy": null,
+      "about": "Infra",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "acme-sre": {
+      "parent": "acme-infra",
+      "lead": "m-11",
+      "deputy": null,
+      "about": "SRE",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "acme-oncall": {
+      "parent": "acme-sre",
+      "lead": "m-13",
+      "deputy": null,
+      "about": "On-call",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "acme-web": {
+      "parent": "acme-eng",
+      "lead": "m-15",
+      "deputy": null,
+      "about": "Web",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "acme-checkout": {
+      "parent": "acme-web",
+      "lead": "m-18",
+      "deputy": null,
+      "about": "Checkout",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "acme-mobile": {
+      "parent": "acme-eng",
+      "lead": "m-20",
+      "deputy": null,
+      "about": "Mobile",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "acme-ops": {
+      "parent": "acme-hq",
+      "lead": "m-23",
+      "deputy": "m-24",
+      "about": "Operations",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "acme-support": {
+      "parent": "acme-ops",
+      "lead": "m-27",
+      "deputy": null,
+      "about": "Support",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "globex-hq": {
+      "parent": null,
+      "lead": "m-30",
+      "deputy": null,
+      "about": "Globex Labs HQ",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "globex-research": {
+      "parent": "globex-hq",
+      "lead": "m-31",
+      "deputy": "m-32",
+      "about": "Research",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "globex-ml": {
+      "parent": "globex-research",
+      "lead": "m-35",
+      "deputy": null,
+      "about": "ML",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "globex-vision": {
+      "parent": "globex-ml",
+      "lead": "m-38",
+      "deputy": null,
+      "about": "Vision",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "globex-bio": {
+      "parent": "globex-research",
+      "lead": "m-40",
+      "deputy": null,
+      "about": "Bio",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "globex-legal": {
+      "parent": "globex-hq",
+      "lead": "m-43",
+      "deputy": "m-44",
+      "about": "Legal",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "initech-hq": {
+      "parent": null,
+      "lead": "m-47",
+      "deputy": null,
+      "about": "Initech HQ",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "initech-tps": {
+      "parent": "initech-hq",
+      "lead": "m-48",
+      "deputy": "m-49",
+      "about": "TPS Reports",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "initech-audit": {
+      "parent": "initech-tps",
+      "lead": "m-52",
+      "deputy": null,
+      "about": "Audit",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     },
+     "initech-it": {
+      "parent": "initech-hq",
+      "lead": "m-55",
+      "deputy": "m-56",
+      "about": "IT",
+      "template": null,
+      "rules": [],
+      "policy": {
+       "reach": "gateway",
+       "selfLeave": true,
+       "autoLeave": null,
+       "autoApprove": [],
+       "maxSeats": 8
+      }
+     }
+    },
+    "members": {
+     "m-01": {
+      "kind": "agent",
+      "name": "Bo Hash",
+      "team": "acme-hq",
+      "role": {
+       "ref": "ceo",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-01",
+      "hcName": "acme-hq-ceo-01",
+      "cwd": "/home/fake/acme"
+     },
+     "m-02": {
+      "kind": "agent",
+      "name": "Cy Opt",
+      "team": "acme-eng",
+      "role": {
+       "ref": "lead",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-02",
+      "hcName": "acme-eng-lead-02",
+      "cwd": "/home/fake/acme/eng"
+     },
+     "m-03": {
+      "kind": "agent",
+      "name": "Di Byte",
+      "team": "acme-eng",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-03",
+      "hcName": "acme-eng-engineer-03",
+      "cwd": "/home/fake/acme/eng"
+     },
+     "m-04": {
+      "kind": "agent",
+      "name": "Ed Ion",
+      "team": "acme-eng",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-04",
+      "hcName": "acme-eng-engineer-04",
+      "cwd": "/home/fake/acme/eng"
+     },
+     "m-05": {
+      "kind": "agent",
+      "name": "Flo Port",
+      "team": "acme-eng",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-05",
+      "hcName": "acme-eng-engineer-05",
+      "cwd": "/home/fake/acme/eng"
+     },
+     "m-06": {
+      "kind": "agent",
+      "name": "Gus Core",
+      "team": "acme-platform",
+      "role": {
+       "ref": "lead",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-06",
+      "hcName": "acme-platform-lead-06",
+      "cwd": "/home/fake/acme/eng/platform"
+     },
+     "m-07": {
+      "kind": "agent",
+      "name": "Hal Jit",
+      "team": "acme-platform",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-07",
+      "hcName": "acme-platform-engineer-07",
+      "cwd": "/home/fake/acme/eng/platform"
+     },
+     "m-08": {
+      "kind": "agent",
+      "name": "Ivy Quark",
+      "team": "acme-platform",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-08",
+      "hcName": "acme-platform-engineer-08",
+      "cwd": "/home/fake/acme/eng/platform"
+     },
+     "m-09": {
+      "kind": "agent",
+      "name": "Jo Dock",
+      "team": "acme-infra",
+      "role": {
+       "ref": "lead",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-09",
+      "hcName": "acme-infra-lead-09",
+      "cwd": "/home/fake/acme/eng/platform/infra"
+     },
+     "m-10": {
+      "kind": "agent",
+      "name": "Kai Kern",
+      "team": "acme-infra",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-10",
+      "hcName": "acme-infra-engineer-10",
+      "cwd": "/home/fake/acme/eng/platform/infra"
+     },
+     "m-11": {
+      "kind": "agent",
+      "name": "Lu Ram",
+      "team": "acme-sre",
+      "role": {
+       "ref": "lead",
+       "note": ""
+      },
+      "state": "needs_you",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-11",
+      "hcName": "acme-sre-lead-11",
+      "cwd": "/home/fake/acme/eng/platform/infra/sre"
+     },
+     "m-12": {
+      "kind": "agent",
+      "name": "Max Edge",
+      "team": "acme-sre",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-12",
+      "hcName": "acme-sre-engineer-12",
+      "cwd": "/home/fake/acme/eng/platform/infra/sre"
+     },
+     "m-13": {
+      "kind": "agent",
+      "name": "Nia Loop",
+      "team": "acme-oncall",
+      "role": {
+       "ref": "lead",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-13",
+      "hcName": "acme-oncall-lead-13",
+      "cwd": "/home/fake/acme/eng/platform/infra/sre/oncall"
+     },
+     "m-14": {
+      "kind": "agent",
+      "name": "Oz Sync",
+      "team": "acme-oncall",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-14",
+      "hcName": "acme-oncall-engineer-14",
+      "cwd": "/home/fake/acme/eng/platform/infra/sre/oncall"
+     },
+     "m-15": {
+      "kind": "agent",
+      "name": "Pia Flux",
+      "team": "acme-web",
+      "role": {
+       "ref": "lead",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-15",
+      "hcName": "acme-web-lead-15",
+      "cwd": "/home/fake/acme/eng/web"
+     },
+     "m-16": {
+      "kind": "agent",
+      "name": "Quin Mesh",
+      "team": "acme-web",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-16",
+      "hcName": "acme-web-engineer-16",
+      "cwd": "/home/fake/acme/eng/web"
+     },
+     "m-17": {
+      "kind": "agent",
+      "name": "Rae Tick",
+      "team": "acme-web",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-17",
+      "hcName": "acme-web-engineer-17",
+      "cwd": "/home/fake/acme/eng/web"
+     },
+     "m-18": {
+      "kind": "agent",
+      "name": "Sol Grid",
+      "team": "acme-checkout",
+      "role": {
+       "ref": "lead",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-18",
+      "hcName": "acme-checkout-lead-18",
+      "cwd": "/home/fake/acme/eng/web/checkout"
+     },
+     "m-19": {
+      "kind": "agent",
+      "name": "Tia Node",
+      "team": "acme-checkout",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-19",
+      "hcName": "acme-checkout-engineer-19",
+      "cwd": "/home/fake/acme/eng/web/checkout"
+     },
+     "m-20": {
+      "kind": "agent",
+      "name": "Uma Arc",
+      "team": "acme-mobile",
+      "role": {
+       "ref": "lead",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-20",
+      "hcName": "acme-mobile-lead-20",
+      "cwd": "/home/fake/acme/eng/mobile"
+     },
+     "m-21": {
+      "kind": "agent",
+      "name": "Vic Hash",
+      "team": "acme-mobile",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-21",
+      "hcName": "acme-mobile-engineer-21",
+      "cwd": "/home/fake/acme/eng/mobile"
+     },
+     "m-22": {
+      "kind": "agent",
+      "name": "Wes Opt",
+      "team": "acme-mobile",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "needs_you",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-22",
+      "hcName": "acme-mobile-engineer-22",
+      "cwd": "/home/fake/acme/eng/mobile"
+     },
+     "m-23": {
+      "kind": "agent",
+      "name": "Xan Byte",
+      "team": "acme-ops",
+      "role": {
+       "ref": "lead",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-23",
+      "hcName": "acme-ops-lead-23",
+      "cwd": "/home/fake/acme/ops"
+     },
+     "m-24": {
+      "kind": "agent",
+      "name": "Yui Ion",
+      "team": "acme-ops",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-24",
+      "hcName": "acme-ops-engineer-24",
+      "cwd": "/home/fake/acme/ops"
+     },
+     "m-25": {
+      "kind": "agent",
+      "name": "Zed Port",
+      "team": "acme-ops",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-25",
+      "hcName": "acme-ops-engineer-25",
+      "cwd": "/home/fake/acme/ops"
+     },
+     "m-26": {
+      "kind": "agent",
+      "name": "Ada Core",
+      "team": "acme-ops",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-26",
+      "hcName": "acme-ops-engineer-26",
+      "cwd": "/home/fake/acme/ops"
+     },
+     "m-27": {
+      "kind": "agent",
+      "name": "Bo Jit",
+      "team": "acme-support",
+      "role": {
+       "ref": "lead",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-27",
+      "hcName": "acme-support-lead-27",
+      "cwd": "/home/fake/acme/ops/support"
+     },
+     "m-28": {
+      "kind": "agent",
+      "name": "Cy Quark",
+      "team": "acme-support",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-28",
+      "hcName": "acme-support-engineer-28",
+      "cwd": "/home/fake/acme/ops/support"
+     },
+     "m-29": {
+      "kind": "agent",
+      "name": "Di Dock",
+      "team": "acme-support",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-29",
+      "hcName": "acme-support-engineer-29",
+      "cwd": "/home/fake/acme/ops/support"
+     },
+     "m-30": {
+      "kind": "agent",
+      "name": "Ed Kern",
+      "team": "globex-hq",
+      "role": {
+       "ref": "ceo",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-30",
+      "hcName": "globex-hq-ceo-30",
+      "cwd": "/home/fake/globex"
+     },
+     "m-31": {
+      "kind": "agent",
+      "name": "Flo Ram",
+      "team": "globex-research",
+      "role": {
+       "ref": "lead",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-31",
+      "hcName": "globex-research-lead-31",
+      "cwd": "/home/fake/globex/research"
+     },
+     "m-32": {
+      "kind": "agent",
+      "name": "Gus Edge",
+      "team": "globex-research",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-32",
+      "hcName": "globex-research-engineer-32",
+      "cwd": "/home/fake/globex/research"
+     },
+     "m-33": {
+      "kind": "agent",
+      "name": "Hal Loop",
+      "team": "globex-research",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "needs_you",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-33",
+      "hcName": "globex-research-engineer-33",
+      "cwd": "/home/fake/globex/research"
+     },
+     "m-34": {
+      "kind": "agent",
+      "name": "Ivy Sync",
+      "team": "globex-research",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-34",
+      "hcName": "globex-research-engineer-34",
+      "cwd": "/home/fake/globex/research"
+     },
+     "m-35": {
+      "kind": "agent",
+      "name": "Jo Flux",
+      "team": "globex-ml",
+      "role": {
+       "ref": "lead",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-35",
+      "hcName": "globex-ml-lead-35",
+      "cwd": "/home/fake/globex/research/ml"
+     },
+     "m-36": {
+      "kind": "agent",
+      "name": "Kai Mesh",
+      "team": "globex-ml",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-36",
+      "hcName": "globex-ml-engineer-36",
+      "cwd": "/home/fake/globex/research/ml"
+     },
+     "m-37": {
+      "kind": "agent",
+      "name": "Lu Tick",
+      "team": "globex-ml",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-37",
+      "hcName": "globex-ml-engineer-37",
+      "cwd": "/home/fake/globex/research/ml"
+     },
+     "m-38": {
+      "kind": "agent",
+      "name": "Max Grid",
+      "team": "globex-vision",
+      "role": {
+       "ref": "lead",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-38",
+      "hcName": "globex-vision-lead-38",
+      "cwd": "/home/fake/globex/research/ml/vision"
+     },
+     "m-39": {
+      "kind": "agent",
+      "name": "Nia Node",
+      "team": "globex-vision",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-39",
+      "hcName": "globex-vision-engineer-39",
+      "cwd": "/home/fake/globex/research/ml/vision"
+     },
+     "m-40": {
+      "kind": "agent",
+      "name": "Oz Arc",
+      "team": "globex-bio",
+      "role": {
+       "ref": "lead",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-40",
+      "hcName": "globex-bio-lead-40",
+      "cwd": "/home/fake/globex/research/bio"
+     },
+     "m-41": {
+      "kind": "agent",
+      "name": "Pia Hash",
+      "team": "globex-bio",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-41",
+      "hcName": "globex-bio-engineer-41",
+      "cwd": "/home/fake/globex/research/bio"
+     },
+     "m-42": {
+      "kind": "agent",
+      "name": "Quin Opt",
+      "team": "globex-bio",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-42",
+      "hcName": "globex-bio-engineer-42",
+      "cwd": "/home/fake/globex/research/bio"
+     },
+     "m-43": {
+      "kind": "agent",
+      "name": "Rae Byte",
+      "team": "globex-legal",
+      "role": {
+       "ref": "lead",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-43",
+      "hcName": "globex-legal-lead-43",
+      "cwd": "/home/fake/globex/legal"
+     },
+     "m-44": {
+      "kind": "agent",
+      "name": "Sol Ion",
+      "team": "globex-legal",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "needs_you",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-44",
+      "hcName": "globex-legal-engineer-44",
+      "cwd": "/home/fake/globex/legal"
+     },
+     "m-45": {
+      "kind": "agent",
+      "name": "Tia Port",
+      "team": "globex-legal",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-45",
+      "hcName": "globex-legal-engineer-45",
+      "cwd": "/home/fake/globex/legal"
+     },
+     "m-46": {
+      "kind": "agent",
+      "name": "Uma Core",
+      "team": "globex-legal",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-46",
+      "hcName": "globex-legal-engineer-46",
+      "cwd": "/home/fake/globex/legal"
+     },
+     "m-47": {
+      "kind": "agent",
+      "name": "Vic Jit",
+      "team": "initech-hq",
+      "role": {
+       "ref": "ceo",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-47",
+      "hcName": "initech-hq-ceo-47",
+      "cwd": "/home/fake/initech"
+     },
+     "m-48": {
+      "kind": "agent",
+      "name": "Wes Quark",
+      "team": "initech-tps",
+      "role": {
+       "ref": "lead",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-48",
+      "hcName": "initech-tps-lead-48",
+      "cwd": "/home/fake/initech/tps"
+     },
+     "m-49": {
+      "kind": "agent",
+      "name": "Xan Dock",
+      "team": "initech-tps",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-49",
+      "hcName": "initech-tps-engineer-49",
+      "cwd": "/home/fake/initech/tps"
+     },
+     "m-50": {
+      "kind": "agent",
+      "name": "Yui Kern",
+      "team": "initech-tps",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-50",
+      "hcName": "initech-tps-engineer-50",
+      "cwd": "/home/fake/initech/tps"
+     },
+     "m-51": {
+      "kind": "agent",
+      "name": "Zed Ram",
+      "team": "initech-tps",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-51",
+      "hcName": "initech-tps-engineer-51",
+      "cwd": "/home/fake/initech/tps"
+     },
+     "m-52": {
+      "kind": "agent",
+      "name": "Ada Edge",
+      "team": "initech-audit",
+      "role": {
+       "ref": "lead",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-52",
+      "hcName": "initech-audit-lead-52",
+      "cwd": "/home/fake/initech/tps/audit"
+     },
+     "m-53": {
+      "kind": "agent",
+      "name": "Bo Loop",
+      "team": "initech-audit",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-53",
+      "hcName": "initech-audit-engineer-53",
+      "cwd": "/home/fake/initech/tps/audit"
+     },
+     "m-54": {
+      "kind": "agent",
+      "name": "Cy Sync",
+      "team": "initech-audit",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-54",
+      "hcName": "initech-audit-engineer-54",
+      "cwd": "/home/fake/initech/tps/audit"
+     },
+     "m-55": {
+      "kind": "agent",
+      "name": "Di Flux",
+      "team": "initech-it",
+      "role": {
+       "ref": "lead",
+       "note": ""
+      },
+      "state": "needs_you",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-55",
+      "hcName": "initech-it-lead-55",
+      "cwd": "/home/fake/initech/it"
+     },
+     "m-56": {
+      "kind": "agent",
+      "name": "Ed Mesh",
+      "team": "initech-it",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-56",
+      "hcName": "initech-it-engineer-56",
+      "cwd": "/home/fake/initech/it"
+     },
+     "m-57": {
+      "kind": "agent",
+      "name": "Flo Tick",
+      "team": "initech-it",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-57",
+      "hcName": "initech-it-engineer-57",
+      "cwd": "/home/fake/initech/it"
+     },
+     "m-58": {
+      "kind": "agent",
+      "name": "Gus Grid",
+      "team": "initech-it",
+      "role": {
+       "ref": "engineer",
+       "note": ""
+      },
+      "state": "active",
+      "since": "2026-11-01T09:00:00.000Z",
+      "space": "sp-58",
+      "hcName": "initech-it-engineer-58",
+      "cwd": "/home/fake/initech/it"
+     }
+    },
+    "links": [],
+    "requests": {},
+    "alumni": {},
+    "alumni_teams": {},
+    "grants": {},
+    "companies": {
+     "acme": {
+      "name": "Acme Robotics",
+      "root": "acme-hq",
+      "partners": [
+       "globex"
+      ],
+      "created": "2026-09-01T09:00:00.000Z",
+      "by": "human"
+     },
+     "globex": {
+      "name": "Globex Labs",
+      "root": "globex-hq",
+      "partners": [
+       "acme"
+      ],
+      "created": "2026-09-01T09:00:00.000Z",
+      "by": "human"
+     },
+     "initech": {
+      "name": "Initech",
+      "root": "initech-hq",
+      "partners": [
+       "acme"
+      ],
+      "created": "2026-09-01T09:00:00.000Z",
+      "by": "human"
+     }
+    }
+   }
+  },
+  {
+   "path": ".config/herdr-app/teams/spend.json",
+   "json": {
+    "$gen": "spend",
+    "members": {
+     "m-01": 637,
+     "m-02": 774,
+     "m-03": 911,
+     "m-04": 1048,
+     "m-05": 1185,
+     "m-06": 1322,
+     "m-07": 1459,
+     "m-08": 1596,
+     "m-09": 1733,
+     "m-10": 1870,
+     "m-11": 2007,
+     "m-12": 2144,
+     "m-13": 2281,
+     "m-14": 2418,
+     "m-15": 2555,
+     "m-16": 2692,
+     "m-17": 2829,
+     "m-18": 2966,
+     "m-19": 3103,
+     "m-20": 3240,
+     "m-21": 3377,
+     "m-22": 3514,
+     "m-23": 3651,
+     "m-24": 3788,
+     "m-25": 3925,
+     "m-26": 4062,
+     "m-27": 4199,
+     "m-28": 4336,
+     "m-29": 4473,
+     "m-30": 610,
+     "m-31": 747,
+     "m-32": 884,
+     "m-33": 1021,
+     "m-34": 1158,
+     "m-35": 1295,
+     "m-36": 1432,
+     "m-37": 1569,
+     "m-38": 1706,
+     "m-39": 1843,
+     "m-40": 1980,
+     "m-41": 2117,
+     "m-42": 2254,
+     "m-43": 2391,
+     "m-44": 2528,
+     "m-45": 2665,
+     "m-46": 2802,
+     "m-47": 2939,
+     "m-48": 3076,
+     "m-49": 3213,
+     "m-50": 3350,
+     "m-51": 3487,
+     "m-52": 3624,
+     "m-53": 3761,
+     "m-54": 3898,
+     "m-55": 4035,
+     "m-56": 4172,
+     "m-57": 4309,
+     "m-58": 4446
+    }
+   }
+  }
+ ],
+ "git": {
+  "/home/fake/acme": "main",
+  "/home/fake/globex": "trunk",
+  "/home/fake/initech": "master"
+ },
+ "expect": {
+  "agents": 60,
+  "blocked": 7,
+  "members": 58,
+  "teams": true,
+  "spend": true,
+  "companies": [
+   "Acme Robotics",
+   "Globex Labs",
+   "Initech"
+  ],
+  "user_layouts": 4,
+  "max_depth": 6
+ }
+}

@@ -1,0 +1,17 @@
+// The Node server (src/node) and the shared code it uses, against Node's types instead of
+// Cloudflare's. `npm run typecheck` checks both.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "src/index.ts",
+    "src/kv.ts"
+  ]
+}

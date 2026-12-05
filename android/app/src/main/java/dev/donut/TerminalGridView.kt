@@ -118,7 +118,12 @@ class TerminalGridView(context: Context, private val controller: TerminalControl
         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
         return object : BaseInputConnection(this, false) {
             override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean {
-                controller.type(text.toString()); return true
+                val t = text.toString()
+                // One keystroke types; anything bigger (keyboard clipboard paste, swipe/voice
+                // input) goes through paste, which strips ESC and brackets it when asked to.
+                if (t.length <= 1 || (t.length == 2 && Character.isSurrogatePair(t[0], t[1]))) controller.type(t)
+                else controller.paste(t)
+                return true
             }
             override fun deleteSurroundingText(before: Int, after: Int): Boolean {
                 repeat(before.coerceAtLeast(1)) { controller.key(TermKey.Backspace) }; return true

@@ -1,0 +1,12 @@
+"tool_use","name":"Edit","input":{"file_path":"/partial/line/from/before/the/tail.rs"}}]}}
+{"type":"user","message":{"role":"user","content":"Tidy up the README and main"},"timestamp":"2026-12-02T09:59:00Z"}
+{"type":"assistant","message":{"content":[{"type":"text","text":"On it."},{"type":"tool_use","name":"Write","input":{"file_path":"/Users/t/src/app/README.md","content":"# app\n"}}]},"timestamp":"2026-12-02T10:00:00Z"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Edit","input":{"file_path":"rel/x.rs","old_string":"a","new_string":"b"}}]},"timestamp":"2026-12-02T10:00:30Z"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Edit","input":{"file_path":"/Users/t/src/app/src/main.rs","old_string":"a","new_string":"b"}}]},"timestamp":"2026-12-02T10:01:00Z"}
+{"type":"user","message":{"content":[{"type":"tool_result","content":"The file has been updated. \"tool_use\" mentioned in a result"}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"/Users/t/src/app/secret.txt"}}]},"timestamp":"2026-12-02T10:01:30Z"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Write","input":{"file_path":"/etc/hosts.local","content":"x"}}]},"timestamp":"2026-12-02T10:02:00Z"}
+{"type":"assistant","isSidechain":true,"message":{"content":[{"type":"tool_use","name":"NotebookEdit","input":{"notebook_path":"/Users/t/src/app/notes/plan.ipynb","new_source":"x"}}]},"timestamp":"2026-12-02T10:03:00Z"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Edit","input":{"file_path":"/Users/t/src/app/../../../etc/passwd"}},{"type":"tool_use","name":"Edit","input":{"file_path":"/Users/t/src/app/x\ny"}},{"type":"tool_use","name":"Edit","input":{"file_path":42}}]},"timestamp":"2026-12-02T10:04:00Z"}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"MultiEdit","input":{"file_path":"/Users/t/src/app/src/main.rs","edits":[{"old_string":"a","new_string":"b"},{"old_string":"c","new_string":"d"}]}}]},"timestamp":"2026-12-02T10:05:00Z"}
+not json "tool_use"

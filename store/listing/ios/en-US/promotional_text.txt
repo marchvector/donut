@@ -1,0 +1,1 @@
+A real terminal for your own servers, with a dashboard for your herdr agents: see who needs you, answer in one tap, and get a push when one is blocked.

@@ -1,0 +1,215 @@
+{
+ "description": "Every blocked-prompt kind at once: Bash, edit-file and web-fetch permissions (each with a lasting 'always allow' option that needs a second confirm), a described question, a multi-select, a multi-tab question, plan-mode approval (unsure: no one-tap), an expired login (kind auth: no one-tap), a blocked agent with no kind, and a remote permission; one agent keeps working.",
+ "hc": {
+  "terminals": [
+   {
+    "address": "t1",
+    "name": "bash-mkdir",
+    "agent": true,
+    "cwd": "/home/fake/acme",
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "permission"
+    },
+    "status_ms": 1763841000000,
+    "turn": 3,
+    "screen_text": {
+     "$file": "../../../core/donut-hc/tests/fixtures/prompts/permission-bash-mkdir.v2.1.321.recorded.txt"
+    }
+   },
+   {
+    "address": "t2",
+    "name": "edit-app",
+    "agent": true,
+    "cwd": "/home/fake/acme",
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "permission"
+    },
+    "status_ms": 1763841001000,
+    "turn": 4,
+    "screen_text": {
+     "$file": "../../../core/donut-hc/tests/fixtures/prompts/permission-edit-file.handbuilt.txt"
+    }
+   },
+   {
+    "address": "t3",
+    "name": "fetch-docs",
+    "agent": true,
+    "cwd": "/home/fake/acme",
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "permission"
+    },
+    "status_ms": 1763841002000,
+    "turn": 5,
+    "screen_text": {
+     "$file": "../../../core/donut-hc/tests/fixtures/prompts/permission-web-fetch.handbuilt.txt"
+    }
+   },
+   {
+    "address": "t4",
+    "name": "pick-cache",
+    "agent": true,
+    "cwd": "/home/fake/acme",
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "question"
+    },
+    "status_ms": 1763841003000,
+    "turn": 6,
+    "screen_text": {
+     "$file": "../../../core/donut-hc/tests/fixtures/prompts/question-described.handbuilt.txt"
+    }
+   },
+   {
+    "address": "t5",
+    "name": "pick-checks",
+    "agent": true,
+    "cwd": "/home/fake/web",
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "question"
+    },
+    "status_ms": 1763841004000,
+    "turn": 7,
+    "screen_text": {
+     "$file": "../../../core/donut-hc/tests/fixtures/prompts/question-multiselect.handbuilt.txt"
+    }
+   },
+   {
+    "address": "t6",
+    "name": "pick-region",
+    "agent": true,
+    "cwd": "/home/fake/web",
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "question"
+    },
+    "status_ms": 1763841005000,
+    "turn": 8,
+    "screen_text": {
+     "$file": "../../../core/donut-hc/tests/fixtures/prompts/question-multi-tab.handbuilt.txt"
+    }
+   },
+   {
+    "address": "t8",
+    "name": "plan-review",
+    "agent": true,
+    "cwd": "/home/fake/web",
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "permission"
+    },
+    "status_ms": 1763841006000,
+    "turn": 9,
+    "screen_text": {
+     "$file": "../../../core/donut-hc/tests/fixtures/prompts/permission-plan-mode.unsure.txt"
+    }
+   },
+   {
+    "address": "t7",
+    "name": "needs-login",
+    "agent": true,
+    "cwd": "/home/fake/acme",
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "auth",
+     "msg": "Not logged in"
+    },
+    "status_ms": 1763841010000,
+    "turn": 1,
+    "screen_text": "⏺ API Error: 401 {\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"OAuth token has expired\"}}\n\n  Please run /login · API Error: 401\n\n> "
+   },
+   {
+    "address": "t9",
+    "name": "blocked-unknown",
+    "agent": true,
+    "cwd": "/home/fake/acme",
+    "status": {
+     "state": "blocked",
+     "app": "claude"
+    },
+    "status_ms": 1763841011000,
+    "turn": 2,
+    "screen_text": "> "
+   },
+   {
+    "address": "t10",
+    "name": "busy-bee",
+    "agent": true,
+    "cwd": "/home/fake/acme",
+    "status": "working",
+    "status_ms": 1763841012000,
+    "turn": 9
+   },
+   {
+    "address": "lab-box/t9",
+    "name": "remote-perm",
+    "agent": true,
+    "cwd": "/srv/fake",
+    "screen": "inexact",
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "permission"
+    },
+    "turn": 2,
+    "screen_text": {
+     "$file": "../../../core/donut-hc/tests/fixtures/prompts/permission-bash-mkdir.v2.1.321.recorded.txt"
+    }
+   }
+  ],
+  "templates": {
+   "templates": [
+    {
+     "name": "fixer",
+     "description": "Fixes failing tests",
+     "command": "claude"
+    }
+   ]
+  }
+ },
+ "files": [
+  {
+   "path": "notes.txt",
+   "text": "needs-you sandbox\n"
+  }
+ ],
+ "git": {
+  "/home/fake/acme": "main",
+  "/home/fake/web": "feature/checkout"
+ },
+ "expect": {
+  "agents": 11,
+  "blocked": 10,
+  "one_tap": [
+   "t1",
+   "t2",
+   "t3",
+   "t4",
+   "t6",
+   "lab-box/t9"
+  ],
+  "lasting": {
+   "t1": 2,
+   "t2": 2,
+   "t3": 2,
+   "lab-box/t9": 2
+  },
+  "no_one_tap": [
+   "t5",
+   "t7",
+   "t8",
+   "t9"
+  ]
+ }
+}

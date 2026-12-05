@@ -22,7 +22,7 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>dev.donut.app</string>
+			<string>com.marchvector.donut</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>donut</string>
@@ -31,10 +31,29 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>DonutAppGroup</key>
+	<string>group.com.marchvector.donut</string>
+	<key>DonutKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)com.marchvector.donut.shared</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>donut scans your host's enrolment QR to pin its SSH host key.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Face ID unlocks donut.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>donut listens while you dictate a message for the terminal.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>donut turns your dictation into text on this device; the audio never leaves it.</string>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<true/>
+	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UIStatusBarStyle</key>

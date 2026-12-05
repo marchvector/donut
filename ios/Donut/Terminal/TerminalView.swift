@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// Draws the core's snapshot and turns touches/keys into terminal input. The grid lives in Rust;
 /// this view only paints style runs at cell positions.
@@ -8,12 +9,20 @@ final class TerminalGridView: UIView, UIKeyInput, UITextInputTraits {
     var onGridSize: ((UInt16, UInt16) -> Void)?
     var accessory: UIView?
 
-    private let font = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)
-    private lazy var boldFont = UIFont.monospacedSystemFont(ofSize: 13, weight: .bold)
-    private lazy var cell: CGSize = {
+    private var font = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+    private var boldFont = UIFont.monospacedSystemFont(ofSize: 13, weight: .bold)
+    private var cell = CGSize(width: 8, height: 16)
+    private var pinchStart: CGFloat = 13
+
+    func setFontSize(_ size: CGFloat) {
+        guard size != font.pointSize || cell.width == 8 else { return }
+        font = .monospacedSystemFont(ofSize: size, weight: .regular)
+        boldFont = .monospacedSystemFont(ofSize: size, weight: .bold)
         let w = ("W" as NSString).size(withAttributes: [.font: font]).width
-        return CGSize(width: ceil(w * 100) / 100, height: ceil(font.lineHeight))
-    }()
+        cell = CGSize(width: ceil(w * 100) / 100, height: ceil(font.lineHeight))
+        setNeedsLayout()
+        setNeedsDisplay()
+    }
     private var snapshot: TermSnapshot?
     private var scrollRemainder: CGFloat = 0
     static let background = UIColor(red: 0x12 / 255, green: 0x12 / 255, blue: 0x14 / 255, alpha: 1)
@@ -26,8 +35,10 @@ final class TerminalGridView: UIView, UIKeyInput, UITextInputTraits {
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
         addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(panned(_:))))
         addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(longPressed(_:))))
+        addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:))))
         isAccessibilityElement = true
         accessibilityTraits = .allowsDirectInteraction
+        accessibilityIdentifier = "terminal"
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -103,6 +114,12 @@ final class TerminalGridView: UIView, UIKeyInput, UITextInputTraits {
         if g.state == .ended { scrollRemainder = 0 }
     }
 
+    @objc private func pinched(_ g: UIPinchGestureRecognizer) {
+        if g.state == .began { pinchStart = font.pointSize }
+        let size = min(28, max(8, (pinchStart * g.scale).rounded()))
+        if size != font.pointSize { controller?.fontSize = size }
+    }
+
     @objc private func longPressed(_ g: UILongPressGestureRecognizer) {
         guard g.state == .began else { return }
         let menu = UIEditMenuInteraction(delegate: nil)
@@ -119,7 +136,10 @@ final class TerminalGridView: UIView, UIKeyInput, UITextInputTraits {
     }
 
     override func copy(_ sender: Any?) {
-        UIPasteboard.general.string = controller?.terminal?.text().joined(separator: "\n")
+        // Terminal screens can hold secrets: keep the copy on this device and let it expire.
+        guard let text = controller?.terminal?.text().joined(separator: "\n") else { return }
+        UIPasteboard.general.setItems([[UTType.plainText.identifier: text]],
+                                      options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
     }
 
     // MARK: keyboard
@@ -175,12 +195,40 @@ private extension Rgb {
     var ui: UIColor { UIColor(red: CGFloat(r) / 255, green: CGFloat(g) / 255, blue: CGFloat(b) / 255, alpha: 1) }
 }
 
+/// Holds the grid above the keyboard by UIKit's keyboard layout guide. SwiftUI's own keyboard
+/// avoidance sometimes left the screen short by about the key bar's height (the key bar is the
+/// keyboard's input accessory), a dead band between the last row and the key bar; the guide
+/// follows the keyboard's real frame, accessory included.
+final class TerminalGridContainer: UIView {
+    let grid = TerminalGridView()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = TerminalGridView.background
+        addSubview(grid)
+        grid.translatesAutoresizingMaskIntoConstraints = false
+        // With the keyboard down the grid runs to the bottom edge (under the home indicator),
+        // as it did before.
+        keyboardLayoutGuide.usesBottomSafeArea = false
+        NSLayoutConstraint.activate([
+            grid.topAnchor.constraint(equalTo: topAnchor),
+            grid.leadingAnchor.constraint(equalTo: leadingAnchor),
+            grid.trailingAnchor.constraint(equalTo: trailingAnchor),
+            grid.bottomAnchor.constraint(equalTo: keyboardLayoutGuide.topAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+}
+
 struct TerminalGrid: UIViewRepresentable {
     let controller: TerminalController
 
-    func makeUIView(context: Context) -> TerminalGridView {
-        let v = TerminalGridView()
+    func makeUIView(context: Context) -> TerminalGridContainer {
+        let container = TerminalGridContainer()
+        let v = container.grid
         v.controller = controller
+        v.setFontSize(controller.fontSize)
         v.onGridSize = { [weak controller] c, r in Task { @MainActor in controller?.resize(cols: c, rows: r) } }
         let bar = UIHostingController(rootView: KeyBar(controller: controller))
         bar.view.frame = CGRect(x: 0, y: 0, width: 0, height: 46)
@@ -189,11 +237,13 @@ struct TerminalGrid: UIViewRepresentable {
         context.coordinator.bar = bar
         v.accessory = bar.view
         DispatchQueue.main.async { v.becomeFirstResponder() }
-        return v
+        return container
     }
 
-    func updateUIView(_ v: TerminalGridView, context: Context) {
+    func updateUIView(_ container: TerminalGridContainer, context: Context) {
+        let v = container.grid
         _ = controller.frame  // observe redraw ticks
+        v.setFontSize(controller.fontSize)
         v.refresh()
     }
 

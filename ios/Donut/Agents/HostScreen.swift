@@ -3,12 +3,18 @@ import SwiftUI
 /// A host's home: herdr agents (Needs you first) when hc is there, plus a plain shell.
 struct HostScreen: View {
     @Environment(HostStore.self) private var store
+    @Environment(HostConnections.self) private var connections
     let host: Host
     @State private var hub: HubController?
     /// The stored copy (picks up a pin trusted on this screen).
     private var current: Host { store.hosts.first { $0.id == host.id } ?? host }
     @State private var peeking: AgentRow?
     @State private var peekText = ""
+    @State private var chatting: AgentRow?
+    @State private var startingAgent = false
+    @State private var launched: StartedAgent?
+    /// Started from the sheet; opened in a tab once the sheet is gone (a push mid-dismiss is lost).
+    @State private var justStarted: StartedAgent?
 
     var body: some View {
         List {
@@ -30,8 +36,29 @@ struct HostScreen: View {
                     if let p = hub.problem {
                         Label(p, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
                     }
+                    Section {
+                        NavigationLink { CompanyScreen(hub: hub, host: current) } label: {
+                            Label("Company", systemImage: "building.2")
+                        }
+                        NavigationLink { SpendScreen(hub: hub) } label: {
+                            Label("Spend", systemImage: "chart.bar")
+                        }
+                        NavigationLink { LayoutsScreen(hub: hub, host: current) } label: {
+                            Label("Layouts", systemImage: "square.grid.2x2")
+                        }
+                        if let p = FocusPins.shared.pin, p.hostId == host.id {
+                            NavigationLink { FocusScreen(hub: hub, host: current) } label: { Label("Focus · \(p.name)", systemImage: "pin.fill") }
+                        }
+                        Button { startingAgent = true } label: { Label("Start agent", systemImage: "plus.circle") }
+                            .accessibilityIdentifier("host.startAgent")
+                    }
                     if !hub.needsYou.isEmpty {
-                        Section("Needs you") { ForEach(hub.needsYou, id: \.address) { row($0, hub) } }
+                        Section("Needs you") {
+                            ForEach(hub.needsYou, id: \.address) { a in
+                                row(a, hub)
+                                PromptAnswers(hub: hub, agent: a, host: current, compact: true)
+                            }
+                        }
                     }
                     Section("Agents") {
                         if hub.others.isEmpty { Text("No other agents running").foregroundStyle(Theme.dim) }
@@ -43,6 +70,12 @@ struct HostScreen: View {
                 NavigationLink { TerminalScreen(host: current, command: nil) } label: {
                     Label("Shell", systemImage: "terminal")
                 }
+                NavigationLink { FilesRoot(host: current) } label: {
+                    Label("Files", systemImage: "folder")
+                }
+                NavigationLink { ForwardsScreen(host: current) } label: {
+                    Label("Port forwards", systemImage: "point.3.connected.trianglepath.dotted")
+                }
                 if hub?.phase == .live {
                     NavigationLink { TerminalScreen(host: current, command: hub?.attachCommand(nil)) } label: {
                         Label("hc picker", systemImage: "list.bullet.rectangle")
@@ -53,13 +86,14 @@ struct HostScreen: View {
         .navigationTitle(host.name)
         .refreshable { await hub?.stop(); await hub?.start() }
         .task {
-            if hub == nil {
-                let id = host.id
-                hub = HubController(host: current) { [store] in store.setPin($0, for: id) }
-                await hub?.start()
-            }
+            if hub == nil { hub = connections.hub(for: current, store: store) }
+            await hub?.startIfNeeded()
         }
-        .onDisappear { Task { await hub?.stop(); hub = nil } }
+        .navigationDestination(item: $chatting) { a in if let hub { ChatView(hub: hub, agent: a, host: current) } }
+        .navigationDestination(item: $launched) { a in TerminalScreen(host: current, command: hub?.attachCommand(a.address)) }
+        .sheet(isPresented: $startingAgent, onDismiss: { launched = justStarted; justStarted = nil }) {
+            if let hub { StartAgentSheet(hub: hub, host: current) { justStarted = $0 } }
+        }
         .sheet(item: $peeking) { a in
             NavigationStack {
                 ScrollView { Text(peekText).font(Theme.monoSmall).frame(maxWidth: .infinity, alignment: .leading).padding() }
@@ -80,8 +114,23 @@ struct HostScreen: View {
                 }
             }
         }
-        .contextMenu { Button("Peek", systemImage: "eye") { peeking = a } }
-        .swipeActions(edge: .leading) { Button("Peek") { peeking = a }.tint(.indigo) }
+        .contextMenu {
+            Button("Peek", systemImage: "eye") { peeking = a }
+            pinButton(a)
+            if a.hasTranscript {
+                NavigationLink { ChatView(hub: hub, agent: a, host: current) } label: { Label("Chat", systemImage: "bubble.left.and.bubble.right") }
+                NavigationLink { ChangesView(hub: hub, agent: a) } label: { Label("Changes", systemImage: "plusminus") }
+            }
+        }
+        .swipeActions(edge: .leading) { Button("Peek") { peeking = a }.tint(.indigo); pinButton(a).tint(.orange) }
+        .swipeActions(edge: .trailing) {
+            if a.hasTranscript { Button("Chat") { chatting = a }.tint(Theme.accent) }
+        }
+    }
+
+    private func pinButton(_ a: AgentRow) -> some View {
+        let on = FocusPins.shared.isPinned(host: host.id, address: a.address)
+        return Button(on ? "Unpin" : "Pin", systemImage: on ? "pin.slash" : "pin") { FocusPins.shared.toggle(host: host.id, address: a.address, name: a.name) }
     }
 
     private func subtitle(_ a: AgentRow) -> String {

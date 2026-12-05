@@ -3,35 +3,71 @@ import SwiftUI
 
 struct TerminalScreen: View {
     @Environment(HostStore.self) private var store
+    @Environment(SessionStore.self) private var sessions
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(WindowModel.self) private var window
+    @Environment(\.dismiss) private var dismiss
     let host: Host
     /// Overrides the host's start command (e.g. `hc attach t3`).
     var command: String? = nil
-    @State private var controller: TerminalController?
+    /// Show this already-open session (⌘T, ⌘1-9, the sessions sheet) instead of opening one.
+    var sessionId: String? = nil
+    /// Registers this screen with its window for the keyboard shortcuts.
+    @State private var token = UUID()
+    /// The session on screen; the strip above switches it without leaving this screen.
+    @State private var currentId: String?
+
+    private var current: SessionStore.Session? { currentId.flatMap { sessions.session($0) } }
 
     var body: some View {
-        Group {
-            if let c = controller {
-                content(c)
+        VStack(spacing: 0) {
+            if sessions.sessions.count > 1 { SessionStrip(currentId: $currentId) }
+            if let s = current {
+                content(s.controller).id(s.id)
             } else {
-                ProgressView()
+                ProgressView().frame(maxHeight: .infinity)
             }
         }
-        .navigationTitle(controller?.title.isEmpty == false ? controller!.title : host.name)
+        .background(Color(TerminalGridView.background))
+        // The host's name is ours; the remote title (set by whatever runs) only goes in the chips.
+        .navigationTitle(current?.hostName ?? host.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Color(TerminalGridView.background), for: .navigationBar)
-        .task {
-            if controller == nil {
-                let id = host.id
-                var h = host
-                if let command { h.startCommand = command }
-                controller = TerminalController(host: h) { [store] pin in store.setPin(pin, for: id) }
+        .toolbar {
+            if let s = current {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Close session", systemImage: "xmark", role: .destructive) { closeCurrent(s.id) }
+                    } label: { Image(systemName: "ellipsis.circle") }
+                }
             }
-            await controller?.connect()
         }
-        .onDisappear { Task { await controller?.disconnect() } }
-        .onChange(of: scenePhase) { _, p in if p == .active { controller?.networkChanged() } }
-        .task { for await _ in NetworkChanges.stream() { controller?.networkChanged() } }
+        .task {
+            if currentId == nil, let sid = sessionId, sessions.session(sid) != nil { currentId = sid }
+            if currentId == nil {
+                let id = host.id
+                currentId = sessions.open(host: host, command: command) { [store] pin in store.setPin(pin, for: id) }.id
+            }
+        }
+        .onAppear {
+            window.attach(.init(token: token, currentId: { currentId }, select: { currentId = $0 }, close: {
+                if let id = currentId { closeCurrent(id) }
+            }))
+        }
+        .onDisappear { window.detach(token) }
+        .onChange(of: scenePhase) { _, p in if p == .active { sessions.networkChanged() } }
+        .sheet(isPresented: Binding(get: { current?.controller.composing ?? false }, set: { current?.controller.composing = $0 })) {
+            if let c = current?.controller { ComposeSheet(controller: c) }
+        }
+        .task { for await _ in NetworkChanges.stream() { sessions.networkChanged() } }
+    }
+
+    private func closeCurrent(_ id: String) {
+        let next = sessions.sessions.first { $0.id != id }?.id
+        sessions.close(id)
+        currentId = next
+        // Nothing left to show: leave the screen rather than spin.
+        if next == nil { dismiss() }
     }
 
     @ViewBuilder
@@ -45,7 +81,11 @@ struct TerminalScreen: View {
         case .live, .ended:
             ZStack(alignment: .bottom) {
                 TerminalGrid(controller: c)
-                    .ignoresSafeArea(.container, edges: .bottom)
+                    // The grid keeps itself above the keyboard (TerminalGridContainer).
+                    .ignoresSafeArea([.container, .keyboard], edges: .bottom)
+                    #if DEBUG
+                    .task { if ProcessInfo.processInfo.arguments.contains("--compose") { try? await Task.sleep(for: .seconds(1)); c.composing = true } }
+                    #endif
                 if let stale = c.staleSeconds, case .live = c.phase {
                     Label("No contact for \(stale)s; mosh will catch up", systemImage: "antenna.radiowaves.left.and.right.slash")
                         .font(.footnote).padding(8).background(.thinMaterial, in: .capsule).padding()

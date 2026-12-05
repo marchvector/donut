@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["core/donut-ffi", "core/donut-hc", "core/donut-mosh", "core/donut-ssh", "core/donut-term", "tools/testsshd"]
+members = ["core/donut-ffi", "core/donut-hc", "core/donut-layout", "core/donut-mosh", "core/donut-org", "core/donut-sftp", "core/donut-ssh", "core/donut-term", "tools/testsshd", "tools/udp-chaos", "tools/fuzz", "tools/soak", "notifier"]
 
 [workspace.package]
 edition = "2021"
@@ -12,3 +12,16 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
 uniffi = "0.29"
+
+# The terminal emulator does the heavy lifting in the golden/budget tests (core/donut-term/tests);
+# build it optimised in dev and test builds too, so those tests are quick and the throughput
+# budget measures something real. Debug info and the rest of the workspace are unaffected.
+[profile.dev.package.alacritty_terminal]
+opt-level = 3
+
+[profile.dev.package.vte]
+opt-level = 3
+
+# Term<Listener> is generic, so its parser and grid code are compiled into donut-term itself.
+[profile.dev.package.donut-term]
+opt-level = 3

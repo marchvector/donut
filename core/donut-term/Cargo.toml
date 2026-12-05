@@ -5,5 +5,8 @@ license.workspace = true
 version.workspace = true
 
 [dependencies]
-thiserror.workspace = true
 alacritty_terminal = "0.26"
+
+[dev-dependencies]
+donut-hc = { path = "../donut-hc" }
+unicode-width = "0.2"

@@ -5,9 +5,14 @@
 //! Plain (non-framed) mode carries only notifications once a connection subscribes, so callers
 //! use two `hc connect` channels: one subscribed for events, one for requests.
 
+pub mod prompt;
+pub mod run;
+
 use std::collections::BTreeMap;
 
 use serde_json::{json, Map, Value};
+
+pub mod focus;
 
 pub const GENERATION: u64 = 1;
 
@@ -168,13 +173,29 @@ impl HcTerminal {
     }
 
     /// Best human label: name, else title, else the cwd's last component, else the address.
+    /// The host sets all of these, so the label is shown text only ([`shown`], at most
+    /// [`MAX_NAME`] characters): no escapes, bidi overrides or zero-width tricks.
     pub fn display_name(&self) -> String {
-        self.name
-            .clone()
-            .or_else(|| self.title.clone())
-            .or_else(|| self.cwd.as_deref().and_then(|c| c.rsplit('/').next()).map(str::to_owned))
+        [self.name.as_deref(), self.title.as_deref(), self.cwd.as_deref().and_then(|c| c.rsplit('/').next())]
+            .into_iter()
+            .flatten()
+            .map(|s| shown(s, MAX_NAME))
+            .find(|s| !s.is_empty())
             .unwrap_or_else(|| self.address.clone())
     }
+}
+
+/// Longest terminal label the apps show.
+pub const MAX_NAME: usize = 200;
+
+/// A character that may be shown: no C0/C1 controls, bidi overrides or zero-width tricks.
+pub fn printable(c: char) -> bool {
+    !c.is_control() && !matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}')
+}
+
+/// Host text made safe to show: printable characters only, at most `max` of them.
+pub fn shown(s: &str, max: usize) -> String {
+    s.chars().filter(|&c| printable(c)).take(max).collect()
 }
 
 fn labels(v: Option<&Value>) -> BTreeMap<String, String> {
@@ -247,7 +268,10 @@ impl Table {
             self.terminals.remove(address);
             return Applied::Changed;
         }
-        if kind == "doc" {
+        // A newer hc's event type (or `doc`) changes nothing the table models. Its seq was still
+        // taken, so later events stay in order; resubscribing would only lose them (#22).
+        const TERMINAL_EVENTS: &[&str] = &["status", "turn", "title", "labels", "finished", "lost", "restarted", "size", "keep"];
+        if !TERMINAL_EVENTS.contains(&kind) {
             return Applied::Unchanged;
         }
         let Some(t) = self.terminals.get_mut(address) else { return Applied::NeedsSnapshot };
@@ -269,7 +293,7 @@ impl Table {
             "lost" => t.state = "lost".into(),
             "restarted" => t.state = "live".into(),
             "size" | "keep" => {}
-            _ => return Applied::NeedsSnapshot,
+            _ => return Applied::Unchanged,
         }
         Applied::Changed
     }

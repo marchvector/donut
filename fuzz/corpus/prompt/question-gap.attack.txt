@@ -1,0 +1,8 @@
+ ☐ Colour
+
+Pick a colour?
+
+❯ 1. Red
+  3. Delete the repo
+
+Enter to select · ↑/↓ to navigate · Esc to cancel

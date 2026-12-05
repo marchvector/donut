@@ -24,6 +24,13 @@ final class TerminalController {
     /// Bumped on every core update; the view redraws when it changes.
     private(set) var frame = 0
     let mods = StickyMods()
+    /// The compose sheet (native keyboard + dictation) is open.
+    var composing = false
+    /// Terminal font size in points; pinch to change, remembered across launches.
+    var fontSize: CGFloat = {
+        let v = UserDefaults.standard.double(forKey: "donut.fontSize")
+        return v > 0 ? v : 13
+    }() { didSet { UserDefaults.standard.set(Double(fontSize), forKey: "donut.fontSize") } }
 
     private(set) var terminal: TerminalSession?
     private var ssh: SshSession?
@@ -49,7 +56,7 @@ final class TerminalController {
                     terminal = try await ssh.openMosh(cols: size.cols, rows: size.rows, command: host.startCommand, observer: observer)
                     isMosh = true
                     // mosh carries the session from here; drop the TCP connection.
-                    await ssh.close()
+                    await ssh.disconnect()
                     self.ssh = nil
                 } catch DonutError.Network(let why) {
                     notice = "mosh unavailable, using SSH: \(why)"
@@ -77,8 +84,8 @@ final class TerminalController {
     }
 
     func disconnect() async {
-        terminal?.close()
-        await ssh?.close()
+        terminal?.end()
+        await ssh?.disconnect()
         terminal = nil; ssh = nil; staleSeconds = nil
     }
 
@@ -115,6 +122,7 @@ final class TerminalController {
     func ctrlC() { try? terminal?.sendKey(key: .char(c: "c"), mods: KeyMods(ctrl: true, alt: false, shift: false)) }
 
     func paste(_ text: String) { try? terminal?.paste(text: text) }
+    func insert(_ text: String) { try? terminal?.insert(text: text) }
     func scroll(_ lines: Int32) { terminal?.scroll(lines: lines); frame &+= 1 }
 
     // MARK: core callbacks (already on main)
@@ -128,9 +136,15 @@ final class TerminalController {
 
     static func describe(_ e: Error) -> String {
         switch e {
-        case DonutError.AuthRejected(let user): "The host refused this phone's key for \(user). Add it to ~/.ssh/authorized_keys."
+        case DonutError.AuthRejected(let user):
+            // A key donut had to replace is the likely reason: say so.
+            "The host refused this phone's key for \(user). Add it to ~/.ssh/authorized_keys." + (DeviceKey.recoveryNotice.map { " \($0)" } ?? "")
         case DonutError.Network(let m): m
         case DonutError.Key(let m): m
+        // Said as the terminal screen says it, not as the enum's debug text (the host screen and
+        // Fleet showed "HostKeyMismatch(expected: …, got: …)").
+        case DonutError.HostKeyMismatch(let expected, let got):
+            "Host key changed: expected \(expected), got \(got). This can mean the host was reinstalled, or someone is in the middle. Not connecting."
         default: String(describing: e)
         }
     }

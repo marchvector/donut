@@ -14,9 +14,16 @@ donut-hc = { path = "../donut-hc" }
 donut-term = { path = "../donut-term" }
 donut-ssh = { path = "../donut-ssh" }
 donut-mosh = { path = "../donut-mosh" }
+donut-sftp = { path = "../donut-sftp" }
+donut-org = { path = "../donut-org" }
+donut-layout = { path = "../donut-layout" }
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "net"] }
 thiserror.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+# Chaos tests (src/chaos_tests.rs): a real mosh-server behind the udp-chaos relay.
+udp-chaos = { path = "../../tools/udp-chaos" }
 
 [[bin]]
 name = "uniffi-bindgen"

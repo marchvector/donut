@@ -13,6 +13,10 @@ flate2 = "1"
 thiserror.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net"] }
 
+[features]
+# Test helpers (`Session::seal_to_client`) for tools/fuzz seed corpora; never in the app.
+test-util = []
+
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util"] }
 donut-term = { path = "../donut-term" }

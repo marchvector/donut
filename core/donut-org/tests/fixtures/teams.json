@@ -1,0 +1,51 @@
+{
+  "version": 3,
+  "teams": {
+    "acme-hq": { "parent": null, "lead": "m-ceo", "deputy": null, "about": "Headquarters", "template": null, "rules": [], "policy": { "reach": "gateway", "selfLeave": true, "autoLeave": null, "autoApprove": [], "maxSeats": 8 } },
+    "acme-eng": { "parent": "acme-hq", "lead": "m-vpe", "deputy": "m-dep", "about": "Engineering", "template": null, "rules": [], "policy": { "reach": "open", "selfLeave": true, "autoLeave": 30, "autoApprove": [], "maxSeats": 8 } },
+    "acme-web": { "parent": "acme-eng", "lead": null, "deputy": null, "about": "Web squad", "template": "squad@1", "rules": [], "policy": { "reach": "gateway", "selfLeave": true, "autoLeave": null, "autoApprove": [], "maxSeats": 8 } },
+    "acme-ops": { "parent": "acme-hq", "lead": "m-vpo", "deputy": null, "about": "Operations", "template": null, "rules": [], "policy": { "reach": "gateway", "selfLeave": true, "autoLeave": null, "autoApprove": [], "maxSeats": 8 } },
+    "globex-hq": { "parent": null, "lead": null, "deputy": null, "about": "", "template": null, "rules": [], "policy": { "reach": "gateway", "selfLeave": true, "autoLeave": null, "autoApprove": [], "maxSeats": 8 } },
+    "globex-research": { "parent": "globex-hq", "lead": "m-res", "deputy": null, "about": "Research", "template": null, "rules": [], "policy": { "reach": "gateway", "selfLeave": true, "autoLeave": null, "autoApprove": [], "maxSeats": 8 } },
+    "lab": { "parent": null, "lead": null, "deputy": null, "about": "Sandbox", "template": null, "rules": [], "policy": { "reach": "open", "selfLeave": true, "autoLeave": null, "autoApprove": [], "maxSeats": 8 } },
+    "default": { "parent": null, "lead": "m-def", "deputy": null, "about": "", "template": null, "rules": [], "policy": { "reach": "open", "selfLeave": true, "autoLeave": null, "autoApprove": [], "maxSeats": 8 } },
+    "orphan-kid": { "parent": "no-such-team", "lead": null, "deputy": null, "about": "parent missing: a root", "template": null, "rules": [], "policy": { "reach": "open", "selfLeave": true, "autoLeave": null, "autoApprove": [], "maxSeats": 8 } }
+  },
+  "members": {
+    "m-ceo": { "kind": "agent", "name": "Ada Ceo", "team": "acme-hq", "role": { "ref": "ceo", "note": "" }, "state": "active", "since": "2026-11-19T09:00:00.000Z", "space": "sp-ceo", "hcName": "acme-hq-ceo", "cwd": "/home/fake/acme", "hired": { "by": "human", "at": "2026-11-19T09:00:00.000Z" } },
+    "m-vpe": { "kind": "agent", "name": "Vic Eng", "team": "acme-eng", "role": { "ref": "vp", "note": "" }, "state": "active", "since": "2026-11-01T09:00:00.000Z", "space": "sp-vpe", "hcName": "acme-eng-lead", "hired": { "by": "human", "at": "2026-11-01T09:00:00.000Z" } },
+    "m-dep": { "kind": "agent", "name": "Dee Deputy", "team": "acme-eng", "role": { "ref": "engineer", "note": "" }, "state": "active", "since": "2026-11-02T09:00:00.000Z", "space": "sp-dep", "hcName": "acme-eng-dep" },
+    "m-w2": { "kind": "agent", "name": "Wren Two", "team": "acme-web", "role": { "ref": "engineer", "note": "" }, "state": "active", "since": "2026-11-21T10:00:00.000Z", "space": "sp-w2", "hcName": "acme-web-w2", "worker": true, "hired": { "by": "m-vpe", "approvedBy": "grant:g1", "at": "2026-11-21T10:00:00.000Z" } },
+    "m-w0": { "kind": "agent", "name": "Wes Zero", "team": "acme-web", "role": { "ref": "engineer", "note": "" }, "state": "active", "since": "2026-11-10T10:00:00.000Z", "space": "sp-w0", "hcName": "acme-web-w0", "hired": { "by": "human", "at": "2026-11-10T10:00:00.000Z" } },
+    "m-w1": { "kind": "agent", "name": "Wim One", "team": "acme-web", "role": { "ref": "engineer", "note": "" }, "state": "needs_you", "since": "2026-11-22T19:30:00.000Z", "space": "sp-w1", "hcName": "acme-web-w1", "error": "permission prompt" },
+    "st-db": { "kind": "station", "name": "db", "team": "acme-web", "role": { "ref": null, "note": "" }, "state": "active", "since": "2026-11-10T10:00:00.000Z", "terminal": "t20" },
+    "m-vpo": { "kind": "agent", "name": "Val Ops", "team": "acme-ops", "role": { "ref": "vp", "note": "" }, "state": "on_leave", "since": "2026-11-20T10:00:00.000Z", "space": "sp-vpo", "hcName": "acme-ops-lead" },
+    "m-ops1": { "kind": "agent", "name": "Oz One", "team": "acme-ops", "role": { "ref": "ops", "note": "" }, "state": "starting", "since": "2026-11-22T19:58:00.000Z", "hcName": "acme-ops-1", "hired": { "by": "human", "at": "2026-11-22T19:58:00.000Z" } },
+    "m-ops2": { "kind": "agent", "name": "Oz Two", "team": "acme-ops", "role": { "ref": "ops", "note": "" }, "state": "offline", "since": "2026-11-22T12:00:00.000Z", "hcName": "acme-ops-2" },
+    "m-ops3": { "kind": "agent", "name": "Oz Three", "team": "acme-ops", "role": { "ref": "ops", "note": "" }, "state": "failed", "since": "2026-11-22T13:00:00.000Z", "hcName": "acme-ops-3", "error": "spawn failed" },
+    "m-gone": { "kind": "agent", "name": "Gil Gone", "team": "acme-ops", "role": { "ref": "ops", "note": "" }, "state": "laid_off", "since": "2026-11-15T10:00:00.000Z" },
+    "m-res": { "kind": "agent", "name": "Rhea Research", "team": "globex-research", "role": { "ref": "lead", "note": "" }, "state": "active", "since": "2026-11-05T10:00:00.000Z", "machine": "rohan", "hcName": "globex-res-lead" },
+    "m-res2": { "kind": "agent", "name": "Rory Research", "team": "globex-research", "role": { "ref": "engineer", "note": "" }, "state": "active", "since": "2026-11-05T10:00:00.000Z", "terminal": "rohan/t9" },
+    "m-lab": { "kind": "agent", "team": "lab", "role": { "ref": null, "note": "" }, "state": "active", "space": "sp-lab" },
+    "m-def": { "kind": "agent", "name": "Dot Default", "team": "default", "role": { "ref": null, "note": "" }, "state": "active", "space": "sp-def" },
+    "m-nobody": { "kind": "agent", "name": "Ned Unsorted", "team": null, "role": { "ref": null, "note": "" }, "state": "active" }
+  },
+  "links": [],
+  "requests": {
+    "r1": { "kind": "hire", "by": "m-vpe", "team": "acme-eng", "at": "2026-11-22T18:00:00.000Z", "ttl": "24h", "args": { "role": "engineer" }, "preview": [], "status": "pending", "claimedBy": null, "claimedAt": null, "result": null },
+    "r2": { "kind": "layoff", "by": "m-ops1", "target": "m-ops3", "at": "2026-11-22T19:00:00.000Z", "ttl": "24h", "args": {}, "preview": [], "status": "pending", "claimedBy": null, "claimedAt": null, "result": null },
+    "r3": { "kind": "hire", "by": "m-lab", "team": "lab", "at": "2026-11-22T10:00:00.000Z", "ttl": "24h", "args": {}, "preview": [], "status": "approved", "claimedBy": null, "claimedAt": null, "result": null },
+    "r4": { "kind": "leave", "by": "m-res", "at": "2026-11-22T17:00:00.000Z", "ttl": "24h", "args": {}, "preview": [], "status": "pending", "claimedBy": null, "claimedAt": null, "result": null }
+  },
+  "alumni": {},
+  "alumni_teams": {},
+  "grants": {
+    "g1": { "holder": "m-vpe", "scope": { "team": "acme-eng", "subtree": true }, "live": 2, "perDay": 4, "perWeek": 10, "positions": ["engineer"], "workersOnly": true, "noLeads": true, "nightGuard": "22-8", "expires": "2026-12-31", "delegate": false, "overCap": "ask", "by": "human", "at": "2026-11-01T09:00:00.000Z" }
+  },
+  "companies": {
+    "globex": { "name": "Globex Labs", "root": "globex-hq", "partners": ["acme"], "created": "2026-10-01T09:00:00.000Z", "by": "human" },
+    "acme": { "name": "Acme Robotics", "root": "acme-hq", "partners": ["globex"], "created": "2026-09-01T09:00:00.000Z", "by": "human", "madeRoot": true },
+    "zz-broken": { "name": "Broken Co", "root": "no-such-team", "partners": [], "created": "2026-09-01T09:00:00.000Z", "by": "human" },
+    "aa-dup": { "name": "Duplicate Claim", "root": "acme-eng", "partners": [], "created": "2026-09-01T09:00:00.000Z", "by": "human" }
+  }
+}

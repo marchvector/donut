@@ -43,6 +43,7 @@ impl DeviceSigner for TestSigner {
 #[derive(Clone)]
 struct Srv {
     allowed: PublicKey,
+    tunnels: std::sync::Arc<std::sync::Mutex<std::collections::HashSet<ChannelId>>>,
 }
 
 impl server::Server for Srv {
@@ -103,12 +104,38 @@ impl server::Handler for Srv {
     }
 
     async fn data(&mut self, ch: ChannelId, data: &[u8], s: &mut SrvSession) -> Result<(), Self::Error> {
+        if self.tunnels.lock().unwrap().contains(&ch) {
+            return Ok(()); // the Channel stream carries tunnel bytes
+        }
         if data == b"exit\r" {
             s.exit_status_request(ch, 7)?;
             s.close(ch)?;
         } else {
             s.data(ch, data.to_ascii_uppercase())?;
         }
+        Ok(())
+    }
+
+    async fn channel_open_direct_tcpip(
+        &mut self,
+        channel: Channel<Msg>,
+        host: &str,
+        port: u32,
+        _: &str,
+        _: u32,
+        reply: server::ChannelOpenHandle,
+        _: &mut SrvSession,
+    ) -> Result<(), Self::Error> {
+        if host != "127.0.0.1" {
+            return Ok(());
+        }
+        self.tunnels.lock().unwrap().insert(channel.id());
+        reply.accept().await;
+        tokio::spawn(async move {
+            let Ok(mut tcp) = tokio::net::TcpStream::connect(("127.0.0.1", port as u16)).await else { return };
+            let mut stream = channel.into_stream();
+            let _ = tokio::io::copy_bidirectional(&mut tcp, &mut stream).await;
+        });
         Ok(())
     }
 
@@ -138,7 +165,7 @@ async fn start(allowed: PublicKey) -> (u16, String) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     tokio::spawn(async move {
-        let mut srv = Srv { allowed };
+        let mut srv = Srv { allowed, tunnels: Default::default() };
         let _ = srv.run_on_socket(config, &listener).await;
     });
     (port, fp)
@@ -200,4 +227,41 @@ async fn exec_and_pty_round_trip() {
     pty.write(b"exit\r".to_vec()).unwrap();
     assert_eq!(pty.recv().await, PtyEvent::Exit(7));
     session.close().await;
+}
+
+#[tokio::test]
+async fn local_port_forward_carries_tcp() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    // The "dev server" on the host side: reverses what it gets (the fake shell uppercases, so a
+    // mixed-up path can't pass by accident).
+    let upstream = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let target_port = upstream.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        loop {
+            let (mut s, _) = upstream.accept().await.unwrap();
+            tokio::spawn(async move {
+                let mut buf = [0u8; 64];
+                let n = s.read(&mut buf).await.unwrap();
+                let mut r = buf[..n].to_vec();
+                r.reverse();
+                s.write_all(&r).await.unwrap();
+            });
+        }
+    });
+    let signer = TestSigner::new(3);
+    let (port, fp) = start(signer.public()).await;
+    let session = Arc::new(Session::connect(&target(port, Some(fp)), &signer).await.unwrap());
+    let fwd = session.forward_local(0, "127.0.0.1".into(), target_port).await.unwrap();
+    assert_ne!(fwd.port, 0);
+    for word in ["hello", "again"] {
+        let mut c = tokio::net::TcpStream::connect(("127.0.0.1", fwd.port)).await.unwrap();
+        c.write_all(word.as_bytes()).await.unwrap();
+        let mut buf = [0u8; 16];
+        let n = tokio::time::timeout(Duration::from_secs(5), c.read(&mut buf)).await.unwrap().unwrap();
+        let want: String = word.chars().rev().collect();
+        assert_eq!(&buf[..n], want.as_bytes());
+    }
+    fwd.stop();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(tokio::net::TcpStream::connect(("127.0.0.1", fwd.port)).await.is_err(), "listener closed after stop");
 }

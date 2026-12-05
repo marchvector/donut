@@ -18,7 +18,9 @@ const HEARTBEAT: Duration = Duration::from_secs(3);
 const MIN_RTO: Duration = Duration::from_millis(80);
 const MAX_RTO: Duration = Duration::from_secs(1);
 /// Silence after which we rebind the socket (new source port, survives NAT/network changes).
-const AUTO_ROAM_AFTER: Duration = Duration::from_secs(6);
+const AUTO_ROAM_AFTER: Duration = Duration::from_secs(12);
+/// An idle server only acks every ~3 s; warn after two missed heartbeats (mosh itself waits 6.5 s).
+const STALE_AFTER: Duration = Duration::from_millis(6500);
 /// The "state number" that means the sender is shutting down.
 const SHUTDOWN_NUM: u64 = u64::MAX;
 
@@ -134,6 +136,8 @@ struct Loop {
 
     last_heard: Instant,
     stale_reported: bool,
+    stale_secs: u64,
+    expected_rx_seq: u64,
     closing: bool,
 }
 
@@ -159,6 +163,8 @@ impl Loop {
             srtt: None,
             last_heard: now,
             stale_reported: false,
+            stale_secs: 0,
+            expected_rx_seq: 0,
             closing: false,
         }
     }
@@ -216,15 +222,21 @@ impl Loop {
     }
 
     fn receive(&mut self, dgram: &[u8]) -> bool {
-        let Ok((_seq, plain)) = self.crypto.open(dgram) else { return false };
+        let Ok((seq, plain)) = self.crypto.open(dgram) else { return false };
         let Ok((ts, ts_reply, payload)) = decode_packet(&plain) else { return false };
-        self.last_heard = Instant::now();
-        if self.stale_reported {
-            self.stale_reported = false;
-            let _ = self.events.send(MoshEvent::Stale(None));
+        // Only a newer datagram proves the server is alive: a replayed or reordered one must not
+        // refresh liveness or timing (an on-path attacker could otherwise hide an outage).
+        let fresh = seq >= self.expected_rx_seq;
+        if fresh {
+            self.expected_rx_seq = seq + 1;
+            self.last_heard = Instant::now();
+            if self.stale_reported {
+                self.stale_reported = false;
+                let _ = self.events.send(MoshEvent::Stale(None));
+            }
+            self.saved_ts = Some((ts, Instant::now()));
         }
-        self.saved_ts = Some((ts, Instant::now()));
-        if ts_reply != NO_TIMESTAMP {
+        if fresh && ts_reply != NO_TIMESTAMP {
             let rtt = Duration::from_millis(now16().wrapping_sub(ts_reply) as u64);
             if rtt < Duration::from_secs(5) {
                 self.srtt = Some(match self.srtt {
@@ -246,7 +258,14 @@ impl Loop {
             return false;
         }
         if inst.new_num == SHUTDOWN_NUM {
-            // Server is going away (the remote shell exited): ack it, then stop.
+            // Server is going away (the remote shell exited): ack it, then stop. Its shutdown
+            // state is the final screen, so the instruction carries the last diff: show it first
+            // (what the shell printed as it exited, such as hc's "t1 was removed", was lost).
+            if inst.old_num == self.remote_num && self.remote_num != SHUTDOWN_NUM {
+                if let Ok(evs) = decode_host_message(&inst.diff) {
+                    self.emit(evs);
+                }
+            }
             self.remote_num = SHUTDOWN_NUM;
             let _ = self.events.send(MoshEvent::Closed);
             return false;
@@ -255,9 +274,7 @@ impl Loop {
             if inst.old_num == self.remote_num {
                 match decode_host_message(&inst.diff) {
                     Ok(evs) => {
-                        for e in evs {
-                            let _ = self.events.send(MoshEvent::Host(e));
-                        }
+                        self.emit(evs);
                         self.remote_num = inst.new_num;
                     }
                     Err(_) => return true,
@@ -267,6 +284,18 @@ impl Loop {
             self.ack_due.get_or_insert(Instant::now() + ACK_DELAY);
         }
         true
+    }
+
+    /// A host message's events, in the order the screen needs them.
+    fn emit(&self, evs: Vec<HostEvent>) {
+        // An echo ack describes the state the whole diff produces, but mosh-server puts it before
+        // the diff's bytes. Report it after them, or a prediction is checked against a screen that
+        // doesn't show its echo yet (and is wrongly dropped whenever the ack and echo share a diff,
+        // as under latency).
+        let (acks, rest): (Vec<_>, Vec<_>) = evs.into_iter().partition(|e| matches!(e, HostEvent::EchoAck(_)));
+        for e in rest.into_iter().chain(acks) {
+            let _ = self.events.send(MoshEvent::Host(e));
+        }
     }
 
     async fn run(mut self, mut cmds: mpsc::UnboundedReceiver<Cmd>) {
@@ -305,9 +334,14 @@ impl Loop {
 
             let now = Instant::now();
             let silent = now.saturating_duration_since(self.last_heard);
-            if silent > Duration::from_secs(2) {
+            if silent > STALE_AFTER {
+                // Report once per whole second of silence, not on every wake-up.
+                let secs = silent.as_secs();
+                if !self.stale_reported || secs != self.stale_secs {
+                    self.stale_secs = secs;
+                    let _ = self.events.send(MoshEvent::Stale(Some(silent)));
+                }
                 self.stale_reported = true;
-                let _ = self.events.send(MoshEvent::Stale(Some(silent)));
             }
             if silent > AUTO_ROAM_AFTER && now.saturating_duration_since(self.last_send) < HEARTBEAT {
                 self.rebind().await;

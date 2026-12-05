@@ -15,6 +15,11 @@ pub const PROTOCOL_VERSION: u64 = 2;
 pub const NO_TIMESTAMP: u16 = u16::MAX;
 /// Payload bytes per fragment; keeps sealed datagrams under ~1300 bytes (safe on cellular/VPN).
 pub const FRAGMENT_PAYLOAD: usize = 1200;
+/// Bounds on what a server may send (screen size, one instruction's reassembled bytes).
+pub const MAX_COLS: u16 = 1000;
+pub const MAX_ROWS: u16 = 500;
+pub const MAX_FRAGMENTS: u16 = 1024;
+pub const MAX_INSTRUCTION_BYTES: usize = 4 << 20;
 const FINAL_BIT: u16 = 0x8000;
 
 /// Decrypted datagram body: two 16-bit millisecond timestamps then one fragment.
@@ -60,7 +65,7 @@ impl Instruction {
 
     pub fn decode(compressed: &[u8]) -> Result<Instruction, DecodeError> {
         let mut pb = Vec::new();
-        ZlibDecoder::new(compressed).take(16 << 20).read_to_end(&mut pb).map_err(|_| DecodeError)?;
+        ZlibDecoder::new(compressed).take(MAX_INSTRUCTION_BYTES as u64 * 4).read_to_end(&mut pb).map_err(|_| DecodeError)?;
         let mut i = Instruction::default();
         for (f, v) in fields(&pb)? {
             match (f, v) {
@@ -101,6 +106,7 @@ pub struct Assembler {
     id: Option<u64>,
     parts: HashMap<u16, Vec<u8>>,
     total: Option<u16>,
+    bytes: usize,
 }
 
 impl Assembler {
@@ -118,8 +124,24 @@ impl Assembler {
             self.id = Some(id);
             self.parts.clear();
             self.total = None;
+            self.bytes = 0;
         }
-        self.parts.insert(num, payload[10..].to_vec());
+        if num >= MAX_FRAGMENTS || self.total.is_some_and(|t| num >= t) {
+            return Err(DecodeError);
+        }
+        let body = &payload[10..];
+        if self.parts.contains_key(&num) {
+            // A retransmit of a fragment we hold: keep the first copy (no re-sizing past the cap).
+            return Ok(None);
+        }
+        self.bytes += body.len();
+        if self.bytes > MAX_INSTRUCTION_BYTES {
+            self.parts.clear();
+            self.total = None;
+            self.bytes = 0;
+            return Err(DecodeError);
+        }
+        self.parts.insert(num, body.to_vec());
         if is_final {
             self.total = Some(num + 1);
         }
@@ -131,6 +153,7 @@ impl Assembler {
                 }
                 self.parts.clear();
                 self.total = None;
+                self.bytes = 0;
                 Ok(Some(out))
             }
             _ => Ok(None),
@@ -196,13 +219,17 @@ pub fn decode_host_message(b: &[u8]) -> Result<Vec<HostEvent>, DecodeError> {
                     }
                 }
                 3 => {
-                    let (mut cols, mut rows) = (80, 24);
+                    let (mut cols, mut rows) = (80u16, 24u16);
                     for (f, v) in inner {
                         match (f, v) {
-                            (5, Value::Varint(w)) => cols = w as u16,
-                            (6, Value::Varint(h)) => rows = h as u16,
+                            (5, Value::Varint(w)) => cols = u16::try_from(w).map_err(|_| DecodeError)?,
+                            (6, Value::Varint(h)) => rows = u16::try_from(h).map_err(|_| DecodeError)?,
                             _ => {}
                         }
+                    }
+                    // A server never needs more; anything else is hostile or broken.
+                    if cols == 0 || rows == 0 || cols > MAX_COLS || rows > MAX_ROWS {
+                        return Err(DecodeError);
                     }
                     out.push(HostEvent::Resize { cols, rows });
                 }
@@ -271,6 +298,36 @@ mod tests {
         // A stale id is ignored once a newer one started.
         let _ = a.add(&fragment(6, b"x")[0]);
         assert_eq!(a.add(&fragment(5, b"y")[0]).unwrap(), None);
+    }
+
+    #[test]
+    fn hostile_sizes_and_floods_are_refused() {
+        let huge = encode_host_message(&[HostEvent::Resize { cols: u16::MAX, rows: 10 }]);
+        assert!(decode_host_message(&huge).is_err());
+        let zero = encode_host_message(&[HostEvent::Resize { cols: 0, rows: 10 }]);
+        assert!(decode_host_message(&zero).is_err());
+        let mut a = Assembler::default();
+        let mut frag = 9u64.to_be_bytes().to_vec();
+        frag.extend_from_slice(&5000u16.to_be_bytes());
+        assert!(a.add(&frag).is_err(), "fragment numbers past the cap are refused");
+        let big = vec![0u8; 1200];
+        let mut err = false;
+        for n in 0..MAX_FRAGMENTS {
+            let mut f = 7u64.to_be_bytes().to_vec();
+            f.extend_from_slice(&n.to_be_bytes());
+            f.extend_from_slice(&big);
+            if a.add(&f).is_err() { err = true; break; }
+        }
+        assert!(!err, "1024 x 1200 bytes fits under the 4 MiB cap");
+        // Re-sending a held fragment number with a bigger body can't grow memory past the cap.
+        let mut b = Assembler::default();
+        let mut small = 3u64.to_be_bytes().to_vec();
+        small.extend_from_slice(&0u16.to_be_bytes());
+        b.add(&small).unwrap();
+        let mut bigger = small.clone();
+        bigger.extend_from_slice(&vec![1u8; 60_000]);
+        assert_eq!(b.add(&bigger).unwrap(), None);
+        assert_eq!(b.bytes, 0, "duplicate ignored, not re-counted or stored");
     }
 
     #[test]

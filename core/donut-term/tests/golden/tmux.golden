@@ -1,0 +1,319 @@
+# tmux : donut-term golden, regenerate with scripts/golden-update.sh
+
+## one-pane @870
+size 80x24 cursor 2,8 shown alt=1 app_cursor=1 bracketed_paste=1
+reply \x1b[?6c\x1b[>0;2600;1c\x1b[?2026;2$y\x1b[8;24;80t
+ 0|sh-3.2$ printf 'left pane\\n'; ls -1
+ 1|left pane
+ 2|sh-3.2$
+ 3|
+ 4|
+ 5|
+ 6|
+ 7|
+ 8|
+ 9|
+10|
+11|
+12|
+13|
+14|
+15|
+16|
+17|
+18|
+19|
+20|
+21|
+22|
+23|[golden] 0:main*                                                           donut
+   ^ 0-9 fg=1d1f21 bg=b5bd68
+   ^ 9-16 fg=1d1f21 bg=b5bd68 underline
+   ^ 16-75 bg=b5bd68
+   ^ 75-80 fg=1d1f21 bg=b5bd68
+history 0
+
+## split @2582
+size 80x24 cursor 22,49 shown alt=1 app_cursor=1 bracketed_paste=1
+ 0|sh-3.2$ printf 'left pane\\n'; ls -1     │9
+   ^ 40-41 fg=c5c8c6
+ 1|left pane                               │10
+   ^ 40-41 fg=c5c8c6
+ 2|sh-3.2$                                 │11
+   ^ 40-41 fg=c5c8c6
+ 3|                                        │12
+   ^ 40-41 fg=c5c8c6
+ 4|                                        │13
+   ^ 40-41 fg=c5c8c6
+ 5|                                        │14
+   ^ 40-41 fg=c5c8c6
+ 6|                                        │15
+   ^ 40-41 fg=c5c8c6
+ 7|                                        │16
+   ^ 40-41 fg=c5c8c6
+ 8|                                        │17
+   ^ 40-41 fg=c5c8c6
+ 9|                                        │18
+   ^ 40-41 fg=c5c8c6
+10|                                        │19
+   ^ 40-41 fg=c5c8c6
+11|                                        │20
+   ^ 40-41 fg=c5c8c6
+12|                                        │21
+   ^ 40-41 fg=b5bd68
+13|                                        │22
+   ^ 40-41 fg=b5bd68
+14|                                        │23
+   ^ 40-41 fg=b5bd68
+15|                                        │24
+   ^ 40-41 fg=b5bd68
+16|                                        │25
+   ^ 40-41 fg=b5bd68
+17|                                        │26
+   ^ 40-41 fg=b5bd68
+18|                                        │27
+   ^ 40-41 fg=b5bd68
+19|                                        │28
+   ^ 40-41 fg=b5bd68
+20|                                        │29
+   ^ 40-41 fg=b5bd68
+21|                                        │30
+   ^ 40-41 fg=b5bd68
+22|                                        │sh-3.2$
+   ^ 40-41 fg=b5bd68
+23|[golden] 0:main*                                                           donut
+   ^ 0-9 fg=1d1f21 bg=b5bd68
+   ^ 9-16 fg=1d1f21 bg=b5bd68 underline
+   ^ 16-75 bg=b5bd68
+   ^ 75-80 fg=1d1f21 bg=b5bd68
+history 0
+
+## three-panes @3781
+size 80x24 cursor 15,49 shown alt=1 app_cursor=1 bracketed_paste=1
+ 0|sh-3.2$ printf 'left pane\\n'; ls -1     │21
+   ^ 40-41 fg=c5c8c6
+ 1|left pane                               │22
+   ^ 40-41 fg=c5c8c6
+ 2|sh-3.2$                                 │23
+   ^ 40-41 fg=c5c8c6
+ 3|                                        │24
+   ^ 40-41 fg=c5c8c6
+ 4|                                        │25
+   ^ 40-41 fg=c5c8c6
+ 5|                                        │26
+   ^ 40-41 fg=c5c8c6
+ 6|                                        │27
+   ^ 40-41 fg=c5c8c6
+ 7|                                        │28
+   ^ 40-41 fg=c5c8c6
+ 8|                                        │29
+   ^ 40-41 fg=c5c8c6
+ 9|                                        │30
+   ^ 40-41 fg=c5c8c6
+10|                                        │sh-3.2$
+   ^ 40-41 fg=c5c8c6
+11|                                        ├───────────────────────────────────────
+   ^ 40-80 fg=b5bd68
+12|                                        │sh-3.2$ printf 'bottom \\xe6\\x97\\xa5\\xe6
+   ^ 40-41 fg=b5bd68
+13|                                        │\\x9c\\xac\\n'
+   ^ 40-41 fg=b5bd68
+14|                                        │bottom 日本
+   ^ 40-41 fg=b5bd68
+15|                                        │sh-3.2$
+   ^ 40-41 fg=b5bd68
+16|                                        │
+   ^ 40-41 fg=b5bd68
+17|                                        │
+   ^ 40-41 fg=b5bd68
+18|                                        │
+   ^ 40-41 fg=b5bd68
+19|                                        │
+   ^ 40-41 fg=b5bd68
+20|                                        │
+   ^ 40-41 fg=b5bd68
+21|                                        │
+   ^ 40-41 fg=b5bd68
+22|                                        │
+   ^ 40-41 fg=b5bd68
+23|[golden] 0:main*                                                           donut
+   ^ 0-9 fg=1d1f21 bg=b5bd68
+   ^ 9-16 fg=1d1f21 bg=b5bd68 underline
+   ^ 16-75 bg=b5bd68
+   ^ 75-80 fg=1d1f21 bg=b5bd68
+history 0
+
+## resized @6920
+size 100x30 cursor 18,59 shown alt=1 app_cursor=1 bracketed_paste=1
+ 0|sh-3.2$ printf 'left pane\\n'; ls -1               │18
+   ^ 50-51 fg=c5c8c6
+ 1|left pane                                         │19
+   ^ 50-51 fg=c5c8c6
+ 2|sh-3.2$                                           │20
+   ^ 50-51 fg=c5c8c6
+ 3|                                                  │21
+   ^ 50-51 fg=c5c8c6
+ 4|                                                  │22
+   ^ 50-51 fg=c5c8c6
+ 5|                                                  │23
+   ^ 50-51 fg=c5c8c6
+ 6|                                                  │24
+   ^ 50-51 fg=c5c8c6
+ 7|                                                  │25
+   ^ 50-51 fg=c5c8c6
+ 8|                                                  │26
+   ^ 50-51 fg=c5c8c6
+ 9|                                                  │27
+   ^ 50-51 fg=c5c8c6
+10|                                                  │28
+   ^ 50-51 fg=c5c8c6
+11|                                                  │29
+   ^ 50-51 fg=c5c8c6
+12|                                                  │30
+   ^ 50-51 fg=c5c8c6
+13|                                                  │sh-3.2$
+   ^ 50-51 fg=c5c8c6
+14|                                                  ├─────────────────────────────────────────────────
+   ^ 50-100 fg=b5bd68
+15|                                                  │sh-3.2$ printf 'bottom \\xe6\\x97\\xa5\\xe6\\x9c\\xac\\n
+   ^ 50-51 fg=b5bd68
+16|                                                  │'
+   ^ 50-51 fg=b5bd68
+17|                                                  │bottom 日本
+   ^ 50-51 fg=b5bd68
+18|                                                  │sh-3.2$
+   ^ 50-51 fg=b5bd68
+19|                                                  │
+   ^ 50-51 fg=b5bd68
+20|                                                  │
+   ^ 50-51 fg=b5bd68
+21|                                                  │
+   ^ 50-51 fg=b5bd68
+22|                                                  │
+   ^ 50-51 fg=b5bd68
+23|                                                  │
+   ^ 50-51 fg=b5bd68
+24|                                                  │
+   ^ 50-51 fg=b5bd68
+25|                                                  │
+   ^ 50-51 fg=b5bd68
+26|                                                  │
+   ^ 50-51 fg=b5bd68
+27|                                                  │
+   ^ 50-51 fg=b5bd68
+28|                                                  │
+   ^ 50-51 fg=b5bd68
+29|[golden] 0:main*                                                                               donut
+   ^ 0-9 fg=1d1f21 bg=b5bd68
+   ^ 9-16 fg=1d1f21 bg=b5bd68 underline
+   ^ 16-95 bg=b5bd68
+   ^ 95-100 fg=1d1f21 bg=b5bd68
+history 0
+
+## zoomed @7242
+size 100x30 cursor 2,8 shown alt=1 app_cursor=1 bracketed_paste=1
+ 0|sh-3.2$ printf 'bottom \\xe6\\x97\\xa5\\xe6\\x9c\\xac\\n'
+ 1|bottom 日本
+ 2|sh-3.2$
+ 3|
+ 4|
+ 5|
+ 6|
+ 7|
+ 8|
+ 9|
+10|
+11|
+12|
+13|
+14|
+15|
+16|
+17|
+18|
+19|
+20|
+21|
+22|
+23|
+24|
+25|
+26|
+27|
+28|
+29|[golden] 0:main*Z                                                                              donut
+   ^ 0-9 fg=1d1f21 bg=b5bd68
+   ^ 9-17 fg=1d1f21 bg=b5bd68 underline
+   ^ 17-95 bg=b5bd68
+   ^ 95-100 fg=1d1f21 bg=b5bd68
+history 0
+
+## detached @7391
+size 100x30 cursor 1,0 shown alt=0 app_cursor=0 bracketed_paste=0
+title 
+ 0|[detached (from session g)]
+ 1|
+ 2|
+ 3|
+ 4|
+ 5|
+ 6|
+ 7|
+ 8|
+ 9|
+10|
+11|
+12|
+13|
+14|
+15|
+16|
+17|
+18|
+19|
+20|
+21|
+22|
+23|
+24|
+25|
+26|
+27|
+28|
+29|
+history 0
+
+## end @7391
+size 100x30 cursor 1,0 shown alt=0 app_cursor=0 bracketed_paste=0
+title 
+ 0|[detached (from session g)]
+ 1|
+ 2|
+ 3|
+ 4|
+ 5|
+ 6|
+ 7|
+ 8|
+ 9|
+10|
+11|
+12|
+13|
+14|
+15|
+16|
+17|
+18|
+19|
+20|
+21|
+22|
+23|
+24|
+25|
+26|
+27|
+28|
+29|
+history 0

@@ -34,19 +34,27 @@ data class Host(
         fun fromJson(o: JSONObject) = Host(
             id = o.getString("id"), name = o.getString("name"), host = o.getString("host"),
             port = o.optInt("port", 22), user = o.getString("user"),
-            home = o.optString("home").ifEmpty { null }, pin = o.optString("pin").ifEmpty { null },
-            startCommand = o.optString("startCommand").ifEmpty { null },
+            home = o.str("home"), pin = o.str("pin"), startCommand = o.str("startCommand"),
             useMosh = o.optBoolean("useMosh", true),
         )
     }
 }
 
-class HostStore(context: Context) {
+/** An optional string: absent, JSON null and "" are all null (optString turns null into "null"). */
+private fun JSONObject.str(key: String): String? = if (isNull(key)) null else optString(key).ifEmpty { null }
+
+/** [seed]: UI tests start from exactly these hosts (TestHooks.SEED_HOSTS), replacing what's saved. */
+class HostStore(context: Context, seed: List<Host>? = null) {
+    private val app = context.applicationContext
     private val prefs = context.getSharedPreferences("donut", Context.MODE_PRIVATE)
     val hosts = mutableStateListOf<Host>()
 
     init {
-        val arr = JSONArray(prefs.getString("hosts.v1", "[]"))
+        if (seed != null) { hosts += seed; save() } else load()
+    }
+
+    private fun load() {
+        val arr = JSONArray(prefs.getString(KEY, "[]"))
         for (i in 0 until arr.length()) hosts += Host.fromJson(arr.getJSONObject(i))
     }
 
@@ -64,6 +72,21 @@ class HostStore(context: Context) {
     }
 
     private fun save() {
-        prefs.edit().putString("hosts.v1", JSONArray(hosts.map { it.toJson() }).toString()).apply()
+        prefs.edit().putString(KEY, JSONArray(hosts.map { it.toJson() }).toString()).apply()
+        // The file pickers' roots are the pinned hosts (DonutDocumentsProvider).
+        DonutDocumentsProvider.rootsChanged(app)
+    }
+
+    companion object {
+        private const val KEY = "hosts.v1"
+
+        /** The saved hosts, read straight from storage (the Documents provider, off the main thread). */
+        fun saved(context: Context): List<Host> {
+            val prefs = context.getSharedPreferences("donut", Context.MODE_PRIVATE)
+            return runCatching {
+                val arr = JSONArray(prefs.getString(KEY, "[]"))
+                (0 until arr.length()).mapNotNull { runCatching { Host.fromJson(arr.getJSONObject(it)) }.getOrNull() }
+            }.getOrDefault(emptyList())
+        }
     }
 }

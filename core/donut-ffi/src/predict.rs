@@ -78,6 +78,12 @@ impl Predictor {
         self.confirmed = false;
     }
 
+    /// (predictions still waiting for the server, whether the epoch is confirmed), for tests.
+    #[cfg(test)]
+    pub fn state(&self) -> (usize, bool) {
+        (self.preds.len(), self.confirmed)
+    }
+
     /// Cells to draw over the real screen, and where the cursor should appear.
     pub fn overlay(&self) -> Option<(&[Pred], (u16, u16))> {
         let last = self.preds.last()?;
