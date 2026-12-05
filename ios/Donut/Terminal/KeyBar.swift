@@ -31,6 +31,11 @@ struct KeyBar: View {
             .padding(.vertical, 6)
         }
         .background(.bar)
+        // The bar is the keyboard's input accessory, a fixed 46 pt high (TerminalView). At the
+        // accessibility sizes (AX1-AX5) its labels outgrew the keys and drew over each other, so
+        // the bar stops growing at the largest standard size; it already scrolls sideways, and a
+        // label that still doesn't fit shrinks rather than spill. VoiceOver names stay full.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private func key(_ label: String, action: @escaping () -> Void) -> some View {
@@ -39,6 +44,7 @@ struct KeyBar: View {
             action()
         }) {
             Text(label).font(.system(.callout, design: .monospaced))
+                .lineLimit(1).minimumScaleFactor(0.5)
                 .frame(minWidth: 34, minHeight: 34)
                 .padding(.horizontal, 4)
                 .background(RoundedRectangle(cornerRadius: 6).fill(Color(.tertiarySystemFill)))
@@ -61,6 +67,7 @@ struct KeyBar: View {
     private func modifier(_ label: String, _ state: StickyMods.State, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(label).font(.system(.callout, design: .monospaced))
+                .lineLimit(1).minimumScaleFactor(0.5)
                 .frame(minWidth: 40, minHeight: 34)
                 .foregroundStyle(state == .off ? Color.primary : Color.black)
                 .background(RoundedRectangle(cornerRadius: 6).fill(

@@ -87,8 +87,10 @@ Known gaps (2026-12-03, Xcode beta / iOS 27.0 simulators):
 - No UI test closes an iPad window and then checks that its sessions, hub feeds and SFTP end
   (`SceneLifetime`). XCUITest has no way to close one scene of an app. The iPad tests cover ⌘T,
   ⌘W, ⌘1-9, the ⌘K palette and a second window with its own sessions and lock cover.
-- At AX5 the key bar's labels are wider than its keys and overlap (in the terminal goldens since
-  ff9185c).
+- The key bar (the keyboard's fixed-height input accessory) stops growing at the largest standard
+  Dynamic Type size (xxxLarge) and shrinks a label that still doesn't fit; it scrolls sideways.
+  Before 2026-12-05 its labels outgrew the keys at AX1-AX5 and overlapped. Android's key bar
+  grows with the font scale (it isn't height-capped) and scrolls.
 
 - The iPhone SE and the iPad Pro 13-inch pass the whole `default` suite with the fleet (the iPad
   runs it in its split view). `ios-ui-tests.sh` uninstalls any other build that claims `donut://`
