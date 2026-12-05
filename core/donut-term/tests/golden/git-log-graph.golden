@@ -1,0 +1,212 @@
+# git-log-graph : donut-term golden, regenerate with scripts/golden-update.sh
+
+## oneline @853
+size 80x24 cursor 16,2 shown alt=0 app_cursor=0 bracketed_paste=0
+ 0|$ git log --graph --oneline --decorate --all --color=always
+ 1|* dfcbb76 (HEAD -> main) fix: wide chars at the right margin
+   ^ 2-11 fg=f0c674
+   ^ 11-15 fg=8abeb7 bold
+   ^ 15-19 fg=f0c674
+   ^ 19-23 fg=b5bd68 bold
+   ^ 23-24 fg=f0c674
+ 2|*   82c963a (tag: v0.1.0) merge: feat/keys
+   ^ 4-13 fg=f0c674
+   ^ 13-24 fg=f0c674 bold
+   ^ 24-25 fg=f0c674
+ 3||\\
+   ^ 0-1 fg=b5bd68
+   ^ 1-2 fg=f0c674
+ 4|| * 2f45589 (feat/keys) feat: key bar
+   ^ 0-1 fg=b5bd68
+   ^ 4-13 fg=f0c674
+   ^ 13-22 fg=b5bd68 bold
+   ^ 22-23 fg=f0c674
+ 5|* | 6e13faa docs: layouts
+   ^ 2-3 fg=f0c674
+   ^ 4-11 fg=f0c674
+ 6|* |   b2de6b4 merge: feat/sftp
+   ^ 2-3 fg=f0c674
+   ^ 6-13 fg=f0c674
+ 7||\\ \\
+   ^ 0-1 fg=f0c674
+   ^ 1-2 fg=b294bb
+   ^ 3-4 fg=f0c674
+ 8|| |/
+   ^ 0-1 fg=f0c674
+   ^ 2-3 fg=b294bb
+   ^ 3-4 fg=f0c674
+ 9||/|
+   ^ 0-2 fg=f0c674
+   ^ 2-3 fg=b294bb
+10|| * 27c1a93 (feat/sftp) fix: sftp symlink loop
+   ^ 0-1 fg=f0c674
+   ^ 4-13 fg=f0c674
+   ^ 13-22 fg=b5bd68 bold
+   ^ 22-23 fg=f0c674
+11|| * 78f5db6 feat: sftp browser
+   ^ 0-1 fg=f0c674
+   ^ 4-11 fg=f0c674
+12|* | 5651349 feat: mosh transport
+   ^ 2-3 fg=b294bb
+   ^ 4-11 fg=f0c674
+13||/
+   ^ 0-2 fg=b294bb
+14|* 06f8706 feat: vt parser
+   ^ 2-9 fg=f0c674
+15|* 913d99f init: empty terminal core
+   ^ 2-9 fg=f0c674
+16|$
+17|
+18|
+19|
+20|
+21|
+22|
+23|
+history 0
+
+## full @1665
+size 80x24 cursor 14,2 shown alt=0 app_cursor=0 bracketed_paste=0
+ 0|* dfcbb76 Donut Test 2026-01-10
+   ^ 2-9 fg=f0c674
+   ^ 10-20 fg=81a2be bold
+ 1||   fix: wide chars at the right margin
+   ^ 0-1 fg=cc6666
+ 2|*   82c963a Donut Test 2026-01-09
+   ^ 4-11 fg=f0c674
+   ^ 12-22 fg=81a2be bold
+ 3||\\    merge: feat/keys
+   ^ 0-1 fg=b5bd68
+   ^ 1-2 fg=f0c674
+ 4|| * 2f45589 Donut Test 2026-01-06
+   ^ 0-1 fg=b5bd68
+   ^ 4-11 fg=f0c674
+   ^ 12-22 fg=81a2be bold
+ 5|| |   feat: key bar
+   ^ 0-1 fg=b5bd68
+   ^ 2-3 fg=f0c674
+ 6|* | 6e13faa Donut Test 2026-01-08
+   ^ 2-3 fg=f0c674
+   ^ 4-11 fg=f0c674
+   ^ 12-22 fg=81a2be bold
+ 7|| |   docs: layouts
+   ^ 0-1 fg=f0c674
+   ^ 2-3 fg=f0c674
+ 8|* |   b2de6b4 Donut Test 2026-01-07
+   ^ 2-3 fg=f0c674
+   ^ 6-13 fg=f0c674
+   ^ 14-24 fg=81a2be bold
+ 9||\\ \\    merge: feat/sftp
+   ^ 0-1 fg=f0c674
+   ^ 1-2 fg=b294bb
+   ^ 3-4 fg=f0c674
+10|| |/
+   ^ 0-1 fg=f0c674
+   ^ 2-3 fg=b294bb
+   ^ 3-4 fg=f0c674
+11||/|
+   ^ 0-2 fg=f0c674
+   ^ 2-3 fg=b294bb
+12|| * 27c1a93 Donut Test 2026-01-04
+   ^ 0-1 fg=f0c674
+   ^ 4-11 fg=f0c674
+   ^ 12-22 fg=81a2be bold
+13|| |   fix: sftp symlink loop
+   ^ 0-1 fg=f0c674
+   ^ 2-3 fg=b294bb
+14|$
+15|
+16|
+17|
+18|
+19|
+20|
+21|
+22|
+23|
+history 18
+   -18|$ git log --graph --oneline --decorate --all --color=always
+   -17|* dfcbb76 (HEAD -> main) fix: wide chars at the right margin
+   -16|*   82c963a (tag: v0.1.0) merge: feat/keys
+     …
+    -8|| * 27c1a93 (feat/sftp) fix: sftp symlink loop
+    -7|| * 78f5db6 feat: sftp browser
+    -6|* | 5651349 feat: mosh transport
+    -5||/
+    -4|* 06f8706 feat: vt parser
+    -3|* 913d99f init: empty terminal core
+    -2|$ clear; git log --graph --color=always --format='%C(yellow)%h%C(reset) %C(bold
+    -1|blue)%an%C(reset) %ad%n  %s' --date=short -6
+
+## end @1677
+size 80x24 cursor 16,0 shown alt=0 app_cursor=0 bracketed_paste=0
+ 0|* dfcbb76 Donut Test 2026-01-10
+   ^ 2-9 fg=f0c674
+   ^ 10-20 fg=81a2be bold
+ 1||   fix: wide chars at the right margin
+   ^ 0-1 fg=cc6666
+ 2|*   82c963a Donut Test 2026-01-09
+   ^ 4-11 fg=f0c674
+   ^ 12-22 fg=81a2be bold
+ 3||\\    merge: feat/keys
+   ^ 0-1 fg=b5bd68
+   ^ 1-2 fg=f0c674
+ 4|| * 2f45589 Donut Test 2026-01-06
+   ^ 0-1 fg=b5bd68
+   ^ 4-11 fg=f0c674
+   ^ 12-22 fg=81a2be bold
+ 5|| |   feat: key bar
+   ^ 0-1 fg=b5bd68
+   ^ 2-3 fg=f0c674
+ 6|* | 6e13faa Donut Test 2026-01-08
+   ^ 2-3 fg=f0c674
+   ^ 4-11 fg=f0c674
+   ^ 12-22 fg=81a2be bold
+ 7|| |   docs: layouts
+   ^ 0-1 fg=f0c674
+   ^ 2-3 fg=f0c674
+ 8|* |   b2de6b4 Donut Test 2026-01-07
+   ^ 2-3 fg=f0c674
+   ^ 6-13 fg=f0c674
+   ^ 14-24 fg=81a2be bold
+ 9||\\ \\    merge: feat/sftp
+   ^ 0-1 fg=f0c674
+   ^ 1-2 fg=b294bb
+   ^ 3-4 fg=f0c674
+10|| |/
+   ^ 0-1 fg=f0c674
+   ^ 2-3 fg=b294bb
+   ^ 3-4 fg=f0c674
+11||/|
+   ^ 0-2 fg=f0c674
+   ^ 2-3 fg=b294bb
+12|| * 27c1a93 Donut Test 2026-01-04
+   ^ 0-1 fg=f0c674
+   ^ 4-11 fg=f0c674
+   ^ 12-22 fg=81a2be bold
+13|| |   fix: sftp symlink loop
+   ^ 0-1 fg=f0c674
+   ^ 2-3 fg=b294bb
+14|$ exit
+15|exit
+16|
+17|
+18|
+19|
+20|
+21|
+22|
+23|
+history 18
+   -18|$ git log --graph --oneline --decorate --all --color=always
+   -17|* dfcbb76 (HEAD -> main) fix: wide chars at the right margin
+   -16|*   82c963a (tag: v0.1.0) merge: feat/keys
+     …
+    -8|| * 27c1a93 (feat/sftp) fix: sftp symlink loop
+    -7|| * 78f5db6 feat: sftp browser
+    -6|* | 5651349 feat: mosh transport
+    -5||/
+    -4|* 06f8706 feat: vt parser
+    -3|* 913d99f init: empty terminal core
+    -2|$ clear; git log --graph --color=always --format='%C(yellow)%h%C(reset) %C(bold
+    -1|blue)%an%C(reset) %ad%n  %s' --date=short -6

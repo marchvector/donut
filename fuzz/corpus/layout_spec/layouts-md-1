@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "layouts": [
+    {
+      "id": "acme",
+      "name": "Acme work",
+      "description": "Everything under ~/acme",
+      "style": "list",
+      "filter": {
+        "agents": true,
+        "status": ["blocked", "working"],
+        "states": ["live"],
+        "labels": {"team.member": "m-vpe"},
+        "has_labels": ["claude.session"],
+        "cwd_prefix": "/home/me/acme",
+        "machine": "local"
+      },
+      "group_by": "label:team.member",
+      "sort": "status",
+      "card": "tail",
+      "tail_lines": 5,
+      "empty_groups": false
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+# Recorded terminal byte streams: exact bytes, length-prefixed; never convert or diff as text.
+core/donut-term/tests/golden/*.rec binary

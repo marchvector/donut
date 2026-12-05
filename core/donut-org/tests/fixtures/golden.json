@@ -1,0 +1,2744 @@
+{
+ "herdrTeams": "main @ 2a9b33c (2.8.1)",
+ "now": "2026-11-22T20:00:00.000Z",
+ "core": {
+  "roots": [
+   "default",
+   "acme-hq",
+   "globex-hq",
+   "lab",
+   "orphan-kid"
+  ],
+  "companies": [
+   {
+    "id": "acme",
+    "name": "Acme Robotics",
+    "root": "acme-hq",
+    "partners": [
+     "globex"
+    ],
+    "created": "2026-09-01T09:00:00.000Z"
+   },
+   {
+    "id": "globex",
+    "name": "Globex Labs",
+    "root": "globex-hq",
+    "partners": [
+     "acme"
+    ],
+    "created": "2026-10-01T09:00:00.000Z"
+   }
+  ],
+  "unassigned": [
+   "default",
+   "lab",
+   "orphan-kid"
+  ],
+  "children": {
+   "acme-hq": [
+    "acme-eng",
+    "acme-ops"
+   ],
+   "acme-eng": [
+    "acme-web"
+   ],
+   "acme-web": [],
+   "acme-ops": [],
+   "globex-hq": [
+    "globex-research"
+   ],
+   "globex-research": [],
+   "lab": [],
+   "default": [],
+   "orphan-kid": []
+  },
+  "subtreeOf": {
+   "acme-hq": [
+    "acme-hq",
+    "acme-eng",
+    "acme-web",
+    "acme-ops"
+   ],
+   "acme-eng": [
+    "acme-eng",
+    "acme-web"
+   ],
+   "acme-web": [
+    "acme-web"
+   ],
+   "acme-ops": [
+    "acme-ops"
+   ],
+   "globex-hq": [
+    "globex-hq",
+    "globex-research"
+   ],
+   "globex-research": [
+    "globex-research"
+   ],
+   "lab": [
+    "lab"
+   ],
+   "default": [
+    "default"
+   ],
+   "orphan-kid": [
+    "orphan-kid"
+   ]
+  },
+  "topOf": {
+   "acme-hq": "acme-hq",
+   "acme-eng": "acme-hq",
+   "acme-web": "acme-hq",
+   "acme-ops": "acme-hq",
+   "globex-hq": "globex-hq",
+   "globex-research": "globex-hq",
+   "lab": "lab",
+   "default": "default",
+   "orphan-kid": "orphan-kid"
+  },
+  "effectiveLead": {
+   "acme-hq": {
+    "member": "m-ceo",
+    "space": "sp-ceo",
+    "implicit": false,
+    "acting": false
+   },
+   "acme-eng": {
+    "member": "m-vpe",
+    "space": "sp-vpe",
+    "implicit": false,
+    "acting": false
+   },
+   "acme-web": null,
+   "acme-ops": null,
+   "globex-hq": null,
+   "globex-research": {
+    "member": "m-res",
+    "space": null,
+    "implicit": false,
+    "acting": false
+   },
+   "lab": {
+    "member": "m-lab",
+    "space": "sp-lab",
+    "implicit": true,
+    "acting": false
+   },
+   "default": {
+    "member": "m-def",
+    "space": "sp-def",
+    "implicit": false,
+    "acting": false
+   },
+   "orphan-kid": null
+  },
+  "membersAgents": {
+   "acme-hq": [
+    "m-ceo"
+   ],
+   "acme-eng": [
+    "m-vpe",
+    "m-dep"
+   ],
+   "acme-web": [
+    "m-w2",
+    "m-w0",
+    "m-w1"
+   ],
+   "acme-ops": [
+    "m-vpo",
+    "m-ops1",
+    "m-ops2",
+    "m-ops3"
+   ],
+   "globex-hq": [],
+   "globex-research": [
+    "m-res",
+    "m-res2"
+   ],
+   "lab": [
+    "m-lab"
+   ],
+   "default": [
+    "m-def"
+   ],
+   "orphan-kid": []
+  },
+  "membersAll": {
+   "acme-hq": [
+    "m-ceo"
+   ],
+   "acme-eng": [
+    "m-vpe",
+    "m-dep"
+   ],
+   "acme-web": [
+    "m-w2",
+    "m-w0",
+    "m-w1",
+    "st-db"
+   ],
+   "acme-ops": [
+    "m-vpo",
+    "m-ops1",
+    "m-ops2",
+    "m-ops3"
+   ],
+   "globex-hq": [],
+   "globex-research": [
+    "m-res",
+    "m-res2"
+   ],
+   "lab": [
+    "m-lab"
+   ],
+   "default": [
+    "m-def"
+   ],
+   "orphan-kid": []
+  },
+  "companyOfTeam": {
+   "acme-hq": "acme",
+   "acme-eng": "acme",
+   "acme-web": "acme",
+   "acme-ops": "acme",
+   "globex-hq": "globex",
+   "globex-research": "globex",
+   "lab": null,
+   "default": null,
+   "orphan-kid": null
+  },
+  "companyOfMember": {
+   "m-ceo": "acme",
+   "m-vpe": "acme",
+   "m-dep": "acme",
+   "m-w2": "acme",
+   "m-w0": "acme",
+   "m-w1": "acme",
+   "st-db": "acme",
+   "m-vpo": "acme",
+   "m-ops1": "acme",
+   "m-ops2": "acme",
+   "m-ops3": "acme",
+   "m-gone": null,
+   "m-res": "globex",
+   "m-res2": "globex",
+   "m-lab": null,
+   "m-def": null,
+   "m-nobody": null
+  },
+  "departmentOfMember": {
+   "m-ceo": null,
+   "m-vpe": "acme-eng",
+   "m-dep": "acme-eng",
+   "m-w2": "acme-eng",
+   "m-w0": "acme-eng",
+   "m-w1": "acme-eng",
+   "st-db": "acme-eng",
+   "m-vpo": "acme-ops",
+   "m-ops1": "acme-ops",
+   "m-ops2": "acme-ops",
+   "m-ops3": "acme-ops",
+   "m-gone": null,
+   "m-res": "globex-research",
+   "m-res2": "globex-research",
+   "m-lab": null,
+   "m-def": null,
+   "m-nobody": null
+  },
+  "teamOf": {
+   "m-ceo": "acme-hq",
+   "m-vpe": "acme-eng",
+   "m-dep": "acme-eng",
+   "m-w2": "acme-web",
+   "m-w0": "acme-web",
+   "m-w1": "acme-web",
+   "st-db": "acme-web",
+   "m-vpo": "acme-ops",
+   "m-ops1": "acme-ops",
+   "m-ops2": "acme-ops",
+   "m-ops3": "acme-ops",
+   "m-gone": null,
+   "m-res": "globex-research",
+   "m-res2": "globex-research",
+   "m-lab": "lab",
+   "m-def": "default",
+   "m-nobody": null
+  },
+  "isRemote": {
+   "m-ceo": false,
+   "m-vpe": false,
+   "m-dep": false,
+   "m-w2": false,
+   "m-w0": false,
+   "m-w1": false,
+   "st-db": false,
+   "m-vpo": false,
+   "m-ops1": false,
+   "m-ops2": false,
+   "m-ops3": false,
+   "m-gone": false,
+   "m-res": true,
+   "m-res2": true,
+   "m-lab": false,
+   "m-def": false,
+   "m-nobody": false
+  },
+  "machineOf": {
+   "m-ceo": null,
+   "m-vpe": null,
+   "m-dep": null,
+   "m-w2": null,
+   "m-w0": null,
+   "m-w1": null,
+   "st-db": null,
+   "m-vpo": null,
+   "m-ops1": null,
+   "m-ops2": null,
+   "m-ops3": null,
+   "m-gone": null,
+   "m-res": "rohan",
+   "m-res2": "rohan",
+   "m-lab": null,
+   "m-def": null,
+   "m-nobody": null
+  },
+  "memberOfSpace": {
+   "sp-def": "m-def",
+   "sp-ceo": "m-ceo",
+   "nope": null
+  },
+  "departmentsOf": {
+   "acme": [
+    "acme-eng",
+    "acme-ops"
+   ],
+   "globex": [
+    "globex-research"
+   ],
+   "zz-broken": []
+  },
+  "ceoOf": {
+   "acme": "m-ceo",
+   "globex": null,
+   "zz-broken": null
+  },
+  "partnersOf": {
+   "acme": [
+    "globex"
+   ],
+   "globex": [
+    "acme"
+   ]
+  }
+ },
+ "statusMap": {
+  "m-ceo": "done",
+  "m-vpe": "working",
+  "m-dep": "blocked",
+  "m-res": "idle",
+  "m-res2": "blocked"
+ },
+ "rollup": {
+  "bucketOf": {
+   "m-ceo": "idle",
+   "m-vpe": "working",
+   "m-dep": "blocked",
+   "m-w2": "idle",
+   "m-w0": "idle",
+   "m-w1": "blocked",
+   "st-db": "idle",
+   "m-vpo": "leave",
+   "m-ops1": "starting",
+   "m-ops2": "offline",
+   "m-ops3": "failed",
+   "m-gone": "idle",
+   "m-res": "idle",
+   "m-res2": "blocked",
+   "m-lab": "idle",
+   "m-def": "idle",
+   "m-nobody": "idle"
+  },
+  "scopes": {
+   "team_acme_web": {
+    "teams": [
+     "acme-web"
+    ],
+    "seats": 3,
+    "stations": 1,
+    "counts": {
+     "working": 0,
+     "blocked": 1,
+     "idle": 2,
+     "leave": 0,
+     "starting": 0,
+     "offline": 0,
+     "failed": 0,
+     "staged": 0
+    },
+    "needsYou": {
+     "blocked": 1,
+     "requests": 0,
+     "escalations": 1,
+     "total": 2
+    },
+    "tasks": {
+     "open": 2,
+     "doneToday": 1
+    },
+    "hires": 1,
+    "tokens": {
+     "today": 1200050,
+     "week": 1200050,
+     "counted": 1,
+     "remote": 0
+    },
+    "members": [
+     "m-w2",
+     "m-w0",
+     "m-w1"
+    ]
+   },
+   "subtree_acme_eng": {
+    "teams": [
+     "acme-eng",
+     "acme-web"
+    ],
+    "seats": 5,
+    "stations": 1,
+    "counts": {
+     "working": 1,
+     "blocked": 2,
+     "idle": 2,
+     "leave": 0,
+     "starting": 0,
+     "offline": 0,
+     "failed": 0,
+     "staged": 0
+    },
+    "needsYou": {
+     "blocked": 2,
+     "requests": 1,
+     "escalations": 1,
+     "total": 4
+    },
+    "tasks": {
+     "open": 2,
+     "doneToday": 1
+    },
+    "hires": 1,
+    "tokens": {
+     "today": 1200050,
+     "week": 1200050,
+     "counted": 1,
+     "remote": 0
+    },
+    "members": [
+     "m-vpe",
+     "m-dep",
+     "m-w2",
+     "m-w0",
+     "m-w1"
+    ]
+   },
+   "string_acme_hq": {
+    "teams": [
+     "acme-hq",
+     "acme-eng",
+     "acme-web",
+     "acme-ops"
+    ],
+    "seats": 10,
+    "stations": 1,
+    "counts": {
+     "working": 1,
+     "blocked": 2,
+     "idle": 3,
+     "leave": 1,
+     "starting": 1,
+     "offline": 1,
+     "failed": 1,
+     "staged": 0
+    },
+    "needsYou": {
+     "blocked": 2,
+     "requests": 2,
+     "escalations": 2,
+     "total": 6
+    },
+    "tasks": {
+     "open": 2,
+     "doneToday": 1
+    },
+    "hires": 3,
+    "tokens": {
+     "today": 1221550,
+     "week": 1222150,
+     "counted": 2,
+     "remote": 0
+    },
+    "members": [
+     "m-ceo",
+     "m-vpe",
+     "m-dep",
+     "m-w2",
+     "m-w0",
+     "m-w1",
+     "m-vpo",
+     "m-ops1",
+     "m-ops2",
+     "m-ops3"
+    ]
+   },
+   "company_globex": {
+    "teams": [
+     "globex-hq",
+     "globex-research"
+    ],
+    "seats": 2,
+    "stations": 0,
+    "counts": {
+     "working": 0,
+     "blocked": 1,
+     "idle": 1,
+     "leave": 0,
+     "starting": 0,
+     "offline": 0,
+     "failed": 0,
+     "staged": 0
+    },
+    "needsYou": {
+     "blocked": 1,
+     "requests": 1,
+     "escalations": 0,
+     "total": 2
+    },
+    "tasks": {
+     "open": 1,
+     "doneToday": 0
+    },
+    "hires": 0,
+    "tokens": {
+     "today": 0,
+     "week": 0,
+     "counted": 0,
+     "remote": 2
+    },
+    "members": [
+     "m-res",
+     "m-res2"
+    ]
+   },
+   "unassigned": {
+    "teams": [
+     "default",
+     "lab",
+     "orphan-kid"
+    ],
+    "seats": 2,
+    "stations": 0,
+    "counts": {
+     "working": 0,
+     "blocked": 0,
+     "idle": 2,
+     "leave": 0,
+     "starting": 0,
+     "offline": 0,
+     "failed": 0,
+     "staged": 0
+    },
+    "needsYou": {
+     "blocked": 0,
+     "requests": 0,
+     "escalations": 0,
+     "total": 0
+    },
+    "tasks": {
+     "open": 0,
+     "doneToday": 0
+    },
+    "hires": 0,
+    "tokens": {
+     "today": 0,
+     "week": 0,
+     "counted": 0,
+     "remote": 0
+    },
+    "members": [
+     "m-lab",
+     "m-def"
+    ]
+   },
+   "all": {
+    "teams": [
+     "default",
+     "acme-hq",
+     "acme-eng",
+     "acme-web",
+     "acme-ops",
+     "globex-hq",
+     "globex-research",
+     "lab",
+     "orphan-kid"
+    ],
+    "seats": 14,
+    "stations": 1,
+    "counts": {
+     "working": 1,
+     "blocked": 3,
+     "idle": 6,
+     "leave": 1,
+     "starting": 1,
+     "offline": 1,
+     "failed": 1,
+     "staged": 0
+    },
+    "needsYou": {
+     "blocked": 3,
+     "requests": 3,
+     "escalations": 2,
+     "total": 8
+    },
+    "tasks": {
+     "open": 3,
+     "doneToday": 1
+    },
+    "hires": 3,
+    "tokens": {
+     "today": 1221550,
+     "week": 1222150,
+     "counted": 2,
+     "remote": 2
+    },
+    "members": [
+     "m-ceo",
+     "m-vpe",
+     "m-dep",
+     "m-w2",
+     "m-w0",
+     "m-w1",
+     "m-vpo",
+     "m-ops1",
+     "m-ops2",
+     "m-ops3",
+     "m-res",
+     "m-res2",
+     "m-lab",
+     "m-def"
+    ]
+   },
+   "bad": {
+    "teams": [],
+    "seats": 0,
+    "stations": 0,
+    "counts": {
+     "working": 0,
+     "blocked": 0,
+     "idle": 0,
+     "leave": 0,
+     "starting": 0,
+     "offline": 0,
+     "failed": 0,
+     "staged": 0
+    },
+    "needsYou": {
+     "blocked": 0,
+     "requests": 0,
+     "escalations": 0,
+     "total": 0
+    },
+    "tasks": {
+     "open": 0,
+     "doneToday": 0
+    },
+    "hires": 0,
+    "tokens": {
+     "today": 0,
+     "week": 0,
+     "counted": 0,
+     "remote": 0
+    },
+    "members": []
+   }
+  },
+  "rollupAll": {
+   "companies": {
+    "acme": {
+     "total": {
+      "teams": [
+       "acme-hq",
+       "acme-eng",
+       "acme-web",
+       "acme-ops"
+      ],
+      "seats": 10,
+      "stations": 1,
+      "counts": {
+       "working": 1,
+       "blocked": 2,
+       "idle": 3,
+       "leave": 1,
+       "starting": 1,
+       "offline": 1,
+       "failed": 1,
+       "staged": 0
+      },
+      "needsYou": {
+       "blocked": 2,
+       "requests": 2,
+       "escalations": 2,
+       "total": 6
+      },
+      "tasks": {
+       "open": 2,
+       "doneToday": 1
+      },
+      "hires": 3,
+      "tokens": {
+       "today": 1221550,
+       "week": 1222150,
+       "counted": 2,
+       "remote": 0
+      },
+      "members": [
+       "m-ceo",
+       "m-vpe",
+       "m-dep",
+       "m-w2",
+       "m-w0",
+       "m-w1",
+       "m-vpo",
+       "m-ops1",
+       "m-ops2",
+       "m-ops3"
+      ]
+     },
+     "root": {
+      "teams": [
+       "acme-hq"
+      ],
+      "seats": 1,
+      "stations": 0,
+      "counts": {
+       "working": 0,
+       "blocked": 0,
+       "idle": 1,
+       "leave": 0,
+       "starting": 0,
+       "offline": 0,
+       "failed": 0,
+       "staged": 0
+      },
+      "needsYou": {
+       "blocked": 0,
+       "requests": 0,
+       "escalations": 0,
+       "total": 0
+      },
+      "tasks": {
+       "open": 0,
+       "doneToday": 0
+      },
+      "hires": 1,
+      "tokens": {
+       "today": 21500,
+       "week": 22100,
+       "counted": 1,
+       "remote": 0
+      },
+      "members": [
+       "m-ceo"
+      ]
+     },
+     "departments": {
+      "acme-eng": {
+       "teams": [
+        "acme-eng",
+        "acme-web"
+       ],
+       "seats": 5,
+       "stations": 1,
+       "counts": {
+        "working": 1,
+        "blocked": 2,
+        "idle": 2,
+        "leave": 0,
+        "starting": 0,
+        "offline": 0,
+        "failed": 0,
+        "staged": 0
+       },
+       "needsYou": {
+        "blocked": 2,
+        "requests": 1,
+        "escalations": 1,
+        "total": 4
+       },
+       "tasks": {
+        "open": 2,
+        "doneToday": 1
+       },
+       "hires": 1,
+       "tokens": {
+        "today": 1200050,
+        "week": 1200050,
+        "counted": 1,
+        "remote": 0
+       },
+       "members": [
+        "m-vpe",
+        "m-dep",
+        "m-w2",
+        "m-w0",
+        "m-w1"
+       ]
+      },
+      "acme-ops": {
+       "teams": [
+        "acme-ops"
+       ],
+       "seats": 4,
+       "stations": 0,
+       "counts": {
+        "working": 0,
+        "blocked": 0,
+        "idle": 0,
+        "leave": 1,
+        "starting": 1,
+        "offline": 1,
+        "failed": 1,
+        "staged": 0
+       },
+       "needsYou": {
+        "blocked": 0,
+        "requests": 1,
+        "escalations": 1,
+        "total": 2
+       },
+       "tasks": {
+        "open": 0,
+        "doneToday": 0
+       },
+       "hires": 1,
+       "tokens": {
+        "today": 0,
+        "week": 0,
+        "counted": 0,
+        "remote": 0
+       },
+       "members": [
+        "m-vpo",
+        "m-ops1",
+        "m-ops2",
+        "m-ops3"
+       ]
+      }
+     }
+    },
+    "globex": {
+     "total": {
+      "teams": [
+       "globex-hq",
+       "globex-research"
+      ],
+      "seats": 2,
+      "stations": 0,
+      "counts": {
+       "working": 0,
+       "blocked": 1,
+       "idle": 1,
+       "leave": 0,
+       "starting": 0,
+       "offline": 0,
+       "failed": 0,
+       "staged": 0
+      },
+      "needsYou": {
+       "blocked": 1,
+       "requests": 1,
+       "escalations": 0,
+       "total": 2
+      },
+      "tasks": {
+       "open": 1,
+       "doneToday": 0
+      },
+      "hires": 0,
+      "tokens": {
+       "today": 0,
+       "week": 0,
+       "counted": 0,
+       "remote": 2
+      },
+      "members": [
+       "m-res",
+       "m-res2"
+      ]
+     },
+     "root": {
+      "teams": [
+       "globex-hq"
+      ],
+      "seats": 0,
+      "stations": 0,
+      "counts": {
+       "working": 0,
+       "blocked": 0,
+       "idle": 0,
+       "leave": 0,
+       "starting": 0,
+       "offline": 0,
+       "failed": 0,
+       "staged": 0
+      },
+      "needsYou": {
+       "blocked": 0,
+       "requests": 0,
+       "escalations": 0,
+       "total": 0
+      },
+      "tasks": {
+       "open": 0,
+       "doneToday": 0
+      },
+      "hires": 0,
+      "tokens": {
+       "today": 0,
+       "week": 0,
+       "counted": 0,
+       "remote": 0
+      },
+      "members": []
+     },
+     "departments": {
+      "globex-research": {
+       "teams": [
+        "globex-research"
+       ],
+       "seats": 2,
+       "stations": 0,
+       "counts": {
+        "working": 0,
+        "blocked": 1,
+        "idle": 1,
+        "leave": 0,
+        "starting": 0,
+        "offline": 0,
+        "failed": 0,
+        "staged": 0
+       },
+       "needsYou": {
+        "blocked": 1,
+        "requests": 1,
+        "escalations": 0,
+        "total": 2
+       },
+       "tasks": {
+        "open": 1,
+        "doneToday": 0
+       },
+       "hires": 0,
+       "tokens": {
+        "today": 0,
+        "week": 0,
+        "counted": 0,
+        "remote": 2
+       },
+       "members": [
+        "m-res",
+        "m-res2"
+       ]
+      }
+     }
+    }
+   },
+   "unassigned": {
+    "teams": [
+     "default",
+     "lab",
+     "orphan-kid"
+    ],
+    "seats": 2,
+    "stations": 0,
+    "counts": {
+     "working": 0,
+     "blocked": 0,
+     "idle": 2,
+     "leave": 0,
+     "starting": 0,
+     "offline": 0,
+     "failed": 0,
+     "staged": 0
+    },
+    "needsYou": {
+     "blocked": 0,
+     "requests": 0,
+     "escalations": 0,
+     "total": 0
+    },
+    "tasks": {
+     "open": 0,
+     "doneToday": 0
+    },
+    "hires": 0,
+    "tokens": {
+     "today": 0,
+     "week": 0,
+     "counted": 0,
+     "remote": 0
+    },
+    "members": [
+     "m-lab",
+     "m-def"
+    ]
+   },
+   "all": {
+    "teams": [
+     "default",
+     "acme-hq",
+     "acme-eng",
+     "acme-web",
+     "acme-ops",
+     "globex-hq",
+     "globex-research",
+     "lab",
+     "orphan-kid"
+    ],
+    "seats": 14,
+    "stations": 1,
+    "counts": {
+     "working": 1,
+     "blocked": 3,
+     "idle": 6,
+     "leave": 1,
+     "starting": 1,
+     "offline": 1,
+     "failed": 1,
+     "staged": 0
+    },
+    "needsYou": {
+     "blocked": 3,
+     "requests": 3,
+     "escalations": 2,
+     "total": 8
+    },
+    "tasks": {
+     "open": 3,
+     "doneToday": 1
+    },
+    "hires": 3,
+    "tokens": {
+     "today": 1221550,
+     "week": 1222150,
+     "counted": 2,
+     "remote": 2
+    },
+    "members": [
+     "m-ceo",
+     "m-vpe",
+     "m-dep",
+     "m-w2",
+     "m-w0",
+     "m-w1",
+     "m-vpo",
+     "m-ops1",
+     "m-ops2",
+     "m-ops3",
+     "m-res",
+     "m-res2",
+     "m-lab",
+     "m-def"
+    ]
+   }
+  },
+  "rollupChildren_acme_hq": {
+   "own": {
+    "teams": [
+     "acme-hq"
+    ],
+    "seats": 1,
+    "stations": 0,
+    "counts": {
+     "working": 0,
+     "blocked": 0,
+     "idle": 1,
+     "leave": 0,
+     "starting": 0,
+     "offline": 0,
+     "failed": 0,
+     "staged": 0
+    },
+    "needsYou": {
+     "blocked": 0,
+     "requests": 0,
+     "escalations": 0,
+     "total": 0
+    },
+    "tasks": {
+     "open": 0,
+     "doneToday": 0
+    },
+    "hires": 1,
+    "tokens": {
+     "today": 21500,
+     "week": 22100,
+     "counted": 1,
+     "remote": 0
+    },
+    "members": [
+     "m-ceo"
+    ]
+   },
+   "children": {
+    "acme-eng": {
+     "teams": [
+      "acme-eng",
+      "acme-web"
+     ],
+     "seats": 5,
+     "stations": 1,
+     "counts": {
+      "working": 1,
+      "blocked": 2,
+      "idle": 2,
+      "leave": 0,
+      "starting": 0,
+      "offline": 0,
+      "failed": 0,
+      "staged": 0
+     },
+     "needsYou": {
+      "blocked": 2,
+      "requests": 1,
+      "escalations": 1,
+      "total": 4
+     },
+     "tasks": {
+      "open": 2,
+      "doneToday": 1
+     },
+     "hires": 1,
+     "tokens": {
+      "today": 1200050,
+      "week": 1200050,
+      "counted": 1,
+      "remote": 0
+     },
+     "members": [
+      "m-vpe",
+      "m-dep",
+      "m-w2",
+      "m-w0",
+      "m-w1"
+     ]
+    },
+    "acme-ops": {
+     "teams": [
+      "acme-ops"
+     ],
+     "seats": 4,
+     "stations": 0,
+     "counts": {
+      "working": 0,
+      "blocked": 0,
+      "idle": 0,
+      "leave": 1,
+      "starting": 1,
+      "offline": 1,
+      "failed": 1,
+      "staged": 0
+     },
+     "needsYou": {
+      "blocked": 0,
+      "requests": 1,
+      "escalations": 1,
+      "total": 2
+     },
+     "tasks": {
+      "open": 0,
+      "doneToday": 0
+     },
+     "hires": 1,
+     "tokens": {
+      "today": 0,
+      "week": 0,
+      "counted": 0,
+      "remote": 0
+     },
+     "members": [
+      "m-vpo",
+      "m-ops1",
+      "m-ops2",
+      "m-ops3"
+     ]
+    }
+   }
+  }
+ },
+ "company": {
+  "switcherOptions": [
+   {
+    "value": "acme",
+    "label": "Acme Robotics",
+    "sub": "2 departments",
+    "company": "acme"
+   },
+   {
+    "value": "globex",
+    "label": "Globex Labs",
+    "sub": "1 departments",
+    "company": "globex"
+   },
+   {
+    "value": "all",
+    "label": "All companies",
+    "sub": "every company, walls drawn"
+   },
+   {
+    "value": "unassigned",
+    "label": "Unassigned",
+    "sub": "3 teams in no company"
+   }
+  ],
+  "shownCompany": {
+   "acme": "acme",
+   "globex": "globex",
+   "all": "all",
+   "unassigned": "unassigned",
+   "nope": "acme"
+  },
+  "shownLabel": {
+   "acme": "Acme Robotics",
+   "globex": "Globex Labs",
+   "all": "All companies",
+   "unassigned": "Unassigned",
+   "nope": "nope"
+  },
+  "departmentList": {
+   "acme": [
+    {
+     "team": "acme-eng",
+     "company": "acme",
+     "root": "acme-hq"
+    },
+    {
+     "team": "acme-ops",
+     "company": "acme",
+     "root": "acme-hq"
+    }
+   ],
+   "globex": [
+    {
+     "team": "globex-research",
+     "company": "globex",
+     "root": "globex-hq"
+    }
+   ],
+   "all": [
+    {
+     "team": "acme-eng",
+     "company": "acme",
+     "root": "acme-hq"
+    },
+    {
+     "team": "acme-ops",
+     "company": "acme",
+     "root": "acme-hq"
+    },
+    {
+     "team": "globex-research",
+     "company": "globex",
+     "root": "globex-hq"
+    }
+   ],
+   "unassigned": [
+    {
+     "team": "default",
+     "company": null,
+     "root": null
+    },
+    {
+     "team": "lab",
+     "company": null,
+     "root": null
+    },
+    {
+     "team": "orphan-kid",
+     "company": null,
+     "root": null
+    }
+   ],
+   "nope": []
+  },
+  "stageTops": {
+   "acme": [
+    {
+     "team": "acme-hq",
+     "company": "acme"
+    }
+   ],
+   "globex": [
+    {
+     "team": "globex-hq",
+     "company": "globex"
+    }
+   ],
+   "all": [
+    {
+     "team": "acme-hq",
+     "company": "acme"
+    },
+    {
+     "team": "globex-hq",
+     "company": "globex"
+    },
+    {
+     "team": "default",
+     "company": null
+    },
+    {
+     "team": "lab",
+     "company": null
+    },
+    {
+     "team": "orphan-kid",
+     "company": null
+    }
+   ],
+   "unassigned": [
+    {
+     "team": "default",
+     "company": null
+    },
+    {
+     "team": "lab",
+     "company": null
+    },
+    {
+     "team": "orphan-kid",
+     "company": null
+    }
+   ],
+   "nope": []
+  },
+  "breadcrumbs": [
+   [
+    {
+     "kind": "company",
+     "label": "Acme Robotics",
+     "value": "acme",
+     "zoom": "company"
+    }
+   ],
+   [
+    {
+     "kind": "company",
+     "label": "Acme Robotics",
+     "value": "acme",
+     "zoom": "company"
+    },
+    {
+     "kind": "department",
+     "label": "acme-eng",
+     "value": "acme-eng",
+     "zoom": "department"
+    },
+    {
+     "kind": "team",
+     "label": "acme-web",
+     "value": "acme-web",
+     "zoom": "team"
+    },
+    {
+     "kind": "member",
+     "label": "Wim One",
+     "value": "m-w1",
+     "zoom": "member"
+    }
+   ],
+   [
+    {
+     "kind": "company",
+     "label": "Acme Robotics",
+     "value": "acme",
+     "zoom": "company"
+    },
+    {
+     "kind": "department",
+     "label": "acme-ops",
+     "value": "acme-ops",
+     "zoom": "department"
+    }
+   ],
+   [
+    {
+     "kind": "company",
+     "label": "Acme Robotics",
+     "value": "acme",
+     "zoom": "company"
+    },
+    {
+     "kind": "department",
+     "label": "acme-eng",
+     "value": "acme-eng",
+     "zoom": "department"
+    },
+    {
+     "kind": "member",
+     "label": "Vic Eng",
+     "value": "m-vpe",
+     "zoom": "member"
+    }
+   ],
+   [
+    {
+     "kind": "company",
+     "label": "All companies",
+     "value": "all",
+     "zoom": "company"
+    },
+    {
+     "kind": "member",
+     "label": "Ada Ceo",
+     "value": "m-ceo",
+     "zoom": "member"
+    }
+   ],
+   [
+    {
+     "kind": "company",
+     "label": "Acme Robotics",
+     "value": "acme",
+     "zoom": "company"
+    },
+    {
+     "kind": "department",
+     "label": "acme-eng",
+     "value": "acme-eng",
+     "zoom": "department"
+    },
+    {
+     "kind": "team",
+     "label": "acme-web",
+     "value": "acme-web",
+     "zoom": "team"
+    },
+    {
+     "kind": "member",
+     "label": "Wim One",
+     "value": "m-w1",
+     "zoom": "member"
+    }
+   ],
+   [
+    {
+     "kind": "company",
+     "label": "Globex Labs",
+     "value": "globex",
+     "zoom": "company"
+    }
+   ],
+   [
+    {
+     "kind": "company",
+     "label": "Unassigned",
+     "value": "unassigned",
+     "zoom": "company"
+    }
+   ]
+  ],
+  "needsYou": [
+   {
+    "kind": "escalation",
+    "id": "e-t-00000008",
+    "task": "t-00000008",
+    "member": "m-ops2",
+    "team": "acme-ops",
+    "title": "Oz Two: Restart the ops box?",
+    "age": 18000000
+   },
+   {
+    "kind": "escalation",
+    "id": "e-t-00000005",
+    "task": "t-00000005",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One: Which database should the web squad use?",
+    "age": 1200000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-dep",
+    "member": "m-dep",
+    "team": "acme-eng",
+    "title": "Dee Deputy is blocked",
+    "age": 1767600000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-res2",
+    "member": "m-res2",
+    "team": "globex-research",
+    "title": "Rory Research is blocked",
+    "age": 1504800000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-w1",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One is blocked: permission prompt",
+    "age": 1800000
+   },
+   {
+    "kind": "failed",
+    "id": "f-acme-ops",
+    "team": "acme-ops",
+    "member": "m-ops3",
+    "members": [
+     "m-ops3"
+    ],
+    "company": "acme",
+    "department": "acme-ops",
+    "title": "Oz Three failed to start in acme-ops: spawn failed",
+    "age": 25200000
+   },
+   {
+    "kind": "request",
+    "id": "r-r4",
+    "request": "r4",
+    "member": "m-res",
+    "team": "globex-research",
+    "title": "Rhea Research asks: leave",
+    "age": 10800000
+   },
+   {
+    "kind": "request",
+    "id": "r-r1",
+    "request": "r1",
+    "member": "m-vpe",
+    "team": "acme-eng",
+    "title": "Vic Eng asks: hire",
+    "age": 7200000
+   },
+   {
+    "kind": "request",
+    "id": "r-r2",
+    "request": "r2",
+    "member": "m-ops1",
+    "team": "acme-ops",
+    "title": "Oz One asks: layoff m-ops3",
+    "age": 3600000
+   }
+  ],
+  "needsYouNoLead": [
+   {
+    "kind": "escalation",
+    "id": "e-t-00000008",
+    "task": "t-00000008",
+    "member": "m-ops2",
+    "team": "acme-ops",
+    "title": "Oz Two: Restart the ops box?",
+    "age": 18000000
+   },
+   {
+    "kind": "escalation",
+    "id": "e-t-00000005",
+    "task": "t-00000005",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One: Which database should the web squad use?",
+    "age": 1200000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-dep",
+    "member": "m-dep",
+    "team": "acme-eng",
+    "title": "Dee Deputy is blocked",
+    "age": 1767600000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-res2",
+    "member": "m-res2",
+    "team": "globex-research",
+    "title": "Rory Research is blocked",
+    "age": 1504800000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-w1",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One is blocked: permission prompt",
+    "age": 1800000
+   },
+   {
+    "kind": "failed",
+    "id": "f-acme-ops",
+    "team": "acme-ops",
+    "member": "m-ops3",
+    "members": [
+     "m-ops3"
+    ],
+    "company": "acme",
+    "department": "acme-ops",
+    "title": "Oz Three failed to start in acme-ops: spawn failed",
+    "age": 25200000
+   },
+   {
+    "kind": "noLead",
+    "id": "l-acme-ops",
+    "team": "acme-ops",
+    "member": "m-ops3",
+    "company": "acme",
+    "department": "acme-ops",
+    "title": "acme-ops has no lead: Oz Three failed",
+    "age": 25200000
+   },
+   {
+    "kind": "request",
+    "id": "r-r4",
+    "request": "r4",
+    "member": "m-res",
+    "team": "globex-research",
+    "title": "Rhea Research asks: leave",
+    "age": 10800000
+   },
+   {
+    "kind": "request",
+    "id": "r-r1",
+    "request": "r1",
+    "member": "m-vpe",
+    "team": "acme-eng",
+    "title": "Vic Eng asks: hire",
+    "age": 7200000
+   },
+   {
+    "kind": "request",
+    "id": "r-r2",
+    "request": "r2",
+    "member": "m-ops1",
+    "team": "acme-ops",
+    "title": "Oz One asks: layoff m-ops3",
+    "age": 3600000
+   }
+  ],
+  "teamToneNoLead": "failed",
+  "errorText": {
+   "": "",
+   "plain": "plain",
+   "  spaced  ": "spaced",
+   "{\"error\":{\"message\":\"spawn failed\",\"hint\":\"check cwd\"}}": "spawn failed (check cwd)",
+   "{\"message\":\"m only\"}": "m only",
+   "{\"error\":{\"message\":\"cut short\",\"hint\":\"h": "cut short (h)",
+   "{\"nothing\":1}": "{\"nothing\":1}",
+   "{\"message\":\"esc \\\"q\\\"\"": "esc \"q\""
+  },
+  "needsYouAcmeWeb": [
+   {
+    "kind": "escalation",
+    "id": "e-t-00000005",
+    "task": "t-00000005",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One: Which database should the web squad use?",
+    "age": 1200000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-w1",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One is blocked: permission prompt",
+    "age": 1800000
+   }
+  ],
+  "needsYouLost": [
+   {
+    "kind": "escalation",
+    "id": "e-t-00000008",
+    "task": "t-00000008",
+    "member": "m-ops2",
+    "team": "acme-ops",
+    "title": "Oz Two: Restart the ops box?",
+    "age": 18000000
+   },
+   {
+    "kind": "escalation",
+    "id": "e-t-00000005",
+    "task": "t-00000005",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One: Which database should the web squad use?",
+    "age": 1200000
+   },
+   {
+    "kind": "resume",
+    "id": "resume",
+    "members": [
+     "m-w1",
+     "m-w2",
+     "m-res"
+    ],
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "3 agents need resuming (1 on another machine, when reachable)",
+    "company": "acme",
+    "department": "acme-eng",
+    "age": null
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-dep",
+    "member": "m-dep",
+    "team": "acme-eng",
+    "title": "Dee Deputy is blocked",
+    "age": 1767600000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-res2",
+    "member": "m-res2",
+    "team": "globex-research",
+    "title": "Rory Research is blocked",
+    "age": 1504800000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-w1",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One is blocked: permission prompt",
+    "age": 1800000
+   },
+   {
+    "kind": "failed",
+    "id": "f-acme-ops",
+    "team": "acme-ops",
+    "member": "m-ops3",
+    "members": [
+     "m-ops3"
+    ],
+    "company": "acme",
+    "department": "acme-ops",
+    "title": "Oz Three failed to start in acme-ops: spawn failed",
+    "age": 25200000
+   },
+   {
+    "kind": "request",
+    "id": "r-r4",
+    "request": "r4",
+    "member": "m-res",
+    "team": "globex-research",
+    "title": "Rhea Research asks: leave",
+    "age": 10800000
+   },
+   {
+    "kind": "request",
+    "id": "r-r1",
+    "request": "r1",
+    "member": "m-vpe",
+    "team": "acme-eng",
+    "title": "Vic Eng asks: hire",
+    "age": 7200000
+   },
+   {
+    "kind": "request",
+    "id": "r-r2",
+    "request": "r2",
+    "member": "m-ops1",
+    "team": "acme-ops",
+    "title": "Oz One asks: layoff m-ops3",
+    "age": 3600000
+   }
+  ],
+  "needsYouLostAcmeWeb": [
+   {
+    "kind": "escalation",
+    "id": "e-t-00000005",
+    "task": "t-00000005",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One: Which database should the web squad use?",
+    "age": 1200000
+   },
+   {
+    "kind": "resume",
+    "id": "resume",
+    "members": [
+     "m-w1",
+     "m-w2"
+    ],
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "2 agents need resuming",
+    "company": "acme",
+    "department": "acme-eng",
+    "age": null
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-w1",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One is blocked: permission prompt",
+    "age": 1800000
+   }
+  ],
+  "needsYouLostOne": [
+   {
+    "kind": "escalation",
+    "id": "e-t-00000008",
+    "task": "t-00000008",
+    "member": "m-ops2",
+    "team": "acme-ops",
+    "title": "Oz Two: Restart the ops box?",
+    "age": 18000000
+   },
+   {
+    "kind": "escalation",
+    "id": "e-t-00000005",
+    "task": "t-00000005",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One: Which database should the web squad use?",
+    "age": 1200000
+   },
+   {
+    "kind": "resume",
+    "id": "resume",
+    "members": [
+     "m-w1"
+    ],
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "1 agent needs resuming",
+    "company": "acme",
+    "department": "acme-eng",
+    "age": null
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-dep",
+    "member": "m-dep",
+    "team": "acme-eng",
+    "title": "Dee Deputy is blocked",
+    "age": 1767600000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-res2",
+    "member": "m-res2",
+    "team": "globex-research",
+    "title": "Rory Research is blocked",
+    "age": 1504800000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-w1",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One is blocked: permission prompt",
+    "age": 1800000
+   },
+   {
+    "kind": "failed",
+    "id": "f-acme-ops",
+    "team": "acme-ops",
+    "member": "m-ops3",
+    "members": [
+     "m-ops3"
+    ],
+    "company": "acme",
+    "department": "acme-ops",
+    "title": "Oz Three failed to start in acme-ops: spawn failed",
+    "age": 25200000
+   },
+   {
+    "kind": "request",
+    "id": "r-r4",
+    "request": "r4",
+    "member": "m-res",
+    "team": "globex-research",
+    "title": "Rhea Research asks: leave",
+    "age": 10800000
+   },
+   {
+    "kind": "request",
+    "id": "r-r1",
+    "request": "r1",
+    "member": "m-vpe",
+    "team": "acme-eng",
+    "title": "Vic Eng asks: hire",
+    "age": 7200000
+   },
+   {
+    "kind": "request",
+    "id": "r-r2",
+    "request": "r2",
+    "member": "m-ops1",
+    "team": "acme-ops",
+    "title": "Oz One asks: layoff m-ops3",
+    "age": 3600000
+   }
+  ],
+  "needsYouLostOps": [
+   {
+    "kind": "escalation",
+    "id": "e-t-00000008",
+    "task": "t-00000008",
+    "member": "m-ops2",
+    "team": "acme-ops",
+    "title": "Oz Two: Restart the ops box?",
+    "age": 18000000
+   },
+   {
+    "kind": "failed",
+    "id": "f-acme-ops",
+    "team": "acme-ops",
+    "member": "m-ops3",
+    "members": [
+     "m-ops3"
+    ],
+    "company": "acme",
+    "department": "acme-ops",
+    "title": "Oz Three failed to start in acme-ops: spawn failed",
+    "age": 25200000
+   },
+   {
+    "kind": "request",
+    "id": "r-r2",
+    "request": "r2",
+    "member": "m-ops1",
+    "team": "acme-ops",
+    "title": "Oz One asks: layoff m-ops3",
+    "age": 3600000
+   }
+  ],
+  "needsYouForged": [
+   {
+    "kind": "escalation",
+    "id": "e-t-00000008",
+    "task": "t-00000008",
+    "member": "m-ops2",
+    "team": "acme-ops",
+    "title": "Oz Two: Restart the ops box?",
+    "age": 18000000
+   },
+   {
+    "kind": "forged",
+    "id": "x-forged",
+    "member": null,
+    "team": null,
+    "count": 3,
+    "latest": [
+     {
+      "id": "i-1",
+      "device": "iphone-1",
+      "why": "bad signature",
+      "at": "2026-11-22T19:00:00.000Z"
+     },
+     {
+      "id": "i-0",
+      "device": "iphone-1",
+      "why": "unknown device"
+     }
+    ],
+    "title": "3 forged intents were refused (iphone-1): bad signature",
+    "age": 7200000
+   },
+   {
+    "kind": "escalation",
+    "id": "e-t-00000005",
+    "task": "t-00000005",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One: Which database should the web squad use?",
+    "age": 1200000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-dep",
+    "member": "m-dep",
+    "team": "acme-eng",
+    "title": "Dee Deputy is blocked",
+    "age": 1767600000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-res2",
+    "member": "m-res2",
+    "team": "globex-research",
+    "title": "Rory Research is blocked",
+    "age": 1504800000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-w1",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One is blocked: permission prompt",
+    "age": 1800000
+   },
+   {
+    "kind": "failed",
+    "id": "f-acme-ops",
+    "team": "acme-ops",
+    "member": "m-ops3",
+    "members": [
+     "m-ops3"
+    ],
+    "company": "acme",
+    "department": "acme-ops",
+    "title": "Oz Three failed to start in acme-ops: spawn failed",
+    "age": 25200000
+   },
+   {
+    "kind": "request",
+    "id": "r-r4",
+    "request": "r4",
+    "member": "m-res",
+    "team": "globex-research",
+    "title": "Rhea Research asks: leave",
+    "age": 10800000
+   },
+   {
+    "kind": "request",
+    "id": "r-r1",
+    "request": "r1",
+    "member": "m-vpe",
+    "team": "acme-eng",
+    "title": "Vic Eng asks: hire",
+    "age": 7200000
+   },
+   {
+    "kind": "request",
+    "id": "r-r2",
+    "request": "r2",
+    "member": "m-ops1",
+    "team": "acme-ops",
+    "title": "Oz One asks: layoff m-ops3",
+    "age": 3600000
+   }
+  ],
+  "needsYouForgedOne": [
+   {
+    "kind": "forged",
+    "id": "x-forged",
+    "member": null,
+    "team": null,
+    "count": 1,
+    "latest": [
+     {
+      "why": "a reason that is long enough to be cut at one hundred and twenty characters, so the title keeps only the first part of it here"
+     }
+    ],
+    "title": "A forged intent was refused: a reason that is long enough to be cut at one hundred and twenty characters, so the title keeps only the first part of i",
+    "age": 1800000
+   },
+   {
+    "kind": "escalation",
+    "id": "e-t-00000005",
+    "task": "t-00000005",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One: Which database should the web squad use?",
+    "age": 1200000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-w1",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One is blocked: permission prompt",
+    "age": 1800000
+   }
+  ],
+  "needsYouForgedNone": [
+   {
+    "kind": "escalation",
+    "id": "e-t-00000008",
+    "task": "t-00000008",
+    "member": "m-ops2",
+    "team": "acme-ops",
+    "title": "Oz Two: Restart the ops box?",
+    "age": 18000000
+   },
+   {
+    "kind": "escalation",
+    "id": "e-t-00000005",
+    "task": "t-00000005",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One: Which database should the web squad use?",
+    "age": 1200000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-dep",
+    "member": "m-dep",
+    "team": "acme-eng",
+    "title": "Dee Deputy is blocked",
+    "age": 1767600000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-res2",
+    "member": "m-res2",
+    "team": "globex-research",
+    "title": "Rory Research is blocked",
+    "age": 1504800000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-w1",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One is blocked: permission prompt",
+    "age": 1800000
+   },
+   {
+    "kind": "failed",
+    "id": "f-acme-ops",
+    "team": "acme-ops",
+    "member": "m-ops3",
+    "members": [
+     "m-ops3"
+    ],
+    "company": "acme",
+    "department": "acme-ops",
+    "title": "Oz Three failed to start in acme-ops: spawn failed",
+    "age": 25200000
+   },
+   {
+    "kind": "request",
+    "id": "r-r4",
+    "request": "r4",
+    "member": "m-res",
+    "team": "globex-research",
+    "title": "Rhea Research asks: leave",
+    "age": 10800000
+   },
+   {
+    "kind": "request",
+    "id": "r-r1",
+    "request": "r1",
+    "member": "m-vpe",
+    "team": "acme-eng",
+    "title": "Vic Eng asks: hire",
+    "age": 7200000
+   },
+   {
+    "kind": "request",
+    "id": "r-r2",
+    "request": "r2",
+    "member": "m-ops1",
+    "team": "acme-ops",
+    "title": "Oz One asks: layoff m-ops3",
+    "age": 3600000
+   }
+  ],
+  "needsYouStalled": [
+   {
+    "kind": "escalation",
+    "id": "e-t-00000008",
+    "task": "t-00000008",
+    "member": "m-ops2",
+    "team": "acme-ops",
+    "title": "Oz Two: Restart the ops box?",
+    "age": 18000000
+   },
+   {
+    "kind": "stalled",
+    "id": "x-stalled",
+    "member": null,
+    "team": null,
+    "chores": [
+     "detect",
+     "prune",
+     "intents",
+     "x"
+    ],
+    "title": "Background chores stalled: detect has not run since the runner started 26m ago; prune last ran 3h ago; intents last ran 2d ago; x last ran 1m ago",
+    "age": 1560000
+   },
+   {
+    "kind": "escalation",
+    "id": "e-t-00000005",
+    "task": "t-00000005",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One: Which database should the web squad use?",
+    "age": 1200000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-dep",
+    "member": "m-dep",
+    "team": "acme-eng",
+    "title": "Dee Deputy is blocked",
+    "age": 1767600000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-res2",
+    "member": "m-res2",
+    "team": "globex-research",
+    "title": "Rory Research is blocked",
+    "age": 1504800000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-w1",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One is blocked: permission prompt",
+    "age": 1800000
+   },
+   {
+    "kind": "failed",
+    "id": "f-acme-ops",
+    "team": "acme-ops",
+    "member": "m-ops3",
+    "members": [
+     "m-ops3"
+    ],
+    "company": "acme",
+    "department": "acme-ops",
+    "title": "Oz Three failed to start in acme-ops: spawn failed",
+    "age": 25200000
+   },
+   {
+    "kind": "request",
+    "id": "r-r4",
+    "request": "r4",
+    "member": "m-res",
+    "team": "globex-research",
+    "title": "Rhea Research asks: leave",
+    "age": 10800000
+   },
+   {
+    "kind": "request",
+    "id": "r-r1",
+    "request": "r1",
+    "member": "m-vpe",
+    "team": "acme-eng",
+    "title": "Vic Eng asks: hire",
+    "age": 7200000
+   },
+   {
+    "kind": "request",
+    "id": "r-r2",
+    "request": "r2",
+    "member": "m-ops1",
+    "team": "acme-ops",
+    "title": "Oz One asks: layoff m-ops3",
+    "age": 3600000
+   }
+  ],
+  "needsYouStalledScoped": [
+   {
+    "kind": "stalled",
+    "id": "x-stalled",
+    "member": null,
+    "team": null,
+    "chores": [
+     "prune"
+    ],
+    "title": "Background chores stalled: prune last ran 3h ago",
+    "age": 10859000
+   },
+   {
+    "kind": "escalation",
+    "id": "e-t-00000005",
+    "task": "t-00000005",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One: Which database should the web squad use?",
+    "age": 1200000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-w1",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One is blocked: permission prompt",
+    "age": 1800000
+   }
+  ],
+  "needsYouStalledForged": [
+   {
+    "kind": "escalation",
+    "id": "e-t-00000008",
+    "task": "t-00000008",
+    "member": "m-ops2",
+    "team": "acme-ops",
+    "title": "Oz Two: Restart the ops box?",
+    "age": 18000000
+   },
+   {
+    "kind": "forged",
+    "id": "x-forged",
+    "member": null,
+    "team": null,
+    "count": 3,
+    "latest": [
+     {
+      "id": "i-1",
+      "device": "iphone-1",
+      "why": "bad signature",
+      "at": "2026-11-22T19:00:00.000Z"
+     },
+     {
+      "id": "i-0",
+      "device": "iphone-1",
+      "why": "unknown device"
+     }
+    ],
+    "title": "3 forged intents were refused (iphone-1): bad signature",
+    "age": 7200000
+   },
+   {
+    "kind": "stalled",
+    "id": "x-stalled",
+    "member": null,
+    "team": null,
+    "chores": [
+     "detect",
+     "prune",
+     "intents",
+     "x"
+    ],
+    "title": "Background chores stalled: detect has not run since the runner started 26m ago; prune last ran 3h ago; intents last ran 2d ago; x last ran 1m ago",
+    "age": 1560000
+   },
+   {
+    "kind": "escalation",
+    "id": "e-t-00000005",
+    "task": "t-00000005",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One: Which database should the web squad use?",
+    "age": 1200000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-dep",
+    "member": "m-dep",
+    "team": "acme-eng",
+    "title": "Dee Deputy is blocked",
+    "age": 1767600000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-res2",
+    "member": "m-res2",
+    "team": "globex-research",
+    "title": "Rory Research is blocked",
+    "age": 1504800000
+   },
+   {
+    "kind": "blocked",
+    "id": "b-m-w1",
+    "member": "m-w1",
+    "team": "acme-web",
+    "title": "Wim One is blocked: permission prompt",
+    "age": 1800000
+   },
+   {
+    "kind": "failed",
+    "id": "f-acme-ops",
+    "team": "acme-ops",
+    "member": "m-ops3",
+    "members": [
+     "m-ops3"
+    ],
+    "company": "acme",
+    "department": "acme-ops",
+    "title": "Oz Three failed to start in acme-ops: spawn failed",
+    "age": 25200000
+   },
+   {
+    "kind": "request",
+    "id": "r-r4",
+    "request": "r4",
+    "member": "m-res",
+    "team": "globex-research",
+    "title": "Rhea Research asks: leave",
+    "age": 10800000
+   },
+   {
+    "kind": "request",
+    "id": "r-r1",
+    "request": "r1",
+    "member": "m-vpe",
+    "team": "acme-eng",
+    "title": "Vic Eng asks: hire",
+    "age": 7200000
+   },
+   {
+    "kind": "request",
+    "id": "r-r2",
+    "request": "r2",
+    "member": "m-ops1",
+    "team": "acme-ops",
+    "title": "Oz One asks: layoff m-ops3",
+    "age": 3600000
+   }
+  ],
+  "ceoLine": {
+   "acme": {
+    "member": "m-ceo",
+    "name": "Ada Ceo",
+    "title": "CEO",
+    "root": "acme-hq"
+   },
+   "globex": {
+    "member": null,
+    "name": "You",
+    "title": "CEO until a CEO agent leads globex-hq",
+    "root": "globex-hq"
+   },
+   "nope": null
+  },
+  "leadTitle": {
+   "acme-hq": "CEO",
+   "acme-eng": "VP",
+   "acme-web": "Lead",
+   "acme-ops": "VP",
+   "globex-hq": "CEO",
+   "globex-research": "VP",
+   "lab": "Lead",
+   "default": "Lead",
+   "orphan-kid": "Lead",
+   "nope": "Lead"
+  },
+  "teamColumn": {
+   "acme-hq": [
+    "m-ceo"
+   ],
+   "acme-eng": [
+    "m-vpe",
+    "m-dep"
+   ],
+   "acme-web": [
+    "m-w2",
+    "m-w0",
+    "m-w1"
+   ],
+   "acme-ops": [
+    "m-vpo",
+    "m-ops1",
+    "m-ops2",
+    "m-ops3"
+   ],
+   "globex-hq": [],
+   "globex-research": [
+    "m-res",
+    "m-res2"
+   ],
+   "lab": [
+    "m-lab"
+   ],
+   "default": [
+    "m-def"
+   ],
+   "orphan-kid": []
+  },
+  "teamTone": {
+   "acme-hq": "idle",
+   "acme-eng": "blocked",
+   "acme-web": "blocked",
+   "acme-ops": "failed",
+   "globex-hq": "empty",
+   "globex-research": "blocked",
+   "lab": "idle",
+   "default": "idle",
+   "orphan-kid": "empty"
+  },
+  "sidebarOrder": [
+   {
+    "kind": "company",
+    "id": "acme",
+    "name": "Acme Robotics",
+    "root": "acme-hq"
+   },
+   {
+    "kind": "team",
+    "name": "acme-hq",
+    "depth": 0,
+    "company": "acme"
+   },
+   {
+    "kind": "team",
+    "name": "acme-eng",
+    "depth": 1,
+    "company": "acme"
+   },
+   {
+    "kind": "team",
+    "name": "acme-web",
+    "depth": 2,
+    "company": "acme"
+   },
+   {
+    "kind": "team",
+    "name": "acme-ops",
+    "depth": 1,
+    "company": "acme"
+   },
+   {
+    "kind": "company",
+    "id": "globex",
+    "name": "Globex Labs",
+    "root": "globex-hq"
+   },
+   {
+    "kind": "team",
+    "name": "globex-hq",
+    "depth": 0,
+    "company": "globex"
+   },
+   {
+    "kind": "team",
+    "name": "globex-research",
+    "depth": 1,
+    "company": "globex"
+   },
+   {
+    "kind": "unassigned"
+   },
+   {
+    "kind": "team",
+    "name": "default",
+    "depth": 0,
+    "company": null
+   },
+   {
+    "kind": "team",
+    "name": "lab",
+    "depth": 0,
+    "company": null
+   },
+   {
+    "kind": "team",
+    "name": "orphan-kid",
+    "depth": 0,
+    "company": null
+   }
+  ],
+  "health": {
+   "acme-hq": "bad",
+   "acme-eng": "bad",
+   "acme-web": "bad",
+   "acme-ops": "bad",
+   "globex-hq": "bad",
+   "globex-research": "bad",
+   "lab": "ok",
+   "default": "ok",
+   "orphan-kid": "empty"
+  },
+  "strip": {
+   "acme-hq": [
+    {
+     "key": "working",
+     "n": 1,
+     "frac": 0.1
+    },
+    {
+     "key": "blocked",
+     "n": 3,
+     "frac": 0.3
+    },
+    {
+     "key": "idle",
+     "n": 5,
+     "frac": 0.5
+    },
+    {
+     "key": "leave",
+     "n": 1,
+     "frac": 0.1
+    }
+   ],
+   "acme-eng": [
+    {
+     "key": "working",
+     "n": 1,
+     "frac": 0.2
+    },
+    {
+     "key": "blocked",
+     "n": 2,
+     "frac": 0.4
+    },
+    {
+     "key": "idle",
+     "n": 2,
+     "frac": 0.4
+    }
+   ],
+   "acme-web": [
+    {
+     "key": "blocked",
+     "n": 1,
+     "frac": 0.3333333333333333
+    },
+    {
+     "key": "idle",
+     "n": 2,
+     "frac": 0.6666666666666666
+    }
+   ],
+   "acme-ops": [
+    {
+     "key": "blocked",
+     "n": 1,
+     "frac": 0.25
+    },
+    {
+     "key": "idle",
+     "n": 2,
+     "frac": 0.5
+    },
+    {
+     "key": "leave",
+     "n": 1,
+     "frac": 0.25
+    }
+   ],
+   "globex-hq": [
+    {
+     "key": "blocked",
+     "n": 1,
+     "frac": 0.5
+    },
+    {
+     "key": "idle",
+     "n": 1,
+     "frac": 0.5
+    }
+   ],
+   "globex-research": [
+    {
+     "key": "blocked",
+     "n": 1,
+     "frac": 0.5
+    },
+    {
+     "key": "idle",
+     "n": 1,
+     "frac": 0.5
+    }
+   ],
+   "lab": [
+    {
+     "key": "idle",
+     "n": 1,
+     "frac": 1
+    }
+   ],
+   "default": [
+    {
+     "key": "idle",
+     "n": 1,
+     "frac": 1
+    }
+   ],
+   "orphan-kid": []
+  },
+  "shortTokens": {
+   "0": "0",
+   "950": "950",
+   "1000": "1.0k",
+   "9999": "10.0k",
+   "12345": "12k",
+   "999999": "1000k",
+   "1000000": "1.0M",
+   "3456789": "3.5M",
+   "12345678": "12M",
+   "-5": "0",
+   "999.6": "1000"
+  },
+  "ago": {
+   "0": "now",
+   "59999": "now",
+   "60000": "1m",
+   "3599999": "59m",
+   "3600000": "1h",
+   "86399999": "23h",
+   "86400000": "1d",
+   "259200000": "3d",
+   "-1": "now"
+  },
+  "stepZoom": {
+   "company": [
+    "company",
+    "department"
+   ],
+   "department": [
+    "company",
+    "team"
+   ],
+   "team": [
+    "department",
+    "member"
+   ],
+   "member": [
+    "team",
+    "member"
+   ],
+   "bogus": [
+    "company",
+    "department"
+   ]
+  },
+  "foregroundPid": {
+   "m-ceo": 4242,
+   "m-vpe": 2001,
+   "m-dep": 2004,
+   "m-w2": null,
+   "m-w0": null,
+   "m-w1": null,
+   "st-db": null,
+   "m-vpo": null,
+   "m-ops1": null,
+   "m-ops2": null,
+   "m-ops3": null,
+   "m-gone": null,
+   "m-res": 81,
+   "m-res2": 78,
+   "m-lab": null,
+   "m-def": 1003,
+   "m-nobody": null
+  },
+  "memberOfTerminal": {
+   "t1": "m-vpe",
+   "t2": "m-ceo",
+   "t3": "m-def",
+   "t4": "m-dep",
+   "t5": null,
+   "rohan/t9": "m-res2",
+   "rohan/t2": "m-res",
+   "t6": null
+  },
+  "tailLines": [
+   "red two",
+   "three xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…",
+   "four"
+  ],
+  "isAgentTerminal": {
+   "t1": true,
+   "t2": true,
+   "t3": false,
+   "t4": true,
+   "t5": false,
+   "rohan/t9": true,
+   "rohan/t2": true,
+   "t6": false
+  }
+ }
+}

@@ -1,0 +1,2 @@
+ext","text":"Sure. Profiling first."},{"type":"tool_use","name":"Bash","input":{"description":"Profile the login route","command":"npm run profile -- /login"}}]}}
+{"type":"assistant","message":{"content":[{"type":"text","text":"The bundle pulls in all of moment.js. Swapping it for date-fns cuts 240 KB. Want me to make the change?"}]}}

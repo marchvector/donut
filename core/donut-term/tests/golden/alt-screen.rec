@@ -1,0 +1,114 @@
+donut-rec 1 80 24
+o 10
+[?1034h$ o 3
+prio 5
+ntf 'o 9
+primary 1o 3
+\npo 2
+rio 1
+mo 1
+ao 1
+ro 1
+yo 1
+ o 1
+2o 1
+\o 1
+no 1
+'o 2
+
+o 22
+primary 1
+primary 2
+o 2
+$ m primary
+o 5
+printo 3
+f 'o 62
+\033[?1049h\033[H\033[2J\033[7m ALT 1049 \033[0m\nfull screen o 3
+appo 5
+\n'
+o 35
+[?1049h[H[2J[7m ALT 1049 [0m
+o 17
+full screen app
+o 2
+$ m alt-1049
+o 32
+printf '\033[?1049l'
+[?1049l$ m back-1049
+o 3
+prio 2
+nto 3
+f 'o 1
+\o 1
+0o 1
+3o 1
+3o 1
+[o 1
+?o 1
+4o 1
+7o 1
+ho 1
+\o 1
+0o 1
+3o 1
+3o 1
+[o 1
+2o 1
+Jo 1
+\o 1
+0o 13
+33[Halt 47'
+o 21
+[?47h[2J[Halt 47$ m alt-47
+o 20
+printf '\033[?47l'
+o 6
+[?47lo 2
+$ m back-47
+o 12
+printf '\033o 3
+[?1o 10
+047h\033[Ho 1
+ao 3
+lt o 1
+1o 2
+04o 2
+7\o 2
+03o 3
+3[?o 1
+1o 13
+047l'; tput so 1
+mo 1
+co 3
+up;o 3
+ tpo 2
+uto 1
+ o 3
+cleo 6
+ar; eco 4
+ho to 5
+p uto 2
+-ao 2
+lto 2
+; o 1
+to 1
+po 2
+uto 1
+ o 5
+rmcupo 2
+
+o 27
+[?1047h[Halt 1047[?1047lo 8
+[?1049ho 61
+sh: child setpgid (23032 to 23032): Operation not permitted
+o 7
+[H[2Jo 10
+tput-alt
+o 8
+[?1049lo 2
+$ m nested
+o 6
+exit
+o 6
+exit

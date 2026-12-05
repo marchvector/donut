@@ -1,0 +1,14 @@
+[package]
+name = "donut-sftp"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+russh-sftp = "4"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "io-util"] }
+thiserror.workspace = true
+donut-ssh = { path = "../donut-ssh" }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util"] }

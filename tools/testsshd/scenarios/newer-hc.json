@@ -1,0 +1,15 @@
+{
+ "description": "An hc newer than donut (#22): it speaks only protocol generation 2 and refuses donut's generation-1 hello with unsupported_generation, as the hc schema says. donut must say the host's hc is too old or too new for it; the shell still works.",
+ "hc": {
+  "generations": [2],
+  "hello": {"version": "0.9.0"},
+  "terminals": [
+   {"address": "t1", "name": "tomorrow", "agent": true, "status": "working", "screen_text": "Working the new way…\n> "}
+  ]
+ },
+ "expect": {
+  "hc": true,
+  "agents": 1,
+  "handshake": "unsupported"
+ }
+}

@@ -1,0 +1,153 @@
+{
+ "description": "Pieces for three hosts; start one testsshd per host with --scenario multi-host#alpha (and #beta, #gamma), e.g. through tools/testsshd/fleet.sh. alpha: three agents, one blocked on a question. beta: two agents, one blocked on a permission, with its own teams.json. gamma: no hc at all (a plain SSH box).",
+ "files": [
+  {
+   "path": "README.md",
+   "text": "# a multi-host sandbox\n"
+  }
+ ],
+ "hosts": {
+  "alpha": {
+   "hc": {
+    "terminals": [
+     {
+      "address": "t1",
+      "name": "alpha-lead",
+      "agent": true,
+      "cwd": "/home/alpha/app",
+      "status": {
+       "state": "blocked",
+       "app": "claude",
+       "kind": "question"
+      },
+      "screen_text": {
+       "$file": "../../../core/donut-hc/tests/fixtures/prompts/question-colour.handbuilt.txt"
+      }
+     },
+     {
+      "address": "t2",
+      "name": "alpha-dev",
+      "agent": true,
+      "cwd": "/home/alpha/app",
+      "status": "working"
+     },
+     {
+      "address": "t3",
+      "name": "alpha-ops",
+      "agent": true,
+      "cwd": "/home/alpha/ops",
+      "status": "idle"
+     }
+    ]
+   },
+   "files": [
+    {
+     "path": "README.md",
+     "text": "# alpha\n"
+    },
+    {
+     "path": "alpha.txt",
+     "text": "on alpha\n"
+    }
+   ],
+   "git": {
+    "/home/alpha/app": "main"
+   },
+   "expect": {
+    "agents": 3,
+    "blocked": 1,
+    "host": "alpha"
+   }
+  },
+  "beta": {
+   "hc": {
+    "terminals": [
+     {
+      "address": "t1",
+      "name": "beta-builder",
+      "agent": true,
+      "cwd": "/home/beta/svc",
+      "status": {
+       "state": "blocked",
+       "app": "claude",
+       "kind": "permission"
+      },
+      "screen_text": {
+       "$file": "../../../core/donut-hc/tests/fixtures/prompts/permission-bash-mkdir.v2.1.321.recorded.txt"
+      }
+     },
+     {
+      "address": "t2",
+      "name": "beta-tester",
+      "agent": true,
+      "cwd": "/home/beta/svc",
+      "status": "working"
+     }
+    ]
+   },
+   "files": [
+    {
+     "path": "README.md",
+     "text": "# beta\n"
+    },
+    {
+     "path": ".config/herdr-app/teams/teams.json",
+     "json": {
+      "version": 3,
+      "teams": {
+       "beta-hq": {
+        "parent": null,
+        "lead": "m-bb",
+        "deputy": null,
+        "about": "Beta HQ"
+       }
+      },
+      "members": {
+       "m-bb": {
+        "kind": "agent",
+        "name": "Bea Builder",
+        "team": "beta-hq",
+        "state": "active",
+        "hcName": "beta-builder"
+       },
+       "m-bt": {
+        "kind": "agent",
+        "name": "Ben Tester",
+        "team": "beta-hq",
+        "state": "active",
+        "hcName": "beta-tester"
+       }
+      },
+      "companies": {
+       "beta": {
+        "name": "Beta Corp",
+        "root": "beta-hq",
+        "partners": []
+       }
+      }
+     }
+    }
+   ],
+   "expect": {
+    "agents": 2,
+    "blocked": 1,
+    "host": "beta",
+    "teams": true
+   }
+  },
+  "gamma": {
+   "hc": null,
+   "files": [
+    {
+     "path": "README.md",
+     "text": "# gamma: no herdr here\n"
+    }
+   ],
+   "expect": {
+    "agents": 0,
+    "host": "gamma",
+    "hc": false
+   }
+  }
+ }
+}

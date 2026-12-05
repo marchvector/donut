@@ -1,0 +1,9 @@
+ Bash command
+ [1mCreate directory probe-dir[0m
+╌╌╌╌╌╌╌╌╌╌
+ mkdir probe-dir
+╌╌╌╌╌╌╌╌╌╌
+ ]8;;https://xDo you want to proceed?]8;;
+ [36m❯ 1. Yes[0m
+   2. No
+ Esc to cancel · Tab to amend

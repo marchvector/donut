@@ -1,0 +1,15 @@
+{
+ "description": "Scale (#22): 1,000 terminals, 200 of them Claude agents (20 blocked on a question, the rest working, idle or done), then 30 s of churn from 3 s: 20 status events a second across the agents (working, idle, blocked in turn). The dashboard must stay responsive: the snapshot is about 450 KB on one line, and every event redraws the agent list.",
+ "hc": {
+  "seq": 1000,
+  "terminals": {"$gen": "fleet", "terminals": 1000, "agents": 200, "blocked": 20},
+  "timeline": {"$gen": "churn", "agents": 200, "events": 600, "start_ms": 3000, "every_ms": 50}
+ },
+ "expect": {
+  "hc": true,
+  "terminals": 1000,
+  "agents": 200,
+  "blocked": 20,
+  "churn_events": 600
+ }
+}

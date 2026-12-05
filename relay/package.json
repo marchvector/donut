@@ -1,0 +1,26 @@
+{
+  "name": "donut-push-relay",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Hosted push relay for donut store builds: forwards fixed-text pushes from each host's donut-notifier to APNs and FCM",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
+    "dev": "npx wrangler dev",
+    "deploy": "npx wrangler deploy",
+    "build:node": "esbuild src/node/main.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/relay-node.mjs",
+    "start:node": "node dist/relay-node.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250101.0",
+    "@types/node": "^22.20.7",
+    "esbuild": "^0.25.12",
+    "typescript": "^5.6.0",
+    "vitest": "^3.0.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

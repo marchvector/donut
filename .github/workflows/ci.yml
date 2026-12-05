@@ -6,7 +6,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+      # mosh first: the mosh-backed tests fail (not skip) without mosh-server.
+      - run: brew install mosh
       - run: cargo test --workspace
+      - name: Soak smoke (3 min, 8 mosh tabs through udp-chaos; nightly.yml runs the long ones)
+        run: scripts/soak.sh --core --smoke --out soak-smoke
+      - run: scripts/swift-smoke.sh && scripts/swift-state-tests.sh && scripts/ios-typecheck.sh
       - run: brew install xcodegen && scripts/build-ios.sh
       - run: cd ios && xcodegen generate && xcodebuild -project Donut.xcodeproj -scheme Donut -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
   android:
@@ -21,3 +26,16 @@ jobs:
       - run: rustup target add aarch64-linux-android x86_64-linux-android && cargo install cargo-ndk
       - run: scripts/build-android.sh
       - run: cd android && gradle assembleDebug
+  ios-ui:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+      - run: brew install xcodegen mosh
+      - name: Boot a simulator
+        run: |
+          udid=$(xcrun simctl list devices available | grep -E 'iPhone' | grep -oE '[0-9A-F-]{36}' | head -1)
+          xcrun simctl boot "$udid" || true
+          echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
+      - name: UI tests (ad-hoc signed, no team needed)
+        run: XCODEBUILD_EXTRA="CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Manual" scripts/ios-ui-tests.sh "$SIM_UDID"

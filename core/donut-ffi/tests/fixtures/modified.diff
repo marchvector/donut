@@ -1,0 +1,16 @@
+diff --git a/src/main.rs b/src/main.rs
+index 3b18e51..a0b1c2d 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -1,4 +1,5 @@ fn main()
+ use std::io;
+ fn main() {
+-    let x = 1;
++    let x = 2;
++    let y = x;
+ }
+@@ -20,2 +21,3 @@ mod tests
+ a
++b
+ c
+\ No newline at end of file

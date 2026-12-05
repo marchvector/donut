@@ -1,0 +1,27 @@
+[package]
+name = "donut-testsshd"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+russh = "0.65"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "process", "io-util", "sync", "signal"] }
+donut-ssh = { path = "../../core/donut-ssh" }
+donut-hc = { path = "../../core/donut-hc" }
+donut-layout = { path = "../../core/donut-layout" }
+donut-org = { path = "../../core/donut-org" }
+serde_json.workspace = true
+serde.workspace = true
+donut-ffi = { path = "../../core/donut-ffi" }
+donut-mosh = { path = "../../core/donut-mosh" }
+udp-chaos = { path = "../udp-chaos" }
+serde_path_to_error = "0.1.20"
+libc = "0.2"
+
+[dev-dependencies]
+p256 = { version = "0.13", features = ["ecdsa"] }
+donut-term = { path = "../../core/donut-term" }
+donut-sftp = { path = "../../core/donut-sftp" }
+russh-sftp = "4"

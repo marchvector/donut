@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","method":"event","params":{"data":{"labels":{"claude.cwd":"/Users/fixture/projects/demo-2","claude.session":"00000000-0000-4000-8000-000000000001","herdr.pinned":"1","herdr.seen":"40","herdr.space":"sp1f293ee372ae4f2d9aae5073492f0f40","herdr.tab":"tbfdaaaecc7fdec9efd6310b7c9bdd9d68","team.mail":"1","where":"demo-3"}},"seq":3505,"terminal":"t2","type":"labels"}}

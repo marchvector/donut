@@ -1,0 +1,93 @@
+# unicode-stress : donut-term golden, regenerate with scripts/golden-update.sh
+
+## stress @843
+size 80x24 cursor 13,2 shown alt=0 app_cursor=0 bracketed_paste=0
+ 0|$ cat unicode.txt
+ 1|emoji: 😀 🎉 👍🏽 🇺🇸 ✅ ❤️ ⭐ end
+ 2|cjk:   日本語のテキスト 中文字符 한국어 ｆｕｌｌｗｉｄｔｈ end
+ 3|comb:  é ä ñ Z̵̡ ộ q̇ end
+ 4|zwj:   👨\u{200d}👩\u{200d}👧\u{200d}👦 🏳️\u{200d}🌈 👩🏽\u{200d}💻 🧑\u{200d}🚀 end
+ 5|rtl:   שלום עולם · مرحبا بالعالم · abc אבג 123 end
+ 6|bidi:  evil iso \u{200b}zero\u{200b}width end
+ 7|box:   ┌─┬─┐ ╭──╮ ═══ ▁▂▃▄▅▆▇█ ⠿⣿ end
+ 8|math:  ∀x∈ℝ: x²≥0 · ∑ ∫ √ ∞ ≠ ≤ end
+ 9|wrap:  あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもや
+10|ゆよらりるれろわをん end
+11|odd:   x日本語のテキストが右端でちょうど折り返されるかどうかを確かめるための長い
+12|行です end
+13|$
+14|
+15|
+16|
+17|
+18|
+19|
+20|
+21|
+22|
+23|
+history 0
+
+## narrow @849
+size 41x24 cursor 13,2 shown alt=0 app_cursor=0 bracketed_paste=0
+ 0|comb:  é ä ñ Z̵̡ ộ q̇ end
+ 1|zwj:   👨\u{200d}👩\u{200d}👧\u{200d}👦 🏳️\u{200d}🌈 👩🏽\u{200d}💻 🧑\u{200d}🚀 end
+ 2|rtl:   שלום עולם · مرحبا بالعالم · abc אב
+ 3|ג 123 end
+ 4|bidi:  evil iso \u{200b}zero\u{200b}width end
+ 5|box:   ┌─┬─┐ ╭──╮ ═══ ▁▂▃▄▅▆▇█ ⠿⣿ end
+ 6|math:  ∀x∈ℝ: x²≥0 · ∑ ∫ √ ∞ ≠ ≤ end
+ 7|wrap:  あいうえおかきくけこさしすせそたち
+ 8|つてとなにぬねのはひふへほまみむめもやゆ
+ 9|よらりるれろわをん end
+10|odd:   x日本語のテキストが右端でちょうど
+11|折り返されるかどうかを確かめるための長い
+12|行です end
+13|$
+14|
+15|
+16|
+17|
+18|
+19|
+20|
+21|
+22|
+23|
+history 4
+    -4|$ cat unicode.txt
+    -3|emoji: 😀 🎉 👍🏽 🇺🇸 ✅ ❤️ ⭐ end
+    -2|cjk:   日本語のテキスト 中文字符 한국어
+    -1|ｆｕｌｌｗｉｄｔｈ end
+
+## end @861
+size 41x24 cursor 15,0 shown alt=0 app_cursor=0 bracketed_paste=0
+ 0|comb:  é ä ñ Z̵̡ ộ q̇ end
+ 1|zwj:   👨\u{200d}👩\u{200d}👧\u{200d}👦 🏳️\u{200d}🌈 👩🏽\u{200d}💻 🧑\u{200d}🚀 end
+ 2|rtl:   שלום עולם · مرحبا بالعالم · abc אב
+ 3|ג 123 end
+ 4|bidi:  evil iso \u{200b}zero\u{200b}width end
+ 5|box:   ┌─┬─┐ ╭──╮ ═══ ▁▂▃▄▅▆▇█ ⠿⣿ end
+ 6|math:  ∀x∈ℝ: x²≥0 · ∑ ∫ √ ∞ ≠ ≤ end
+ 7|wrap:  あいうえおかきくけこさしすせそたち
+ 8|つてとなにぬねのはひふへほまみむめもやゆ
+ 9|よらりるれろわをん end
+10|odd:   x日本語のテキストが右端でちょうど
+11|折り返されるかどうかを確かめるための長い
+12|行です end
+13|$ exit
+14|exit
+15|
+16|
+17|
+18|
+19|
+20|
+21|
+22|
+23|
+history 4
+    -4|$ cat unicode.txt
+    -3|emoji: 😀 🎉 👍🏽 🇺🇸 ✅ ❤️ ⭐ end
+    -2|cjk:   日本語のテキスト 中文字符 한국어
+    -1|ｆｕｌｌｗｉｄｔｈ end

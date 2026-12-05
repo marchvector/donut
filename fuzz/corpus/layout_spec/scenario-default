@@ -1,0 +1,1 @@
+{"version":1,"layouts":[{"id":"acme","name":"Acme work","description":"Everything under ~/acme","filter":{"cwd_prefix":"/home/fake/acme"},"group_by":"label:team.member","card":"tail","tail_lines":3},{"id":"remote","name":"Remote agents","filter":{"agents":true,"machine":"lab-box"},"card":"metrics"}]}

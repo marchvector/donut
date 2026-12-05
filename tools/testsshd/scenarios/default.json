@@ -1,0 +1,259 @@
+{
+ "description": "The historical fixture host: acme-eng-lead (t1) turns blocked on an AskUserQuestion list 300 ms after subscribe, lab-box/t9 (rory) is blocked on a Bash permission; teams.json, a spend.json around today, one Claude transcript and a few files to edit. The existing UI tests run against it.",
+ "fresh": false,
+ "expect": {"hc": true, "agents": 2, "blocked": 1, "blocked_at_ms": {"299": ["lab-box/t9"], "301": ["t1", "lab-box/t9"]}, "one_tap": ["lab-box/t9"], "lasting": {"lab-box/t9": 2}, "teams": true, "spend": true, "gaps_at_ms": []},
+ "hc": {
+  "seq": 100,
+  "terminals": [
+   {
+    "address": "t1",
+    "name": "acme-eng-lead",
+    "labels": {
+     "team.member": "m-vpe",
+     "herdr.space": "sp-vpe",
+     "claude.session": "00000000-0000-4000-8000-000000000001",
+     "claude.cwd": "/home/fake/acme"
+    },
+    "argv": [
+     "zsh"
+    ],
+    "cwd": "/home/fake/acme",
+    "state": "live",
+    "created_ms": 1763800000000,
+    "screen": "exact",
+    "cols": 120,
+    "rows": 40,
+    "pid": 1001,
+    "foreground": {
+     "pid": 2001,
+     "name": "2.1.330",
+     "argv": [
+      "claude"
+     ],
+     "cwd": "/home/fake/acme"
+    },
+    "status": {
+     "state": "working",
+     "app": "claude",
+     "msg": "",
+     "progress": null,
+     "title": ""
+    },
+    "status_ms": 1763841000000,
+    "turn": 12,
+    "title": "",
+    "parent": null,
+    "keep": true,
+    "template": null,
+    "reported": true,
+    "identity": "",
+    "notify": false,
+    "die_with_parent": false,
+    "records": {},
+    "screen_text": {
+     "$file": "../../../core/donut-hc/tests/fixtures/prompts/question-described.handbuilt.txt"
+    }
+   },
+   {
+    "address": "t3",
+    "name": null,
+    "labels": {},
+    "argv": [
+     "zsh"
+    ],
+    "cwd": "/home/fake",
+    "state": "live",
+    "created_ms": 1763800000000,
+    "screen": "exact",
+    "cols": 80,
+    "rows": 24,
+    "pid": 1003,
+    "foreground": {
+     "pid": 1003,
+     "name": "zsh",
+     "argv": [
+      "-zsh"
+     ],
+     "cwd": "/home/fake"
+    },
+    "status": null,
+    "status_ms": null,
+    "turn": 0
+   },
+   {
+    "address": "lab-box/t9",
+    "name": "rory",
+    "labels": {},
+    "argv": [
+     "bash"
+    ],
+    "cwd": "/srv/fake",
+    "state": "live",
+    "created_ms": 1763800000000,
+    "screen": "inexact",
+    "cols": 120,
+    "rows": 40,
+    "pid": 77,
+    "foreground": {
+     "pid": 78,
+     "name": "2.1.330",
+     "argv": [
+      "claude"
+     ],
+     "cwd": "/srv/fake"
+    },
+    "status": {
+     "state": "blocked",
+     "app": "claude",
+     "kind": "permission"
+    },
+    "turn": 2,
+    "screen_text": {
+     "$file": "../../../core/donut-hc/tests/fixtures/prompts/permission-bash-mkdir.v2.1.321.recorded.txt"
+    }
+   },
+   {
+    "address": "t5",
+    "name": "old",
+    "labels": {},
+    "argv": [
+     "true"
+    ],
+    "cwd": "/home/fake",
+    "state": "finished",
+    "created_ms": 1763800000000,
+    "screen": "exact",
+    "cols": 80,
+    "rows": 24,
+    "pid": null,
+    "foreground": null,
+    "exit_code": 0,
+    "finished_ms": 1763800001000,
+    "reason": "exited"
+   }
+  ],
+  "timeline": [
+   {
+    "at_ms": 300,
+    "terminal": "t1",
+    "status": "blocked",
+    "kind": "question",
+    "msg": "Pick one"
+   }
+  ],
+  "docs": {
+   "donut.layouts": {
+    "version": 1,
+    "layouts": [
+     {
+      "id": "acme",
+      "name": "Acme work",
+      "description": "Everything under ~/acme",
+      "filter": {
+       "cwd_prefix": "/home/fake/acme"
+      },
+      "group_by": "label:team.member",
+      "card": "tail",
+      "tail_lines": 3
+     },
+     {
+      "id": "remote",
+      "name": "Remote agents",
+      "filter": {
+       "agents": true,
+       "machine": "lab-box"
+      },
+      "card": "metrics"
+     }
+    ]
+   }
+  },
+  "templates": {
+   "templates": [
+    {
+     "name": "reviewer",
+     "description": "Reviews the current diff and leaves comments",
+     "command": "claude --model opus"
+    },
+    {
+     "name": "fixer",
+     "description": "Fixes failing tests, one at a time",
+     "command": "claude"
+    },
+    {
+     "name": "broken",
+     "description": "",
+     "command": "",
+     "error": "template file has no command line"
+    }
+   ]
+  }
+ },
+ "files": [
+  {
+   "path": ".claude/projects/-home-fake-acme/00000000-0000-4000-8000-000000000001.jsonl",
+   "text": "{\"type\":\"user\",\"message\":{\"content\":\"Can you make the login page load faster?\"},\"timestamp\":\"2026-12-02T10:00:00Z\"}\n{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Sure. Profiling first.\"},{\"type\":\"tool_use\",\"name\":\"Bash\",\"input\":{\"description\":\"Profile the login route\",\"command\":\"npm run profile -- /login\"}}]}}\n{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"The bundle pulls in all of moment.js. Swapping it for date-fns cuts 240 KB. Want me to make the change?\"}]}}\n",
+   "keep": true
+  },
+  {
+   "path": ".config/herdr-app/teams/teams.json",
+   "text": {
+    "$file": "../../../core/donut-org/tests/fixtures/teams.json"
+   },
+   "keep": true
+  },
+  {
+   "path": ".config/herdr-app/teams/spend.json",
+   "json": {
+    "$gen": "spend",
+    "members": {
+     "m-ceo": 1500,
+     "m-w0": 2000
+    }
+   }
+  },
+  {
+   "path": "README.md",
+   "text": "# donut test files\n\nEdit me from the phone.\n",
+   "keep": true
+  },
+  {
+   "path": "projects/demo/main.rs",
+   "text": "fn main() {\n    println!(\"hello from donut\");\n}\n",
+   "keep": true
+  },
+  {
+   "path": "notes.txt",
+   "text": "sftp sandbox\n",
+   "keep": true
+  },
+  {
+   "path": ".config/donut-documents/hello.txt",
+   "text": "hello from the donut documents provider\n"
+  },
+  {
+   "path": ".config/donut-documents/run.sh",
+   "text": "#!/bin/sh\necho donut\n",
+   "mode": "0751"
+  },
+  {
+   "path": ".config/donut-documents/opened.txt",
+   "text": "the file you opened\n"
+  },
+  {
+   "path": ".config/donut-documents/secret.txt",
+   "text": "a file you never opened: keep me\n"
+  },
+  {
+   "path": ".config/donut-documents/link.txt",
+   "symlink": "opened.txt"
+  },
+  {
+   "path": ".config/donut-documents/swap.txt",
+   "symlink": "secret.txt"
+  }
+ ],
+ "git": {
+  "/home/fake/acme": "main"
+ }
+}

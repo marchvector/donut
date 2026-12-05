@@ -1,0 +1,1 @@
+{"seq":100,"terminals":[{"address":"t1","name":"tomorrow","status":{"state":"working","app":"claude"},"foreground":{"pid":4000,"name":"2.1.330","argv":["claude"],"cwd":"/home/fake"},"labels":{},"argv":["zsh"],"cwd":"/home/fake","state":"live","created_ms":1763800000000,"screen":"exact","cols":120,"rows":40,"pid":1000,"turn":0}]}
