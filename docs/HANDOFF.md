@@ -1,7 +1,9 @@
-# Handoff (2026-12-04, after the Android parity merges #29-#37)
+# Handoff (2026-12-05)
 
-State: all work committed locally on stacked branches slice-0-scaffold … slice-14-android-parity
-(current). Nothing pushed: tycoff has READ on marchvector/donut (to-do #2921).
+State: stacked draft PRs #38 (slice-1) … #60 (slice-18-push-relay) on marchvector/donut, each on
+its parent branch; main = the scaffold. Review as a chain, then collapse into one PR to main.
+slice-15 store listings + screenshots (#57), slice-16 bundle id com.marchvector.donut (#58),
+slice-17 store decisions (#59), slice-18 hosted push relay (#60).
 
 ## Where things are
 - slice-11-features: issues #2-#8, #11-#13, #15, #16.
