@@ -44,7 +44,7 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>donut listens while you dictate a message for the terminal.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>donut turns your dictation into text, on the device when it can.</string>
+	<string>donut turns your dictation into text on this device; the audio never leaves it.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

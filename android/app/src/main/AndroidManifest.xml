@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- "An agent needs you" (Push.kt); asked for at launch on Android 13+ when push is built in. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Dictation: on-device recognition only (OnDeviceDictation.kt); the audio never leaves the phone. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <application android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules" android:label="donut" android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
         <!-- A fold, an unfold or a window resize (smallestScreenSize, screenLayout) is handled in place:
              the layout goes between one pane and two without recreating the activity. singleTask: a link

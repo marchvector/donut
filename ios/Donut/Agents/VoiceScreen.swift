@@ -50,6 +50,7 @@ struct VoiceScreen: View {
             if confirming { Text("Say \"yes\" to send, \"no\" to keep editing.").font(.footnote).foregroundStyle(.orange) }
             if case .denied(let why) = dictation.state { Text(why).font(.footnote).foregroundStyle(.orange) }
             if case .failed(let why) = dictation.state { Text(why).font(.footnote).foregroundStyle(.orange) }
+            else if !dictation.available { Text(Dictation.unavailableMessage).font(.footnote).foregroundStyle(.orange) }
             if let status { Text(status).font(.footnote).foregroundStyle(Theme.dim) }
 
             TextField("Your message (say \"send\" to send it)", text: Binding(get: { draft }, set: { draft = $0; voice.setDraft(text: $0); confirming = false }), axis: .vertical)
@@ -63,6 +64,7 @@ struct VoiceScreen: View {
                     Image(systemName: dictation.isListening ? "stop.circle.fill" : "mic.circle.fill").font(.system(size: 64))
                 }
                 .tint(dictation.isListening ? .red : Theme.accent)
+                .disabled(!dictation.available)
                 .accessibilityLabel(dictation.isListening ? "Stop" : "Talk")
                 .accessibilityIdentifier("voice.talk")
                 Button { tapSend() } label: { Image(systemName: "arrow.up.circle.fill").font(.title) }

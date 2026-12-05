@@ -51,8 +51,8 @@ per app rather than per build:
    ask for the year-end self-classification report or a CCATS; the self-classification report is
    what applies to mass market (**verify** the current wording of the App Store Connect form; it
    changes).
-5. **France**: distribution on the French storefront can require an encryption declaration with
-   ANSSI. Still open: see `store/README.md` (**verify**).
+5. **France**: decided, file the ANSSI declaration of supply; France stays unticked in both
+   consoles until the receipt arrives. Draft and steps: `compliance/anssi-declaration.md`.
 
 Google Play has no export questionnaire, but the same US rules cover distribution there; the same
 classification applies to the Android build.

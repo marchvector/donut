@@ -16,7 +16,7 @@ against Play's current guidance.
 | FCM token, device label, build env, route id | Written to the user's host (`devices.json`) for the donut notifier there. In relay mode (store builds) that notifier registers the **token, env and route id** (not the label) with the publisher's push relay, which keeps them until FCM reports the token `UNREGISTERED` or the host unregisters the phone, and forwards pushes to FCM. | `HubController.kt` (`registerDevice`), `notifier/src/relay.rs`, `relay/`, `docs/PUSH.md` |
 | Firebase Cloud Messaging SDK | **Only in builds with `google-services.json`** (`src/fcm`; `src/nofcm` is a no-op). The SDK itself talks to Google (Firebase installation ID, FCM token). | `app/build.gradle.kts`, `FcmBridge.kt` |
 | Google code scanner (`play-services-code-scanner`) | Scans the enrolment QR in Google Play services' own UI; the app gets the decoded text. The app holds no CAMERA permission. Google's ML Kit / Play services may send diagnostics to Google. | `app/build.gradle.kts` |
-| Speech | `RecognizerIntent` with `EXTRA_PREFER_OFFLINE`: the system's speech app does the recognition and returns text. The app holds no RECORD_AUDIO permission. | `ComposeSheet.kt` |
+| Speech | **On-device only**: `SpeechRecognizer.createOnDeviceSpeechRecognizer` (Android 12+, `RECORD_AUDIO` asked for on first use). Phones without on-device recognition for the language (and every phone below Android 12) get a crossed-out mic that says why; there is no fallback to the system's speech app or a network recognizer. No audio leaves the device. | `OnDeviceDictation.kt` |
 | Text-to-speech | System `TextToSpeech` engine. | `VoiceScreen.kt` |
 | Biometrics | `androidx.biometric`; pass/fail only. | `AppLock.kt` |
 
@@ -39,7 +39,9 @@ talks to no developer-run server itself; the push relay is reached only by the u
 | App info and performance → Diagnostics | Yes (verify) | No | Analytics by Google for the SDK's own service | Not user-controllable | ML Kit code scanner, per Google's SDK disclosure |
 
 Not declared, with reasoning to confirm:
-- **Audio / voice recordings**: the app never receives audio; the system speech app does.
+- **Audio / voice recordings**: not collected. The microphone is used for dictation, recognised
+  on the device; no audio is stored or leaves the phone ("processed ephemerally on device" is not
+  a Data safety category: on-device-only processing is not collection).
 - **Files and docs, Messages, Photos**: go only to the user's own server over SSH.
 - **Personal info (name, email)**: none; no accounts.
 

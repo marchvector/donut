@@ -97,12 +97,9 @@ fun FocusPanel(hub: HubController, hostId: String, address: String, name: String
     var keysMenu by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
 
-    val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        if (r.resultCode == Activity.RESULT_OK) {
-            r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { said ->
-                draft += (if (draft.isEmpty() || draft.endsWith(' ') || draft.endsWith('\n')) "" else " ") + said
-            }
-        }
+    // On-device only: no audio leaves the phone (OnDeviceDictation.kt).
+    val dictation = rememberOnDeviceDictation { said ->
+        draft += (if (draft.isEmpty() || draft.endsWith(' ') || draft.endsWith('\n')) "" else " ") + said
     }
 
     LaunchedEffect(a?.address, a?.name) {
@@ -184,12 +181,7 @@ fun FocusPanel(hub: HubController, hostId: String, address: String, name: String
                 snippets.items.forEach { s -> AssistChip(onClick = { draft += s }, label = { Text(s, maxLines = 1) }) }
             }
             Row(Modifier.padding(horizontal = 12.dp).padding(bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
-                FilledTonalIconButton(onClick = {
-                    speech.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                        .putExtra(RecognizerIntent.EXTRA_PROMPT, "Reply to ${a.name}"))
-                }) { Icon(Icons.Default.Mic, "Dictate") }
+                DictationButton(dictation, "Reply to ${a.name}")
                 OutlinedTextField(draft, { draft = it }, Modifier.weight(1f).padding(horizontal = 6.dp).testTag("focus.reply"), maxLines = 5,
                     placeholder = { Text("Reply to ${a.name}…") })
                 Button(enabled = !busy && draft.isNotBlank(), onClick = { send(draft, false) }) { Text(if (busy) "…" else "Send") }

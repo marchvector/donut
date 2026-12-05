@@ -2,15 +2,17 @@ import AVFoundation
 import Observation
 import Speech
 
-/// Live speech-to-text into the compose box. Prefers on-device recognition, so audio of
-/// prompts to agents never leaves the phone when the device supports it.
+/// Live speech-to-text into the compose box, on the device only: audio of prompts to agents
+/// never leaves the phone. Where the device has no on-device recognition for the current
+/// language, dictation is off and says why (no fallback to Apple's servers).
 @MainActor @Observable
 final class Dictation {
     enum State: Equatable { case idle, listening, denied(String), failed(String) }
     private(set) var state: State = .idle
     /// Text recognized in the current utterance (replaced as recognition refines it).
     private(set) var partial = ""
-    private(set) var onDevice = false
+    /// Shown (and the mic disabled) when this device can't recognise speech on the device.
+    static let unavailableMessage = "Dictation needs on-device speech recognition for this language, and this device doesn't have it."
 
     private let engine = AVAudioEngine()
     private var request: SFSpeechAudioBufferRecognitionRequest?
@@ -21,11 +23,18 @@ final class Dictation {
 
     var isListening: Bool { state == .listening }
 
+    /// On-device recognition exists for the current language (the mic is disabled otherwise).
+    var available: Bool { recognizer?.supportsOnDeviceRecognition == true }
+
     func toggle() async { if isListening { stop() } else { await start() } }
 
     func start() async {
         guard await authorized() else { return }
-        guard let recognizer, recognizer.isAvailable else {
+        guard let recognizer, recognizer.supportsOnDeviceRecognition else {
+            state = .failed(Self.unavailableMessage)
+            return
+        }
+        guard recognizer.isAvailable else {
             state = .failed("Speech recognition isn't available right now.")
             return
         }
@@ -37,8 +46,7 @@ final class Dictation {
             let req = SFSpeechAudioBufferRecognitionRequest()
             req.shouldReportPartialResults = true
             req.addsPunctuation = true
-            onDevice = recognizer.supportsOnDeviceRecognition
-            req.requiresOnDeviceRecognition = onDevice
+            req.requiresOnDeviceRecognition = true
             request = req
 
             let input = engine.inputNode

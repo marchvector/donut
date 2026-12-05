@@ -65,7 +65,7 @@ Keep the host up for the whole review window and for later updates.
 > for the host (the app then uses plain SSH).
 >
 > Optional permissions: the camera (scanning a host's enrolment QR code), the microphone and
-> speech recognition (dictation), notifications (alerts when an agent is blocked; they come from
+> speech recognition (dictation, recognised on the device only), notifications (alerts when an agent is blocked; they come from
 > the donut notifier on the user's own server, which sends through our push relay with a fixed
 > "An agent needs you" text and no terminal contents). TODO: run the notifier in relay mode on
 > the demo host if push should fire during review.

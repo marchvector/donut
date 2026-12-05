@@ -9,15 +9,16 @@ feature changes.
 | Path | What |
 |---|---|
 | `listing/ios/en-US/` | fastlane `deliver` layout: name, subtitle, promotional text, description, keywords, release notes, and support/privacy/marketing URLs (TODO placeholders) |
-| `listing/ios/categories.md` | Primary/secondary category suggestion and rationale |
+| `listing/ios/categories.md` | Primary/secondary category and rationale |
 | `listing/android/en-US/` | fastlane `supply` layout: title, short and full description, `changelogs/1.txt` (versionCode 1) |
-| `listing/android/category.md` | Play category suggestion |
+| `listing/android/category.md` | Play category |
 | `compliance/app-privacy.md` | App Store privacy labels, with what the code does with each kind of data |
 | `compliance/play-data-safety.md` | Play Data safety form |
 | `compliance/age-rating.md` | Apple age rating and Play IARC questionnaires |
 | `compliance/export-compliance.md` | Encryption facts and the export classification (non-exempt, mass market 5D992.c) |
 | `compliance/bis-self-classification.md` | Draft of the annual BIS self-classification report (due February 1) |
-| `compliance/review-notes.md` | App Review notes and Play "App access", with demo-host options |
+| `compliance/review-notes.md` | App Review notes and Play "App access", with the demo host |
+| `compliance/anssi-declaration.md` | France: the ANSSI declaration of supply of a cryptology means (draft, technical annex, submitter TODOs) |
 
 ## Character limits
 
@@ -46,22 +47,24 @@ Re-count after edits: `wc -m store/listing/*/en-US/*.txt store/listing/android/e
 | Price | **Free, no in-app purchases**, both stores; no ads | Set in App Store Connect (Pricing: Free) and Play Console (Free; once free, a Play app can't become paid). Copy never mentions a price. |
 | Export compliance | **Non-exempt** encryption, **mass market 5D992.c**, License Exception ENC; annual self-classification report filed anyway | `ITSAppUsesNonExemptEncryption = YES` in `ios/project.yml`; `compliance/export-compliance.md`, `compliance/bis-self-classification.md` |
 | Push for store builds | A **hosted relay** run by the publisher holds the APNs/FCM keys; each host's notifier registers phones' tokens and sends counts and ids only; the relay sends fixed text | `relay/`, `docs/PUSH.md`; privacy forms updated |
+| Speech recognition | **On-device only**, both platforms; no fallback to Apple's servers or a network recognizer. Where on-device recognition is missing for the language (and on Android below 12), the mic is disabled and says why. No audio leaves the device. | `ios/Donut/Compose/Dictation.swift` (`requiresOnDeviceRecognition`), `android/.../OnDeviceDictation.kt`; `compliance/app-privacy.md`, `compliance/play-data-safety.md` |
+| Age rating | Apple: **Yes** to unrestricted web access. Play target audience: **18+ only** | `compliance/age-rating.md` |
+| Categories | iOS: **Developer Tools** primary, **Productivity** secondary. Play: **Tools** | `listing/ios/categories.md`, `listing/android/category.md` |
+| France | **File the ANSSI declaration** of supply; France stays unticked in both consoles until the receipt arrives | `compliance/anssi-declaration.md` |
+| Demo host for review | Option A, `donut-testsshd --demo` in a container; deploy, then fill the address and fingerprint | `tools/testsshd/DEMO.md`, `compliance/review-notes.md` |
 
 The iOS name and subtitle are indexed for search, so `keywords.txt` leaves out their words
 (donut, terminal, agents, SSH, mosh, servers). No third-party trademarks in the keywords.
 
-## What the user must still decide
+## What the user must still decide or do
 
 1. **URLs**: support and privacy policy (both required), marketing (optional). The privacy
    policy is **clearly required** now that a developer-run service touches user data; see
    "Privacy policy must cover" below.
-2. **France**: ship on the French storefront, and if so, file the encryption declaration
-   (`compliance/export-compliance.md`).
-3. **Age rating**: the "unrestricted web access" answer, and Play target audience.
-4. **Demo host for review**: option A, B or C in `compliance/review-notes.md`, then fill its TODOs.
-5. **Categories**: Developer Tools + Productivity (iOS), Tools (Play).
-6. **Speech fallback**: declare Apple's server-side recognition or force on-device
-   (`compliance/app-privacy.md`).
+2. **ANSSI**: fill the submitter TODOs in `compliance/anssi-declaration.md`, file it, and tick
+   France only after the receipt arrives.
+3. **Demo host**: deploy it and fill the address, port and fingerprint in
+   `compliance/review-notes.md`.
 
 ## Privacy policy must cover
 
@@ -77,7 +80,8 @@ say, in plain words:
 - **Who else**: Cloudflare (hosts the relay), Apple (APNs) and Google (FCM, and on Android the
   Firebase and code-scanner SDKs) as service providers. No sale, no sharing, no tracking, no ads.
 - **Everything else** (terminal I/O, files, transcripts, keys, host list) stays on the device or
-  goes only to the user's own servers.
+  goes only to the user's own servers. Dictation audio is recognised on the device and never
+  leaves it.
 - **Contact and deletion requests**: how to reach the publisher (in the store consoles, not this
   repo), and that deletion can be asked for by notifier id (shown in the notifier's log).
 - Self-publishers using direct mode don't go through the relay at all.

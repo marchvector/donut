@@ -53,12 +53,9 @@ fun StartAgentScreen(hub: HubController, host: Host, onStarted: (StartedAgent) -
     var error by remember { mutableStateOf<String?>(null) }
     val selected = templates.firstOrNull { it.name == template }
 
-    val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        if (r.resultCode == Activity.RESULT_OK) {
-            r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { said ->
-                prompt += (if (prompt.isEmpty() || prompt.endsWith(' ') || prompt.endsWith('\n')) "" else " ") + said
-            }
-        }
+    // On-device only: no audio leaves the phone (OnDeviceDictation.kt).
+    val dictation = rememberOnDeviceDictation { said ->
+        prompt += (if (prompt.isEmpty() || prompt.endsWith(' ') || prompt.endsWith('\n')) "" else " ") + said
     }
 
     LaunchedEffect(Unit) {
@@ -129,12 +126,7 @@ fun StartAgentScreen(hub: HubController, host: Host, onStarted: (StartedAgent) -
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("start.name"), label = { Text("Name (optional)") }, singleLine = true)
             OutlinedTextField(prompt, { prompt = it }, Modifier.fillMaxWidth().heightIn(min = 140.dp).testTag("start.prompt"), label = { Text("First prompt") })
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalIconButton(onClick = {
-                    speech.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                        .putExtra(RecognizerIntent.EXTRA_PROMPT, "Dictate the first prompt"))
-                }) { Icon(Icons.Default.Mic, "Dictate") }
+                DictationButton(dictation, "Dictate the first prompt")
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }

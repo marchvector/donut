@@ -69,10 +69,12 @@ struct StartAgentSheet: View {
                     }
                     if case .denied(let why) = dictation.state { Text(why).font(.footnote).foregroundStyle(.orange) }
                     if case .failed(let why) = dictation.state { Text(why).font(.footnote).foregroundStyle(.orange) }
+                    else if !dictation.available { Text(Dictation.unavailableMessage).font(.footnote).foregroundStyle(.orange) }
                     Button { Task { await dictation.toggle() } } label: {
                         Label(dictation.isListening ? "Stop" : "Dictate", systemImage: dictation.isListening ? "stop.circle.fill" : "mic.fill")
                     }
                     .tint(dictation.isListening ? .red : Theme.accent)
+                    .disabled(!dictation.available)
                 } header: { Text("First prompt") }
 
                 if let error {
