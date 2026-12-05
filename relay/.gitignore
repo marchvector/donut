@@ -3,3 +3,5 @@ node_modules/
 .dev.vars
 *.p8
 service-account*.json
+dist/
+relay-store.json

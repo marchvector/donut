@@ -1,5 +1,7 @@
 // The relay's request handling, independent of where it runs: `handle` gets the request and its
-// dependencies (store, senders, limiters, clock), so tests drive it with fakes.
+// dependencies (store, senders, limiters, clock, client address), so the Worker (index.ts: KV,
+// fetch, Workers Rate Limiting) and the Node server (node/: a file store, HTTP/2 for APNs,
+// in-memory limits) share it, and tests drive it with fakes.
 //
 // API (every request signed, see auth.ts; bodies are JSON, at most 4 KiB):
 //   POST   /v1/notifiers                         {"public_key": b64url}  -> 200 {"notifier_id"}
@@ -30,6 +32,9 @@ export interface Deps {
   notifierLimiter?: Limiter;
   enrollLimiter?: Limiter;
   nowSeconds(): number;
+  /** The client's address, for the enrolment limit. Default: Cloudflare's `cf-connecting-ip`
+   * header (the Worker); the Node server passes the socket's address instead. */
+  clientIp?(req: Request): string;
 }
 
 function json(status: number, body: unknown): Response {
@@ -84,7 +89,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
   // Enrolment: the body carries the public key, and the request is signed with it.
   if (path === "/v1/notifiers" && method === "POST") {
-    const ip = req.headers.get("cf-connecting-ip") ?? "unknown";
+    const ip = deps.clientIp ? deps.clientIp(req) : (req.headers.get("cf-connecting-ip") ?? "unknown");
     if (deps.enrollLimiter && !(await deps.enrollLimiter.limit({ key: ip })).success) return json(429, { error: "slow down" });
     const pk = parsePublicKey((parseJson(body) as { public_key?: unknown } | undefined)?.public_key);
     if (!pk) return json(400, { error: "public_key must be a base64url Ed25519 public key" });

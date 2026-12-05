@@ -28,7 +28,7 @@ screen contents never reach the lock screen.
 
 ## Relay mode (store builds)
 
-The publisher runs the relay (`relay/`, a Cloudflare Worker); it holds the APNs key and the
+The publisher runs the relay (`relay/`: a Cloudflare Worker, or the same code as a Node server when APNs needs real HTTP/2); it holds the APNs key and the
 Firebase service account. Set up once per host:
 
 1. Install the notifier (step 3 of direct mode below), then:

@@ -2,7 +2,7 @@
 
 import { handle, type Limiter } from "./relay";
 import { Apns, Fcm } from "./senders";
-import { KvStore } from "./store";
+import { KvStore } from "./kv";
 
 export interface Env {
   TOKENS: KVNamespace;
