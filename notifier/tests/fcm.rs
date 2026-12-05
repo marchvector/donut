@@ -293,7 +293,7 @@ async fn only_unregistered_prunes_a_phone() {
     list.push(dev("ios", "abcd"));
     std::fs::write(&path, serde_json::to_vec(&list).unwrap()).unwrap();
 
-    let mut senders = Senders { apns: None, fcm: Some(Fcm::with_accounts(&g.account("p1"), &[], &g.base).unwrap()) };
+    let mut senders = Senders { relay: None, apns: None, fcm: Some(Fcm::with_accounts(&g.account("p1"), &[], &g.base).unwrap()) };
     let sent = push(&mut senders, &path, &alert(), false).await;
     assert_eq!(sent, 1, "only `ok` accepted it");
 

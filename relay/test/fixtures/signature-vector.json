@@ -1,0 +1,11 @@
+{
+  "seed_hex": "0707070707070707070707070707070707070707070707070707070707070707",
+  "public_key": "6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw",
+  "notifier_id": "fe812c12f3ab4ce6ac5db69ac352f906",
+  "method": "POST",
+  "path": "/v1/notifiers/fe812c12f3ab4ce6ac5db69ac352f906/push",
+  "timestamp": "1700000000",
+  "body": "{\"route\":\"r1\",\"badge\":2,\"address\":\"t1\"}",
+  "signing_string": "donut-relay-v1\nPOST\n/v1/notifiers/fe812c12f3ab4ce6ac5db69ac352f906/push\n1700000000\n1745de7e4646f05b927e1e5d2bead021a0bad5f963bb837186b9e86f585b0bd9",
+  "signature": "Xa17GSOGrN8j6aQMNXUzK18wod68Bqmn1ENfi7k5sf7y34QC8q3S3YwFymRqX-Ve2fda0deZZNo23c0UNsFPBw"
+}

@@ -1,4 +1,5 @@
 //! donut-notifier daemon. Config: ~/.config/donut/notifier.toml; devices: devices.json beside it.
+//! Relay mode (`[relay]`) also keeps relay.key and relay-routes.json there.
 //! Usage: donut-notifier            (run; launchd keeps it alive)
 //!        donut-notifier --test     (send one test push to every device and exit)
 //!        donut-notifier --dry-run  (watch hc and print what would be pushed; needs no config)
@@ -8,6 +9,7 @@ use std::time::{Duration, Instant};
 use donut_notifier::apns::{payload, Apns};
 use donut_notifier::fcm::Fcm;
 use donut_notifier::config::{config_dir, Config};
+use donut_notifier::relay::Relay;
 use donut_notifier::{push, Senders};
 use donut_notifier::watch::{Alert, Watcher};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -36,19 +38,22 @@ async fn main() {
         eprintln!("donut-notifier: bad notifier.toml: {e}");
         std::process::exit(2);
     });
-    if cfg.apns.is_none() && cfg.fcm.is_none() {
-        eprintln!("donut-notifier: no [apns] or [fcm] section; nothing to push to");
+    if cfg.relay.is_none() && cfg.apns.is_none() && cfg.fcm.is_none() {
+        eprintln!("donut-notifier: no [relay], [apns] or [fcm] section; nothing to push to");
         std::process::exit(2);
     }
-    let apns = cfg.apns.as_ref().map(|c| Apns::new(c).unwrap_or_else(|e| {
-        eprintln!("donut-notifier: {e}");
-        std::process::exit(2);
-    }));
-    let fcm = cfg.fcm.as_ref().map(|c| Fcm::new(c).unwrap_or_else(|e| {
-        eprintln!("donut-notifier: {e}");
-        std::process::exit(2);
-    }));
-    let mut senders = Senders { apns, fcm };
+    let mut senders = if let Some(rc) = &cfg.relay {
+        if cfg.apns.is_some() || cfg.fcm.is_some() {
+            eprintln!("donut-notifier: [relay] is set, so [apns] and [fcm] are ignored");
+        }
+        let relay = Relay::new(rc, &dir).unwrap_or_else(|e| fail(e));
+        eprintln!("donut-notifier: relay mode, notifier id {}", relay.notifier_id());
+        Senders { relay: Some(relay), apns: None, fcm: None }
+    } else {
+        let apns = cfg.apns.as_ref().map(|c| Apns::new(c).unwrap_or_else(|e| fail(e.to_string())));
+        let fcm = cfg.fcm.as_ref().map(|c| Fcm::new(c).unwrap_or_else(|e| fail(e.to_string())));
+        Senders { relay: None, apns, fcm }
+    };
     let devices_path = dir.join("devices.json");
 
     if std::env::args().any(|a| a == "--test") {
@@ -137,4 +142,10 @@ async fn dry_run(w: &mut Watcher, primed: &mut bool) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Startup errors: log and exit with 2 (launchd shows it).
+fn fail(e: String) -> ! {
+    eprintln!("donut-notifier: {e}");
+    std::process::exit(2);
 }

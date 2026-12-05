@@ -4,6 +4,9 @@ use serde::Deserialize;
 
 #[derive(Debug, Deserialize, Clone)]
 pub struct Config {
+    /// Relay mode (store builds): push through the publisher's hosted relay. When set, `[apns]`
+    /// and `[fcm]` are ignored and pushes always carry fixed text only.
+    pub relay: Option<RelayConfig>,
     pub apns: Option<ApnsConfig>,
     /// Android phones, through Firebase Cloud Messaging (HTTP v1).
     pub fcm: Option<FcmConfig>,
@@ -14,6 +17,12 @@ pub struct Config {
     /// Minimum seconds between two pushes about the same terminal.
     #[serde(default = "default_quiet")]
     pub quiet_seconds: u64,
+}
+
+#[derive(Debug, Deserialize, Clone)]
+pub struct RelayConfig {
+    /// The relay's base URL (https).
+    pub url: String,
 }
 
 #[derive(Debug, Deserialize, Clone)]
@@ -93,5 +102,12 @@ mod tests {
         assert_eq!(f.service_account, "/sa.json");
         assert_eq!(f.env.get("debug").map(String::as_str), Some("/dev.json"));
         assert!(c.apns.is_none(), "FCM alone is a valid config");
+    }
+
+    #[test]
+    fn relay_section() {
+        let c = super::Config::parse("[relay]\nurl = \"https://push.example.org\"\n").unwrap();
+        assert_eq!(c.relay.unwrap().url, "https://push.example.org");
+        assert!(c.apns.is_none() && c.fcm.is_none(), "the relay alone is a valid config");
     }
 }

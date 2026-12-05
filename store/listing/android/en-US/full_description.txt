@@ -20,7 +20,7 @@ AGENTS, AT A GLANCE
 - Voice mode: replies are read aloud and you answer by voice. Nothing is sent until you say so.
 
 PUSH WHEN AN AGENT IS BLOCKED
-Run the donut notifier on your host and your phone buzzes when an agent needs you. A tap opens that agent's chat on the right host. Notification text can be a fixed "An agent needs you", and terminal contents never reach the notification.
+Run the donut notifier on your host and your phone buzzes when an agent needs you. A tap opens that agent's chat on the right host. The notification says only "An agent needs you": agent names and terminal contents never reach it.
 
 FILES, SHARING AND PORTS
 - Browse, open, edit and save files on your hosts over SFTP, in the app or from any app through the system file picker.

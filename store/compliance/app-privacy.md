@@ -3,12 +3,26 @@
 Draft answers for App Store Connect → App Privacy, from reading the code on this branch.
 Re-check before each submission: a new SDK or endpoint changes the answers.
 
-## Proposed answer: "Data Not Collected"
+## Proposed answer: one data type, for push
 
 Apple counts data as **collected** when it is sent off the device in a way the developer (or a
-third-party partner of the developer) can access. donut has no server, account system, analytics
-or ads SDK, so nothing reaches the developer. What does leave the phone goes to servers the user
-runs themselves, or to Apple's own OS services.
+third-party partner of the developer) can access. donut has no account system, analytics or ads
+SDK. Almost everything that leaves the phone goes to servers the user runs themselves, or to
+Apple's own OS services. The one exception is push: store builds push through the publisher's
+**hosted relay** (`relay/`), so the phone's APNs device token reaches a server the developer
+runs. The app itself never talks to the relay; the user's host registers the token there
+(`docs/PUSH.md`), but the token still ends up with the developer, so declare it:
+
+| App Store Connect | Answer |
+|---|---|
+| Data type | **Identifiers → Device ID** (the APNs device token) (**verify** Apple still treats push tokens as Device ID) |
+| Purpose | **App Functionality** |
+| Linked to the user's identity? | **No**: the relay keeps the token under a random route id and a key fingerprint, with no account, name, email or IP address |
+| Used for tracking? | **No** |
+
+Not declared, with reasoning: the blocked-agent count and terminal address the relay forwards in
+each push are not stored and carry no user content; the notification text is fixed by the relay.
+If the push model changes (direct mode only, or no push), go back to "Data Not Collected".
 
 ## What the code does with data
 
@@ -18,7 +32,7 @@ runs themselves, or to Apple's own OS services.
 | SSH public key | Shown to the user to add to `authorized_keys` on their host. | No | same |
 | Host list (names, addresses, ports, users, pinned host keys) | `UserDefaults` / Keychain on the device. | No | `ios/Donut/Hosts/HostStore.swift` |
 | Terminal I/O, files, agent transcripts, spend figures | Only between the phone and the user's own host, over SSH, mosh (AES-128-OCB3) or SFTP. | No (user's own server; developer has no access) | `core/donut-ssh`, `core/donut-mosh`, `core/donut-sftp` |
-| Push token (APNs), device name, platform, build env | Written to the user's host over SFTP (`~/.config/donut/devices.json`), read by the donut notifier on that host, which sends through APNs. | No (user's own server). See open question 2. | `ios/Donut/Agents/HubController.swift` (`registerDevice`), `docs/PUSH.md` |
+| Push token (APNs), device name, platform, build env | Written to the user's host over SFTP (`~/.config/donut/devices.json`). In relay mode (store builds) the host's notifier registers the **token, platform, env and route id** (not the device name) with the publisher's relay, which stores them until APNs reports the token dead or the host unregisters it, and forwards pushes to APNs. | **Yes: Device ID, App Functionality, not linked, no tracking** (relay mode). No in direct mode. | `ios/Donut/Agents/HubController.swift` (`registerDevice`), `notifier/src/relay.rs`, `relay/`, `docs/PUSH.md` |
 | Microphone audio (dictation, voice mode) | Apple's Speech framework. On-device when `supportsOnDeviceRecognition`; otherwise Apple's servers. The text goes into the terminal or compose field. | Not by the developer. See open question 1. | `ios/Donut/Compose/Dictation.swift` |
 | Text-to-speech (voice mode) | `AVSpeechSynthesizer`, on the device. | No | `ios/Donut/Agents/Speaker.swift` |
 | Camera (enrolment QR) | Frames processed on the device to read the host-key QR. Nothing stored or sent. | No | `ios/Donut/Hosts/QRScanner.swift` |
@@ -27,7 +41,8 @@ runs themselves, or to Apple's own OS services.
 
 Checked and **not present**: analytics, crash reporting, advertising, attribution or tracking SDKs
 (no Firebase on iOS, no Sentry/Crashlytics/Mixpanel etc.); `URLSession` calls to any
-developer-run endpoint; IDFA / App Tracking Transparency; iCloud or CloudKit sync.
+developer-run endpoint from the app (the relay is reached only by the user's host); IDFA / App
+Tracking Transparency; iCloud or CloudKit sync.
 Third-party code is Rust crates (russh, alacritty_terminal, aes/ocb3, tokio, uniffi) compiled
 into the app; none of them phone home.
 
@@ -40,14 +55,11 @@ Tracking: **No.** donut does not link data with third-party data or share it wit
    confirm against Apple's current App Privacy guidance. If declaring, it would be
    "Audio Data → App Functionality, not linked, not tracking". Alternative: force
    `requiresOnDeviceRecognition = true` and drop dictation on devices without it (a code change).
-2. **Push in store builds.** Today the notifier on each host needs the publisher's APNs `.p8`
-   key (`docs/PUSH.md`). That cannot be handed to the public. The planned `relay/` push relay
-   (`docs/PLAN.md`) is empty. If a developer-run relay is added, push tokens (and the route id)
-   **would** reach the developer, and this label must change to declare
-   "Identifiers → Device ID → App Functionality, linked or not as designed". Decide the push
-   model before submitting.
-3. **Privacy policy URL** is required even with "Data Not Collected"
-   (`store/listing/ios/en-US/privacy_url.txt` is a TODO). It can be a short page saying the above.
+2. **Push in store builds: decided, hosted relay.** Declared above. The relay is run by the
+   publisher on Cloudflare Workers and forwards to Apple (APNs); Cloudflare and Apple act as
+   service providers. Re-check this page if the relay ever stores more than the token mapping.
+3. **Privacy policy URL** is required (`store/listing/ios/en-US/privacy_url.txt` is a TODO) and
+   must now cover the relay; see `store/README.md` for what it must say.
 
 ## Related: privacy manifest (code, not App Store Connect)
 

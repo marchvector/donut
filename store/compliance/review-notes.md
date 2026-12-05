@@ -43,9 +43,10 @@ Whichever is chosen, keep the host up for the whole review window and for later 
 >    Wall and the other views. **Company** shows the org chart and token spend.
 >
 > Optional permissions: the camera (scanning a host's enrolment QR code), the microphone and
-> speech recognition (dictation), notifications (alerts when an agent is blocked; these need the
-> notifier on the user's own server and won't fire on the demo host). TODO: confirm whether push
-> works against the demo host.
+> speech recognition (dictation), notifications (alerts when an agent is blocked; they come from
+> the donut notifier on the user's own server, which sends through our push relay with a fixed
+> "An agent needs you" text and no terminal contents). TODO: run the notifier in relay mode on
+> the demo host if push should fire during review.
 >
 > Encryption: SSH and mosh encryption protects the user's own data in transit; see the export
 > compliance answers.
@@ -54,6 +55,10 @@ Whichever is chosen, keep the host up for the whole review window and for later 
 
 Before pasting, walk through these steps on a release build and fix the button names to match
 the app exactly. They are written from the code, not from a run.
+
+Push relay, if asked: the app sends its push token only to the user's own server. The notifier
+there registers it with a relay the publisher runs, which forwards a fixed notification to APNs
+or FCM and stores only the token mapping (`docs/PUSH.md`, `relay/README.md`).
 
 ## Google Play: App access
 

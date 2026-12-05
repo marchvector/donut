@@ -45,14 +45,16 @@ Re-count after edits: `wc -m store/listing/*/en-US/*.txt store/listing/android/e
 | App name | **donut - Terminal & Agents**, both stores (check it is free in each console before creating the app record) | `listing/ios/en-US/name.txt`, `listing/android/en-US/title.txt` |
 | Price | **Free, no in-app purchases**, both stores; no ads | Set in App Store Connect (Pricing: Free) and Play Console (Free; once free, a Play app can't become paid). Copy never mentions a price. |
 | Export compliance | **Non-exempt** encryption, **mass market 5D992.c**, License Exception ENC; annual self-classification report filed anyway | `ITSAppUsesNonExemptEncryption = YES` in `ios/project.yml`; `compliance/export-compliance.md`, `compliance/bis-self-classification.md` |
-| Push for store builds | A **hosted relay** run by the publisher holds the APNs/FCM keys; each host's notifier sends it counts and fixed text only | `relay/` (slice 18), `docs/PUSH.md` |
+| Push for store builds | A **hosted relay** run by the publisher holds the APNs/FCM keys; each host's notifier registers phones' tokens and sends counts and ids only; the relay sends fixed text | `relay/`, `docs/PUSH.md`; privacy forms updated |
 
 The iOS name and subtitle are indexed for search, so `keywords.txt` leaves out their words
 (donut, terminal, agents, SSH, mosh, servers). No third-party trademarks in the keywords.
 
 ## What the user must still decide
 
-1. **URLs**: support and privacy policy (both required), marketing (optional).
+1. **URLs**: support and privacy policy (both required), marketing (optional). The privacy
+   policy is **clearly required** now that a developer-run service touches user data; see
+   "Privacy policy must cover" below.
 2. **France**: ship on the French storefront, and if so, file the encryption declaration
    (`compliance/export-compliance.md`).
 3. **Age rating**: the "unrestricted web access" answer, and Play target audience.
@@ -60,6 +62,25 @@ The iOS name and subtitle are indexed for search, so `keywords.txt` leaves out t
 5. **Categories**: Developer Tools + Productivity (iOS), Tools (Play).
 6. **Speech fallback**: declare Apple's server-side recognition or force on-device
    (`compliance/app-privacy.md`).
+
+## Privacy policy must cover
+
+Both stores require the policy URL; with the relay it can't just say "we collect nothing". It must
+say, in plain words:
+
+- **What the publisher's relay processes**: each phone's push token (APNs device token or FCM
+  registration token), its platform and build env, a random route id per host, and each host
+  notifier's public key. Not names, emails, IP addresses, terminal contents or agent names.
+- **Why**: only to deliver "an agent needs you" notifications the user's own host asks for.
+- **How long**: until the token is reported dead by Apple/Google (e.g. the app is uninstalled),
+  the phone is removed from the host, or the user asks for deletion.
+- **Who else**: Cloudflare (hosts the relay), Apple (APNs) and Google (FCM, and on Android the
+  Firebase and code-scanner SDKs) as service providers. No sale, no sharing, no tracking, no ads.
+- **Everything else** (terminal I/O, files, transcripts, keys, host list) stays on the device or
+  goes only to the user's own servers.
+- **Contact and deletion requests**: how to reach the publisher (in the store consoles, not this
+  repo), and that deletion can be asked for by notifier id (shown in the notifier's log).
+- Self-publishers using direct mode don't go through the relay at all.
 
 ## Code work these drafts found (outside `store/`)
 
