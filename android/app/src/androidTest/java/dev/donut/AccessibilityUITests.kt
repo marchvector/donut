@@ -110,7 +110,7 @@ class AccessibilityUITests : DonutTest() {
         audit("terminal")
         back()
         tapCell("Files")
-        waitText("Upload", 15_000)
+        waitTag("files.screen", 15_000)
         waitFor("Files never listed the sandbox", 15_000) { exists(hasText("notes.txt", substring = true)) || exists(hasText("bytes", substring = true)) }
         audit("files")
         pressBack()

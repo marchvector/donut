@@ -80,11 +80,13 @@ name starts with NAME, or creates one. The raw folder is the name as a slug
 name and the iPhone 6.9" size for the rest. Android profiles resize one emulator, so only one
 emulator is needed. The script resets the display after each profile, and again on exit.
 
-**Current set (2026-12-04):** iPhone 17 Pro Max, iPad Pro 13-inch (M5) and the Android phone
-are committed under `final/`. The Android tablet profiles were shot but left out: at `tablet7`
-the chat screen's top bar draws Back over Changes in the narrow pane, and both tablet sizes
-showed two wifi icons (the script now re-sends the demo state after a display change; not yet
-re-shot). A real tablet AVD would be the better source for those sizes.
+**Current set (2026-12-05):** iPhone 17 Pro Max, iPad Pro 13-inch (M5), and the Android phone,
+`tablet7` and `tablet10` are committed under `final/`. The tablet shots come from the phone AVD
+resized with `wm size` / `wm density` (a real tablet AVD would still be the better source). Two
+fixes made them usable: top bars with several actions (`AdaptiveTopBar`, `AppBar.kt`) move what
+doesn't fit into a ⋮ menu instead of drawing it over Back (the chat in a 7" tablet's narrow pane),
+and the script leaves SystemUI demo mode and enters it again after each display change (every
+re-inflation in demo mode added another wifi icon).
 
 ## What the script does
 

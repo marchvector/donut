@@ -300,10 +300,12 @@ run_android() {
   [ "$demo_prev" = null ] && demo_prev=0
   "$adb" shell settings put global sysui_demo_allowed 1
   demo_on=1
-  # Applied again after a display change: SystemUI re-inflates its status bar, and a tablet
-  # size showed two wifi icons until the demo state was sent again.
+  # Applied again after a display change. SystemUI re-inflates its status bar then, and in demo
+  # mode every re-inflation adds another demo wifi icon (two at one resize, three at two), which
+  # sending the state again doesn't remove: leaving demo mode and entering it afresh does.
   demo_status() {
     local demo="am broadcast -a com.android.systemui.demo -e command"
+    "$adb" shell "$demo exit" >/dev/null
     "$adb" shell "$demo enter" >/dev/null
     "$adb" shell "$demo clock -e hhmm 0941" >/dev/null
     "$adb" shell "$demo battery -e level 100 -e plugged false" >/dev/null

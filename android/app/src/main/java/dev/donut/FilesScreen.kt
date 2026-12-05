@@ -77,13 +77,11 @@ fun FilesScreen(host: Host, onClose: () -> Unit) {
 
     BackHandler { val p = path; if (p != null && p != "/" && p != home) path = pathParent(p) else onClose() }
 
-    Scaffold(topBar = {
-        TopAppBar(title = { Text(path?.substringAfterLast('/')?.ifEmpty { "/" } ?: "Files", maxLines = 1) },
-            navigationIcon = { TextButton(onClick = onClose) { Text("Close") } },
-            actions = {
-                TextButton(onClick = { naming = "new" to null }) { Text("New folder") }
-                TextButton(onClick = { upload.launch("*/*") }) { Text("Upload") }
-            })
+    Scaffold(Modifier.testTag("files.screen"), topBar = {
+        AdaptiveTopBar(title = path?.substringAfterLast('/')?.ifEmpty { "/" } ?: "Files",
+            navigation = BarAction("Close", onClick = onClose),
+            actions = listOf(BarAction("New folder") { naming = "new" to null }, BarAction("Upload") { upload.launch("*/*") }),
+            overflowTag = "files.more")
     }) { pad ->
         LazyColumn(Modifier.padding(pad)) {
             error?.let { item { Text(it, Modifier.padding(16.dp), color = Color.Red) } }
@@ -172,9 +170,10 @@ private fun EditorScreen(files: RemoteFiles, entry: FileEntry, onClose: () -> Un
     }
 
     Scaffold(topBar = {
-        TopAppBar(title = { Text(entry.name + if (text != null && text != original) " •" else "") },
-            navigationIcon = { TextButton(onClick = onClose) { Text("Back") } },
-            actions = { TextButton(enabled = text != null && text != original, onClick = { scope.launch { save(false) } }, modifier = Modifier.testTag("editor.save")) { Text("Save") } })
+        AdaptiveTopBar(title = entry.name + if (text != null && text != original) " •" else "",
+            navigation = BarAction("Back", onClick = onClose),
+            actions = listOf(BarAction("Save", "editor.save", enabled = text != null && text != original) { scope.launch { save(false) } }),
+            overflowTag = "editor.more")
     }) { pad ->
         Box(Modifier.padding(pad).fillMaxSize().padding(8.dp)) {
             val t = text

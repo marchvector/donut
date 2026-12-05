@@ -195,7 +195,8 @@ class StoreScreenshotsUITests : DonutTest() {
     @Test fun testStore06Files() = storeShot("06-files") { look ->
         storeLaunch(look, "files")
         ok {
-            waitText("Upload", 30_000)
+            // The files screen (its Upload button can sit in the ⋮ menu in a tablet's narrow pane).
+            waitTag("files.screen", 30_000)
             // Into the repo: the home folder lists testsshd's own bookkeeping files.
             waitText("quillfern-web", 20_000)
             compose.onAllNodes(hasText("quillfern-web") and hasClickActionOrParent())[0].performClick()

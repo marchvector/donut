@@ -47,11 +47,8 @@ fun ChangesScreen(hub: HubController, address: String, agentName: String, onBack
     }
 
     Scaffold(topBar = {
-        TopAppBar(
-            title = { Text("Changes · $agentName", maxLines = 1) },
-            navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
-            actions = { TextButton(onClick = { reload++ }) { Text("Refresh") } },
-        )
+        AdaptiveTopBar(title = "Changes · $agentName", navigation = BarAction("Back", onClick = onBack),
+            actions = listOf(BarAction("Refresh") { reload++ }))
     }) { pad ->
         LazyColumn(Modifier.padding(pad)) {
             error?.let { e -> item { ListItem(headlineContent = { Text(e) }) } }
@@ -93,11 +90,8 @@ private fun DiffScreen(hub: HubController, file: EditedFile, onBack: () -> Unit)
     val hscroll = rememberScrollState()
 
     Scaffold(topBar = {
-        TopAppBar(
-            title = { Text(file.display.substringAfterLast('/'), maxLines = 1) },
-            navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
-            actions = { TextButton(onClick = { reload++ }) { Text("Refresh") } },
-        )
+        AdaptiveTopBar(title = file.display.substringAfterLast('/'), navigation = BarAction("Back", onClick = onBack),
+            actions = listOf(BarAction("Refresh") { reload++ }))
     }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize()) {
             error?.let { e -> item { ListItem(headlineContent = { Text(e) }) } }

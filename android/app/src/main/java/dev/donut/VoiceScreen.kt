@@ -230,9 +230,8 @@ fun VoiceScreen(host: Host, hub: HubController, agent: AgentRow, onPin: (String)
     }
 
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Voice · ${agent.name}", maxLines = 1) },
-            navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
-            actions = { TextButton(onClick = { speaker.stop() }) { Text("Quiet") } })
+        AdaptiveTopBar(title = "Voice · ${agent.name}", navigation = BarAction("Back", onClick = onBack),
+            actions = listOf(BarAction("Quiet") { speaker.stop() }))
     }) { pad ->
         Column(Modifier.padding(pad).padding(16.dp).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {

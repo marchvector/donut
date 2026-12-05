@@ -75,18 +75,17 @@ fun ChatScreen(host: Host, hub: HubController, address: String, onOpen: (command
     Scaffold(
         Modifier.testTag("chat.screen"),
         topBar = {
-            TopAppBar(
-                title = { Text(agent?.name ?: address, maxLines = 1) },
-                navigationIcon = { TextButton(onClick = onBack, Modifier.testTag("chat.back")) { Text("Back") } },
-                actions = {
+            AdaptiveTopBar(
+                title = agent?.name ?: address,
+                navigation = BarAction("Back", "chat.back", onClick = onBack),
+                actions = buildList {
                     if (agent != null) {
-                        TextButton(onClick = { changes = true }, Modifier.testTag("chat.changes")) { Text("Changes") }
-                        TextButton(onClick = { voice = true }, Modifier.testTag("chat.voice")) { Text("Voice") }
+                        add(BarAction("Changes", "chat.changes") { changes = true })
+                        add(BarAction("Voice", "chat.voice") { voice = true })
                     }
-                    if (isLive) TextButton(onClick = { onOpen(hub.attachCommand(address)) }, Modifier.testTag("chat.terminal")) {
-                        Text("Terminal")
-                    }
+                    if (isLive) add(BarAction("Terminal", "chat.terminal") { onOpen(hub.attachCommand(address)) })
                 },
+                overflowTag = "chat.more",
             )
         },
         bottomBar = {

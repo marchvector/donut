@@ -271,7 +271,7 @@ class SnapshotUITests : DonutTest() {
     }
 
     @Test fun testSnapshotFiles() = snapshot("files") {
-        fromHost("Files") { exists(hasText("Upload")) } && run { Thread.sleep(1_500); true }
+        fromHost("Files") { exists(hasTestTag("files.screen")) } && run { Thread.sleep(1_500); true }
     }
 
     @Test fun testSnapshotCompany() = snapshot("company") {
