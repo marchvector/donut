@@ -170,6 +170,14 @@ class SnapshotUITests : DonutTest() {
         var last: SnapshotDiff.Image? = null
         var shot: SnapshotDiff.Image? = null
         val exact = SnapshotDiff.Options(channelTolerance = 0, maxDifferingFraction = 0.0)
+        // Gboard answers a font-scale change with its own "Keyboard font size updated [OK]" bar,
+        // which pushes the key bar up and stays until dismissed: the system's, not the app's, so
+        // dismiss it as a person would before the shot (it showed in some goldens and not others).
+        runCatching {
+            androidx.test.uiautomator.UiDevice.getInstance(instrumentation)
+                .findObject(androidx.test.uiautomator.By.pkg(java.util.regex.Pattern.compile("com\\.google\\.android\\.inputmethod.*")).text("OK"))
+                ?.click()
+        }
         for (i in 0 until 8) {
             compose.waitForIdle()
             Thread.sleep(600)
@@ -247,8 +255,19 @@ class SnapshotUITests : DonutTest() {
     @Test fun testSnapshotTerminal() = snapshot("terminal") {
         fromHost("Shell") {
             val t = terminalText() ?: ""
-            t.contains("donut mosh ok") || t.contains("R".repeat(40))
-        } && run { settleTerminal(); true }
+            // hostile's resize hook floods the screen with R: whole rows of it, however many
+            // columns the font scale leaves (at 2.0 a row is shorter than 40).
+            t.contains("donut mosh ok") || t.lines().any { l -> l.trimEnd().length >= 10 && l.trimEnd().all { it == 'R' } }
+        } && run {
+            settleTerminal()
+            // The cursor is drawn brighter while the terminal has focus: focused in every shot
+            // (hostile's resize flood left it unfocused in some runs and not others).
+            activity!!.onActivity { a -> findTerminal(a.window.decorView)?.requestFocus() }
+            waitFor("the terminal never took focus", 10_000) {
+                var f = false; activity!!.onActivity { a -> f = findTerminal(a.window.decorView)?.isFocused == true }; f
+            }
+            true
+        }
     }
 
     @Test fun testSnapshotFiles() = snapshot("files") {
@@ -277,5 +296,8 @@ class SnapshotUITests : DonutTest() {
 
     @Test fun testSnapshotKanban() = snapshot("kanban") { layout("Kanban") { exists(hasTestTag("layout-board")) } }
 
-    @Test fun testSnapshotWall() = snapshot("wall") { layout("Wall") { exists(hasTestTag("wall")) } }
+    // Every card's screen read ("…" is a card still loading: a golden once caught one mid-read).
+    @Test fun testSnapshotWall() = snapshot("wall") {
+        layout("Wall") { exists(hasTestTag("wall")) && compose.onAllNodes(hasText("…"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
+    }
 }

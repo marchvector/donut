@@ -50,7 +50,12 @@ class ShareActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // donut is always dark: keep the system bars' icons light whatever the system theme,
+        // or the clock and battery vanish on the dark background in light mode.
+        enableEdgeToEdge(
+            statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         lock = AppLock(this)
         lock.forceSecure = TestHooks.testLocked(intent)
         lock.bypass = TestHooks.noLock(intent)

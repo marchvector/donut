@@ -230,7 +230,7 @@ abstract class DonutTest {
         return out
     }
 
-    private fun findTerminal(v: View): TerminalGridView? {
+    fun findTerminal(v: View): TerminalGridView? {
         if (v is TerminalGridView && v.isShown) return v
         if (v is ViewGroup) for (i in 0 until v.childCount) findTerminal(v.getChildAt(i))?.let { return it }
         return null

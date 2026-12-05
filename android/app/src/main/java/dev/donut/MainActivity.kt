@@ -159,7 +159,12 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // donut is always dark: keep the system bars' icons light whatever the system theme,
+        // or the clock and battery vanish on the dark background in light mode.
+        enableEdgeToEdge(
+            statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         store = HostStore(applicationContext, TestHooks.seedHosts(intent))
         // A recreated activity (a configuration change) has already taken its launch intent's chat.
         if (savedInstanceState == null) pendingChat = ChatRoute.from(intent, store.hosts)
