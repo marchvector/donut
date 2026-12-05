@@ -35,6 +35,8 @@
 	<string>group.com.marchvector.donut</string>
 	<key>DonutKeychainGroup</key>
 	<string>$(AppIdentifierPrefix)com.marchvector.donut.shared</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>donut scans your host's enrolment QR to pin its SSH host key.</string>
 	<key>NSFaceIDUsageDescription</key>
@@ -43,15 +45,15 @@
 	<string>donut listens while you dictate a message for the terminal.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>donut turns your dictation into text, on the device when it can.</string>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>remote-notification</string>
-	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<true/>
 	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UIStatusBarStyle</key>

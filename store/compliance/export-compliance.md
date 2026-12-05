@@ -1,8 +1,13 @@
 # Export compliance (encryption)
 
-**Status: needs the user's decision.** This page lists the facts and the questions; it does not
-choose an answer. Encryption export rules are legal requirements. If unsure, ask someone qualified
-before submitting.
+**Status: decided.** donut declares **non-exempt encryption** and relies on the **mass-market**
+classification: ECCN **5D992.c**, License Exception **ENC**, mass market (§740.17(b)(1) of the
+EAR). `ITSAppUsesNonExemptEncryption = YES` is set in `ios/project.yml` (and so in the generated
+`ios/Donut/Info.plist`). The annual self-classification report is drafted in
+[`bis-self-classification.md`](bis-self-classification.md).
+
+This is the publisher's own classification, not legal advice. Lines marked **verify** are ones the
+drafter was not sure of; check them (or ask someone qualified) before the first submission.
 
 ## What encryption donut contains
 
@@ -17,44 +22,62 @@ donut implements encryption itself, in the Rust core, in addition to anything th
 | Port forwards | Inside the SSH channel | `russh` |
 
 All algorithms are standard and published (none proprietary). The encryption protects the
-user's own data in transit to the user's own servers. It is the app's main purpose, not only
-authentication.
+user's own data in transit to the user's own servers; it is a main function of the app, not only
+authentication, which is why the authentication-only exemption does not apply.
 
-## App Store Connect questions
+## Why mass market (5D992.c)
 
-Apple asks, per build (or once via `ITSAppUsesNonExemptEncryption` in Info.plist):
+The §740.17(b)(1) / Category 5 Part 2 Note 3 criteria, as they apply here:
 
-1. *Does your app use encryption?* Yes.
-2. *Does it qualify for any of the exemptions?* Apple's listed exemptions include encryption
-   used only for authentication, only within Apple's OS, or only to protect copyright. donut's
-   SSH/mosh encryption is implemented in the app and protects data in transit, so the
-   authentication-only and OS-only exemptions **appear not to apply**. Whether a
-   mass-market classification is the right path is the decision below.
-3. *Does your app implement standard encryption algorithms instead of, or in addition to, the
-   OS's?* Yes (russh, aes/ocb3).
-4. France: availability on the French storefront can require an encryption declaration with
-   French authorities. Decide whether to ship there or file it.
+| Criterion | donut |
+|---|---|
+| Generally available to the public, sold from stock at retail (incl. app stores) | Yes: free on the App Store and Google Play to anyone |
+| Cryptographic functionality cannot easily be changed by the user | Yes: fixed algorithms in the shipped binary |
+| Installable by the user without substantial support from the supplier | Yes |
+| Details available to the government on request | Yes (this page; the source is public) |
+| Not a component, toolkit, library or chipset for others to build on | Yes: a finished consumer app (**verify** this keeps it out of the §740.17(b)(1) items that still need a report, see below) |
 
-`ITSAppUsesNonExemptEncryption` is **not set** in `ios/Donut/Info.plist` today, so App Store
-Connect will ask on every upload. Setting it is part of the decision.
+## App Store Connect answers
 
-## US export classification (EAR), for the user to confirm
+With `ITSAppUsesNonExemptEncryption = YES`, App Store Connect asks for export documentation once
+per app rather than per build:
 
-Facts that usually matter, not a ruling:
-- Consumer apps with standard encryption are commonly classified as **mass market (5D992.c)**
-  under License Exception ENC §740.17(b)(1).
-- Since BIS's March 2021 rule, an annual **self-classification report** is generally no longer
-  required for most mass-market items; it remains for some categories (for example components
-  and toolkits). Confirm which applies to donut.
-- donut's source is public. Publicly available encryption source code has its own treatment
-  under the EAR (§734.3(b)(3), §742.15(b)); whether that covers the distributed store binary is
-  for the user to confirm.
-- Google Play has no export questionnaire, but the same US rules apply to distribution there.
+1. *Does your app use encryption?* **Yes.**
+2. *Does it qualify for any exemption in Category 5 Part 2?* **No** (it implements SSH and mosh
+   encryption itself).
+3. *Does it implement standard algorithms instead of, or in addition to, the OS's?* **Yes**
+   (russh, aes/ocb3).
+4. *Mass market / ENC*: classified **5D992.c**, mass market under License Exception ENC. Apple may
+   ask for the year-end self-classification report or a CCATS; the self-classification report is
+   what applies to mass market (**verify** the current wording of the App Store Connect form; it
+   changes).
+5. **France**: distribution on the French storefront can require an encryption declaration with
+   ANSSI. Still open: see `store/README.md` (**verify**).
 
-## Decisions for the user
+Google Play has no export questionnaire, but the same US rules cover distribution there; the same
+classification applies to the Android build.
 
-- [ ] Exempt or not, and the matching `ITSAppUsesNonExemptEncryption` value.
-- [ ] Whether an annual self-classification report (or any BIS filing) is needed.
-- [ ] Ship on the French storefront, and if so, file the declaration.
-- [ ] Keep a short record of the classification (who decided, when, on what basis) outside this
-      public repo.
+## The annual self-classification report
+
+- **What**: one row per product, in the CSV format of Supplement No. 8 to Part 742. Draft:
+  [`bis-self-classification.md`](bis-self-classification.md).
+- **When**: by **February 1** each year, covering items first exported in the **previous calendar
+  year** (January 1 to December 31). donut's first report is due February 1 of the year after its
+  first store release. No report for a year in which nothing new (and no changed item) was
+  exported (**verify**).
+- **To**: email the CSV to BIS at `crypt-supp8@bis.doc.gov` and to the ENC Encryption Request
+  Coordinator at `enc@nsa.gov` (**verify** both addresses against §740.17(e)(3) before sending).
+- **Whether it is required**: BIS's March 2021 rule removed the self-classification report for
+  most mass-market items, keeping it for some (for example components, chipsets, libraries and
+  toolkits). A finished consumer app likely no longer needs it (**verify**). The decision is to
+  file it anyway: it costs one email a year and leaves a record.
+
+## Public source code
+
+donut's source is public. Publicly available encryption source code has its own treatment under
+the EAR (§734.3(b)(3), §742.15(b)); the distributed store binary is classified as above regardless.
+
+## Keep outside this repo
+
+A short record of the classification (who decided, when, on what basis, and each report as sent),
+with the publisher's legal entity details. This repo is public.

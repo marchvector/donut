@@ -1,1 +1,1 @@
-Terminal and agent dashboard
+SSH and mosh, for your servers

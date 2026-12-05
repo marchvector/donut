@@ -14,7 +14,11 @@ targets:
     type: application
     platform: iOS
     sources:
-      - Donut
+      - path: Donut
+        excludes: ["PrivacyInfo.xcprivacy"]
+      # The privacy manifest (required-reason APIs; no tracking, no collected data).
+      - path: Donut/PrivacyInfo.xcprivacy
+        buildPhase: resources
       - path: Generated/DonutCore.swift
     dependencies:
       - framework: Generated/DonutCore.xcframework
@@ -34,19 +38,29 @@ targets:
         DonutAppGroup: group.com.marchvector.donut
         DonutKeychainGroup: $(AppIdentifierPrefix)com.marchvector.donut.shared
         UIBackgroundModes: [remote-notification]
+        # Export compliance: non-exempt (SSH/mosh encryption in the app), classified mass market
+        # 5D992.c under License Exception ENC (store/compliance/export-compliance.md).
+        ITSAppUsesNonExemptEncryption: true
         CFBundleURLTypes:
           - CFBundleURLName: com.marchvector.donut
             CFBundleURLSchemes: [donut]
     entitlements:
       path: Donut/Donut.entitlements
       properties:
-        aps-environment: development
+        # development for Debug (Xcode installs), production for Release (TestFlight, App Store):
+        # DONUT_APS_ENVIRONMENT below, expanded by Xcode when it signs.
+        aps-environment: $(DONUT_APS_ENVIRONMENT)
         com.apple.security.application-groups: [group.com.marchvector.donut]
         keychain-access-groups: [$(AppIdentifierPrefix)com.marchvector.donut.shared]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.marchvector.donut
         OTHER_LDFLAGS: ["-lc++"]
+      configs:
+        Debug:
+          DONUT_APS_ENVIRONMENT: development
+        Release:
+          DONUT_APS_ENVIRONMENT: production
   DonutUITests:
     type: bundle.ui-testing
     platform: iOS

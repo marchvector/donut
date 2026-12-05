@@ -51,9 +51,16 @@ Tracking: **No.** donut does not link data with third-party data or share it wit
 
 ## Related: privacy manifest (code, not App Store Connect)
 
-The iOS target has **no `PrivacyInfo.xcprivacy`**. Apple requires one declaring
-required-reason APIs. The app uses `UserDefaults` (`@AppStorage` and `UserDefaults.standard` in
-several files), so at least `NSPrivacyAccessedAPICategoryUserDefaults` with reason `CA92.1` is
-needed, plus a check of the Rust static library and any file-timestamp or boot-time APIs.
-`NSPrivacyTracking = false`, `NSPrivacyCollectedDataTypes` empty if the answer above holds.
-TODO: add it in a code PR (outside `store/`).
+`ios/Donut/PrivacyInfo.xcprivacy` (a resource of the Donut target in `ios/project.yml`) declares
+`NSPrivacyTracking = false`, no tracking domains, no collected data types, and these
+required-reason APIs:
+
+| Category | Reason | Why |
+|---|---|---|
+| `NSPrivacyAccessedAPICategoryUserDefaults` | `CA92.1` | Settings and the host list, read and written only by the app (`@AppStorage`, `UserDefaults.standard`) |
+| `NSPrivacyAccessedAPICategorySystemBootTime` | `35F9.1` | Elapsed-time measurement inside the app (Rust `Instant`, tokio timers) |
+| `NSPrivacyAccessedAPICategoryFileTimestamp` | `C617.1` | `stat`/`fstat`/`lstat` from the Rust core and std on files in the app's own container |
+
+Disk-space symbols (`fstatfs`, `fstatvfs`) appear in the Rust static library only as unused
+`rustix` wrappers; re-check a Release archive before each submission (`store/README.md`). If the
+privacy-label answer above changes, `NSPrivacyCollectedDataTypes` must change with it.
