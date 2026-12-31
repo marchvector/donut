@@ -172,7 +172,7 @@ async fn start(allowed: PublicKey) -> (u16, String) {
 }
 
 fn target(port: u16, pin: Option<String>) -> Target {
-    Target { host: "127.0.0.1".into(), port, user: "tyler".into(), host_key_pin: pin }
+    Target { host: "127.0.0.1".into(), port, user: "dev".into(), host_key_pin: pin }
 }
 
 async fn recv_text(pty: &donut_ssh::Pty, want: &str) -> String {

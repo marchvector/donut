@@ -9,7 +9,7 @@ extension DonutUITests {
     func relaunchWithHosts(_ hosts: [(String, (port: Int, pin: String?), Bool)]) {
         let rows = hosts.enumerated().map { i, h -> String in
             let pin = h.2 ? h.1.pin.map { #""\#($0)""# } ?? "null" : "null"
-            return #"{"id":"00000000-0000-4000-8000-00000000000\#(i)","name":"\#(h.0)","host":"127.0.0.1","port":\#(h.1.port),"user":"tyler","pin":\#(pin),"useMosh":true}"#
+            return #"{"id":"00000000-0000-4000-8000-00000000000\#(i)","name":"\#(h.0)","host":"127.0.0.1","port":\#(h.1.port),"user":"dev","pin":\#(pin),"useMosh":true}"#
         }
         relaunch(environment: ["DONUT_SEED_HOSTS": "[" + rows.joined(separator: ",") + "]"])
     }
@@ -63,9 +63,9 @@ extension DonutUITests {
         fill("Name", "second box")
         fill("Host (MagicDNS or IP)", "127.0.0.1")
         fill("Port", "\(second.port)", replace: true)
-        fill("User", "tyler")
+        fill("User", "dev")
         app.buttons["Save"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["tyler@127.0.0.1:\(second.port)"].waitForExistence(timeout: 5), "the new host isn't listed")
+        XCTAssertTrue(app.staticTexts["dev@127.0.0.1:\(second.port)"].waitForExistence(timeout: 5), "the new host isn't listed")
 
         // Added: saved to disk.
         relaunchFromSaved()

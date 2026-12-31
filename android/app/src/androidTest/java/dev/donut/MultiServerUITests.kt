@@ -33,10 +33,10 @@ class MultiServerUITests : DonutTest() {
         compose.onNodeWithTag("host.name").performTextInput("second box")
         compose.onNodeWithTag("host.host").performTextInput(serverHost)
         compose.onNodeWithTag("host.port").performTextReplacement("${second.port}")
-        compose.onNodeWithTag("host.user").performTextInput("tyler")
+        compose.onNodeWithTag("host.user").performTextInput("dev")
         compose.onNodeWithTag("host.save").performClick()
         waitText("second box", 5_000)
-        waitText("tyler@$serverHost:${second.port}", 5_000)
+        waitText("dev@$serverHost:${second.port}", 5_000)
 
         // First connection: the fingerprint to compare, then trust → live.
         openHost("second box")

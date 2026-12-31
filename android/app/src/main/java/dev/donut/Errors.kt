@@ -5,8 +5,8 @@ import uniffi.donut_ffi.EnrolException
 
 /**
  * An error as a person should read it (mirrors iOS TerminalController.describe). UniFFI's Kotlin
- * exceptions have debug messages ("user=tyler", "detail=can't reach…", "expected=…, got=…"), so
- * `e.message` must never reach the screen: the host screen said "user=tyler" for a refused key.
+ * exceptions have debug messages ("user=dev", "detail=can't reach…", "expected=…, got=…"), so
+ * `e.message` must never reach the screen: the host screen said "user=dev" for a refused key.
  */
 fun describe(e: Throwable): String = when (e) {
     is DonutException.AuthRejected -> "The host refused this phone's key for ${e.user}. Add it to ~/.ssh/authorized_keys."

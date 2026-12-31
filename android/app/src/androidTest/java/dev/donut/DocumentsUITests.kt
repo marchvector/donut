@@ -73,7 +73,7 @@ class DocumentsUITests : DonutTest() {
 
     /** Work on the host directly, over a connection of its own (the provider's isn't trusted to check itself). */
     private fun <T> sftp(block: suspend (RemoteFiles, String) -> T): T = runBlocking(Dispatchers.IO) {
-        val s = SshSession.connect(HostTarget(serverHost, port.toUShort(), "tyler", pin), KeystoreSigner.loadOrCreate())
+        val s = SshSession.connect(HostTarget(serverHost, port.toUShort(), "dev", pin), KeystoreSigner.loadOrCreate())
         try {
             val f = s.openFiles()
             block(f, f.home().trimEnd('/'))

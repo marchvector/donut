@@ -40,8 +40,8 @@ for (file, savedMosh, savedCore) in formats {
     check(store.hosts.count == 2, "\(file): both saved hosts load (got \(store.hosts.count))")
     guard store.hosts.count == 2 else { continue }
     let (x, y) = (store.hosts[0], store.hosts[1])
-    check(x.id == a && x.name == "studio mac" && x.host == "studio.tail1234.ts.net" && x.port == 22 && x.user == "tyler"
-          && x.home == "/Users/tyler" && x.pin == pin && x.startCommand == "hc" && x.useMosh,
+    check(x.id == a && x.name == "studio mac" && x.host == "studio.tail1234.ts.net" && x.port == 22 && x.user == "dev"
+          && x.home == "/Users/dev" && x.pin == pin && x.startCommand == "hc" && x.useMosh,
           "\(file): every field of a full host survives: \(x)")
     check(x.coreId == (savedCore ? "core-7f3a" : nil), "\(file): coreId \(x.coreId ?? "nil")")
     check(y.id == b && y.name == "pi" && y.host == "10.0.0.7" && y.port == 2222 && y.user == "pi"
@@ -102,7 +102,7 @@ do {
     let (d, cleanup) = scratchDefaults("push")
     defer { cleanup() }
     let store = HostStore(defaults: d)
-    store.hosts = [Host(id: a, name: "studio", host: "studio", user: "tyler", pin: pin), Host(id: b, name: "pi", host: "pi", user: "pi")]
+    store.hosts = [Host(id: a, name: "studio", host: "studio", user: "dev", pin: pin), Host(id: b, name: "pi", host: "pi", user: "pi")]
     let t = pushTarget(tap(a.uuidString, "t3"), hosts: store.hosts)
     check(t?.host == a && t?.address == "t3", "a tap opens the pinned host's agent")
     check(pushTarget(tap(a.uuidString.lowercased(), "lab-box/t9"), hosts: store.hosts)?.address == "lab-box/t9", "a remote agent's address")

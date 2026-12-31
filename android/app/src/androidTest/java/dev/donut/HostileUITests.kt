@@ -164,7 +164,7 @@ class HostileUITests : DonutTest() {
     @Test fun testInHostileSymlinkSwapDuringSaveKeepsTheLinkTargetSafe() {
         val sb = sandbox ?: return fail("needs donutSandbox (run via scripts/android-ui-tests.sh)")
         val port = arg("donutPort")!!.toInt()
-        val target = Host(name = hostName, host = serverHost, port = port, user = "tyler", pin = arg("donutPin")).target
+        val target = Host(name = hostName, host = serverHost, port = port, user = "dev", pin = arg("donutPin")).target
         val ssh = kotlinx.coroutines.runBlocking { uniffi.donut_ffi.SshSession.connect(target, KeystoreSigner.loadOrCreate()) }
         try {
             val f = kotlinx.coroutines.runBlocking { ssh.openFiles() }
@@ -220,7 +220,7 @@ class HostileUITests : DonutTest() {
     @Test fun testInHostileRetargetedSaveShowsTheNewTargetCleanAndBounded() {
         val sb = sandbox ?: return fail("needs donutSandbox (run via scripts/android-ui-tests.sh)")
         val port = arg("donutPort")!!.toInt()
-        val target = Host(name = hostName, host = serverHost, port = port, user = "tyler", pin = arg("donutPin")).target
+        val target = Host(name = hostName, host = serverHost, port = port, user = "dev", pin = arg("donutPin")).target
         val ssh = kotlinx.coroutines.runBlocking { uniffi.donut_ffi.SshSession.connect(target, KeystoreSigner.loadOrCreate()) }
         try {
             val f = kotlinx.coroutines.runBlocking { ssh.openFiles() }

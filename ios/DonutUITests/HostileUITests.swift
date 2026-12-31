@@ -108,7 +108,7 @@ extension DonutUITests {
         relaunch(["DONUT_QR_PASTE": "1"])
         let port = ProcessInfo.processInfo.environment["DONUT_TEST_PORT"] ?? "0"
         func code(_ pin: String) -> String {
-            #"{"kind":"herdr-mobile-enrol","v":1,"host":"127.0.0.1","port":\#(port),"user":"tyler","home":"/Users/tyler","pin":"\#(pin)"}"#
+            #"{"kind":"herdr-mobile-enrol","v":1,"host":"127.0.0.1","port":\#(port),"user":"dev","home":"/Users/dev","pin":"\#(pin)"}"#
         }
         func scan(_ text: String) {
             app.navigationBars["donut"].buttons["Add"].tap()

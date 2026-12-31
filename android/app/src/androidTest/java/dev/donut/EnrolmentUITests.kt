@@ -31,7 +31,7 @@ class EnrolmentUITests : DonutTest() {
     }
 
     private fun code(pin: String, v: String = "1", host: String = serverHost) =
-        """{"kind":"herdr-mobile-enrol","v":$v,"host":"$host","port":$port,"user":"tyler","home":"/Users/tyler/","pin":"$pin"}"""
+        """{"kind":"herdr-mobile-enrol","v":$v,"host":"$host","port":$port,"user":"dev","home":"/Users/dev/","pin":"$pin"}"""
 
     private fun scan(text: String) {
         tapTag("hosts.scan")
@@ -64,7 +64,7 @@ class EnrolmentUITests : DonutTest() {
         assertEquals("the pin isn't shown to compare", pin, textsOf(hasTestTag("host.pin")).joinToString("").trim())
         assertEquals(serverHost, editableText("host.host"))
         assertEquals(port.toString(), editableText("host.port"))
-        assertEquals("tyler", editableText("host.user"))
+        assertEquals("dev", editableText("host.user"))
         // Cancel saves nothing.
         tapCell("Cancel")
         waitGone(hasTestTag("host.save"), "Cancel left the editor up")
@@ -123,9 +123,9 @@ class EnrolmentUITests : DonutTest() {
             "[1,2,3]",
             code(pin).replace("\"kind\"", "\"extra\":1,\"kind\""),
             code(pin, host = "-oProxyCommand=evil"),
-            code(pin).replace("/Users/tyler/", "/Users/../root"),
+            code(pin).replace("/Users/dev/", "/Users/../root"),
             code(pin).replace("\"port\":$port", "\"port\":70000"),
-            code(pin).replace("\"user\":\"tyler\"", "\"user\":\"tyler;rm\""),
+            code(pin).replace("\"user\":\"dev\"", "\"user\":\"dev;rm\""),
             "{" + "\"a\":1,".repeat(300) + "}",
         )
         for (c in cases) {

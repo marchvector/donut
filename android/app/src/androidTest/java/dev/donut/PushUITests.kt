@@ -227,7 +227,7 @@ class PushUITests : DonutTest() {
         openHost()
         assertHubLive()
         val target = Host(id = hostId, name = hostName, host = serverHost, port = args.getString("donutPort")!!.toInt(),
-            user = "tyler", pin = args.getString("donutPin")).target
+            user = "dev", pin = args.getString("donutPin")).target
         var devices = "(unread)"
         waitFor("devices.json never listed the token", 20_000, { "; devices.json: $devices" }) {
             devices = runBlocking {

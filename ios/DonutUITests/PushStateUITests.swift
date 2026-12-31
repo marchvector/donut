@@ -25,7 +25,7 @@ extension DonutUITests {
         let gone = "0D5E1A52-7C3B-4E8B-9A11-2B7F3C4D5E6F"
         let seed = app.launchEnvironment["DONUT_SEED_HOSTS"]!
         // First the host is saved, alongside the testsshd one...
-        let withOld = seed.replacingOccurrences(of: "}]", with: #"},{"id":"\#(gone)","name":"old mac","host":"127.0.0.1","port":1,"user":"tyler","pin":"SHA256:gone"}]"#)
+        let withOld = seed.replacingOccurrences(of: "}]", with: #"},{"id":"\#(gone)","name":"old mac","host":"127.0.0.1","port":1,"user":"dev","pin":"SHA256:gone"}]"#)
         relaunch(environment: ["DONUT_SEED_HOSTS": withOld])
         XCTAssertTrue(app.staticTexts["old mac"].waitForExistence(timeout: 10))
         // ...then it's deleted, and its notifier's push is tapped.

@@ -94,7 +94,7 @@ abstract class DonutTest {
     @After fun tearDown() { activity?.close(); activity = null }
 
     fun hostJson(name: String = hostName, port: Int, pin: String?, useMosh: Boolean = true, id: String = hostId, host: String = serverHost) =
-        JSONObject().put("id", id).put("name", name).put("host", host).put("port", port).put("user", "tyler")
+        JSONObject().put("id", id).put("name", name).put("host", host).put("port", port).put("user", "dev")
             .put("pin", pin ?: JSONObject.NULL).put("useMosh", useMosh)
 
     /** The one saved host the app starts with ("testsshd (dev)", so openHost finds it). */
