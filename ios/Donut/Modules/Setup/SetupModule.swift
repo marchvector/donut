@@ -146,7 +146,9 @@ struct SetupFlowView: View {
                 }
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .textContentType(i.kind == .secret ? .password : nil)
+                // Not `.password`: that offers to save the token in the phone's keychain (and to
+                // fill in a saved password, which would then be sent to the host).
+                .textContentType(i.kind == .secret ? .oneTimeCode : nil)
                 .font(Theme.mono)
                 .textFieldStyle(.roundedBorder)
                 .disabled(run.isRunning)
