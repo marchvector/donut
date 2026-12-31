@@ -70,7 +70,13 @@ extension DonutUITests {
         commit.tap()
         // Asked first: cancelling commits nothing.
         XCTAssertTrue(app.staticTexts["Commit all 3 changes?"].waitForExistence(timeout: 5), "no confirmation")
-        app.buttons["Cancel"].firstMatch.tap()
+        // iOS 26 on shows the confirm as a popover with no Cancel: a tap outside cancels.
+        let cancel = app.buttons["Cancel"].firstMatch
+        let outside = app.otherElements["PopoverDismissRegion"].firstMatch
+        if cancel.exists { cancel.tap() } else if outside.exists { outside.tap() } else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() // between it and the keyboard
+        }
+        XCTAssertTrue(app.staticTexts["Commit all 3 changes?"].waitForNonExistence(timeout: 5), "the confirm stays up")
         XCTAssertFalse(any("changes.result").exists)
         commit.tap()
         let confirm = app.buttons["Commit 3 files"].firstMatch

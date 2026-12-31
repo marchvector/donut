@@ -66,6 +66,7 @@ struct ChangesModule: View {
         } else if let s = status {
             if let p = s.problem {
                 Label(p, systemImage: "info.circle").font(.footnote).foregroundStyle(Theme.dim)
+                    .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("changes.problem")
             } else {
                 summary(s)
@@ -161,6 +162,7 @@ struct ChangesModule: View {
                 Label(o.ok ? "Committed \(o.hash ?? "")" : "Commit failed", systemImage: o.ok ? "checkmark.seal" : "xmark.octagon")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(o.ok ? Color.green : Theme.danger)
+                    .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("changes.result")
                 if !o.output.isEmpty {
                     Text(o.output).font(Theme.monoSmall).foregroundStyle(Theme.dim).textSelection(.enabled)
