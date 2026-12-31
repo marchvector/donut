@@ -68,14 +68,16 @@ class ModulesUITests : DonutTest() {
         waitTag("module.hint.work-github", 20_000)
         waitTag("module.setup.work-github", 20_000)
         openModulesScreen()
-        val toggle = hasTestTag("modules.toggle.spaces")
+        // Agents has its tab to itself (Spaces shares one with Tabs and Panes).
+        val toggle = hasTestTag("modules.toggle.agents")
         assertTrue(reveal(toggle))
         assertEquals(ToggleableState.On, compose.onNode(toggle).fetchSemanticsNode().config[SemanticsProperties.ToggleableState])
         compose.onNode(toggle).performClick()
         assertEquals(ToggleableState.Off, compose.onNode(toggle).fetchSemanticsNode().config[SemanticsProperties.ToggleableState])
         tapTag("modules.back")
         waitTag("shell.tab.more")
-        assertFalse("Spaces is off: no Spaces tab", exists(hasTestTag("shell.tab.spaces")))
+        assertFalse("Agents is off: no Agents tab", exists(hasTestTag("shell.tab.agents")))
+        assertTrue("the other tabs stay", exists(hasTestTag("shell.tab.spaces")))
         tapTag("shell.tab.more")
         waitTag("more.host")
     }
