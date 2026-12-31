@@ -50,13 +50,28 @@ struct HostsScreen: View {
     @State private var editing: Host?
     @State private var scanning = false
     @State private var showKey = false
+    /// The host sidebar: hidden while a host is open in portrait (core `shellHostsBesideHost`),
+    /// where it would cover the host's left column; the sidebar button brings it back.
+    @State private var columns: NavigationSplitViewVisibility = .automatic
+    /// The window's size, for that decision.
+    @State private var windowSize: CGSize = .zero
+
+    /// Portrait: the host list while no host is open, the host alone once one is. Landscape: both.
+    private func placeSidebar() {
+        guard windowSize.width > 0 else { return }
+        if shellHostsBesideHost(width: UInt32(windowSize.width), height: UInt32(windowSize.height)) {
+            columns = .automatic
+        } else {
+            columns = window.hostSelection == nil && window.path.first != .fleet ? .all : .detailOnly
+        }
+    }
 
     var body: some View {
         @Bindable var window = window
         ZStack {
             if sizeClass == .regular {
                 // iPad: hosts in the sidebar, the host's screens in the detail column.
-                NavigationSplitView {
+                NavigationSplitView(columnVisibility: $columns) {
                     hostList(selection: $window.sidebarSelection)
                 } detail: {
                     NavigationStack(path: window.path.first == .fleet ? fleetDetail : $window.detailPath) {
@@ -65,7 +80,7 @@ struct HostsScreen: View {
                                 FleetScreen()
                             } else if let id = window.hostSelection, let h = store.hosts.first(where: { $0.id == id }) {
                                 HostShell(host: h).id(h.id)
-                                    .task(id: h.id) { window.detailAppeared(host: h.id) }
+                                    .task(id: h.id) { window.detailAppeared(host: h.id); placeSidebar() }
                             } else {
                                 ContentUnavailableView("Pick a host", systemImage: "sidebar.left",
                                                        description: Text("⌘K jumps to any host, session or agent."))
@@ -74,6 +89,8 @@ struct HostsScreen: View {
                         .navigationDestination(for: Route.self) { destination($0) }
                     }
                 }
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { windowSize = $0; placeSidebar() }
+                .onChange(of: window.sidebarSelection) { _, _ in placeSidebar() }
             } else {
                 NavigationStack(path: $window.path) {
                     hostList(selection: nil).navigationDestination(for: Route.self) { destination($0) }

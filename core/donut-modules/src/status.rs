@@ -119,6 +119,36 @@ pub fn shell(settings: &HostSettings, facts: Option<&HostFacts>) -> ShellPlan {
     }
 }
 
+/// How the wide shell shows the Work panel (GitHub, Jira).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WorkPlacement {
+    /// A column on the right (iPad and tablet landscape).
+    Column,
+    /// A sheet over the shell, opened from the toolbar: the centre column keeps its width.
+    Sheet,
+}
+
+/// The narrowest shell that still takes the Work panel as a third column.
+pub const WORK_COLUMN_MIN_WIDTH: u32 = 700;
+
+/// Where the Work panel goes in a wide shell `width` x `height` (points or dp, the shell's own
+/// area): a sheet in portrait (the owner's call: it never covers the centre column), and in any
+/// window too narrow for three columns; a column otherwise.
+pub fn work_placement(width: u32, height: u32) -> WorkPlacement {
+    if height > width || width < WORK_COLUMN_MIN_WIDTH {
+        WorkPlacement::Sheet
+    } else {
+        WorkPlacement::Column
+    }
+}
+
+/// Whether the app's host list stays beside an open host in a window `width` x `height`: not in
+/// portrait, where it would cover (iOS) or squeeze (Android) the host's left column. The list is
+/// one tap away (the sidebar button, Back).
+pub fn hosts_beside_host(width: u32, height: u32) -> bool {
+    width >= height
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -266,4 +296,18 @@ mod tests {
         assert_eq!(ids(&plan.menu), [ModuleId::Changes, ModuleId::Setup]);
         assert_eq!(ids(&plan.phone_tabs[3].modules), [ModuleId::Account, ModuleId::Files, ModuleId::Changes, ModuleId::Setup], "a phone has no side panel");
     }
+    #[test]
+    fn work_is_a_sheet_in_portrait_and_narrow_windows() {
+        // iPad Pro 11" portrait and landscape (the shell's area, host sidebar hidden / shown).
+        assert_eq!(work_placement(834, 1150), WorkPlacement::Sheet);
+        assert_eq!(work_placement(874, 790), WorkPlacement::Column);
+        // iPad Pro 13" portrait, a 10" Android tablet in portrait, a landscape 7" tablet's detail pane.
+        assert_eq!(work_placement(1032, 1300), WorkPlacement::Sheet);
+        assert_eq!(work_placement(800, 1200), WorkPlacement::Sheet);
+        assert_eq!(work_placement(600, 560), WorkPlacement::Sheet);
+        assert_eq!(work_placement(WORK_COLUMN_MIN_WIDTH, WORK_COLUMN_MIN_WIDTH), WorkPlacement::Column);
+        assert!(hosts_beside_host(1194, 834));
+        assert!(!hosts_beside_host(834, 1194));
+    }
+
 }

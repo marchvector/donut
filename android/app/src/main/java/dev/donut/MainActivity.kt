@@ -336,6 +336,27 @@ private fun moduleNav(w: WindowModel, current: Host) = dev.donut.modules.ModuleN
  */
 @Composable
 private fun TwoPanes(w: WindowModel, current: Host?, hub: HubController?, mods: dev.donut.modules.ModulesController?, screens: Screens) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        // In portrait an open host's modules get the whole width (core `shellHostsBesideHost`):
+        // beside the hosts list their left column left the centre a sliver. Back shows the list.
+        val wDp = maxWidth.value.toInt()
+        val hDp = maxHeight.value.toInt()
+        val shellOnly = current != null && hub != null && mods != null && !w.fleet &&
+            w.terminal == null && !w.browsing && w.chat == null &&
+            !uniffi.donut_ffi.shellHostsBesideHost(wDp.toUInt(), hDp.toUInt())
+        if (shellOnly) {
+            Box(Modifier.fillMaxSize().testTag("pane.detail")) {
+                BackHandler { w.closeHost() }
+                dev.donut.modules.WideHostShell(current!!, hub!!, mods!!, moduleNav(w, current), wDp, hDp) {
+                    screens.host(current, hub)
+                }
+            }
+        } else TwoPanesRow(w, current, hub, mods, screens)
+    }
+}
+
+@Composable
+private fun TwoPanesRow(w: WindowModel, current: Host?, hub: HubController?, mods: dev.donut.modules.ModulesController?, screens: Screens) {
     Row(Modifier.fillMaxSize()) {
         Box(Modifier.width(360.dp).fillMaxHeight().testTag("pane.list")) {
             when {
@@ -362,7 +383,7 @@ private fun TwoPanes(w: WindowModel, current: Host?, hub: HubController?, mods: 
                     // main-plus's three columns (#71); the left one holds the host screen.
                     if (hub != null && mods != null) {
                         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-                            dev.donut.modules.WideHostShell(current, hub, mods, moduleNav(w, current), maxWidth.value.toInt()) {
+                            dev.donut.modules.WideHostShell(current, hub, mods, moduleNav(w, current), maxWidth.value.toInt(), maxHeight.value.toInt()) {
                                 screens.host(current, hub)
                             }
                         }

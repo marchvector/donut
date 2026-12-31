@@ -344,6 +344,33 @@ pub struct ModuleShell {
     pub menu: Vec<ModuleStatus>,
 }
 
+/// How a wide shell shows the Work panel (`shellWorkPlacement`).
+#[derive(uniffi::Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WorkPlacement {
+    /// A column on the right.
+    Column,
+    /// A sheet (a bottom sheet on Android), so the centre column keeps its width.
+    Sheet,
+}
+
+/// Where a wide shell of `width` x `height` (points or dp) puts the Work panel: a sheet in
+/// portrait and when three columns don't fit, else a column. Both apps ask this, so an iPad and an
+/// Android tablet decide alike.
+#[uniffi::export]
+pub fn shell_work_placement(width: u32, height: u32) -> WorkPlacement {
+    match m::work_placement(width, height) {
+        m::WorkPlacement::Column => WorkPlacement::Column,
+        m::WorkPlacement::Sheet => WorkPlacement::Sheet,
+    }
+}
+
+/// Whether the app's host list stays beside an open host in a window of `width` x `height`
+/// (false in portrait: the host's own columns get the width).
+#[uniffi::export]
+pub fn shell_hosts_beside_host(width: u32, height: u32) -> bool {
+    m::hosts_beside_host(width, height)
+}
+
 #[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
 pub struct SettingValue {
     pub key: String,
