@@ -36,7 +36,9 @@ private struct HerdrAgentsList: View {
                         .padding(.horizontal).padding(.top, 14).padding(.bottom, 4)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("agents.group.\(g.title)")
-                    ForEach(g.entries, id: \.address) { a in
+                    // By position: one agent can be listed twice in a group (pinned, and nested
+                    // under a pinned agent), and duplicate ids confuse SwiftUI's diffing.
+                    ForEach(Array(g.entries.enumerated()), id: \.offset) { _, a in
                         AgentLine(ctx: ctx, agent: a, controller: c)
                     }
                 }
