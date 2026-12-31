@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -68,9 +69,12 @@ fun PanesModule(ctx: ModuleContext) {
                 }
                 val pager = rememberPagerState(initialPage = index) { panes.size }
                 LaunchedEffect(index, panes.size) { if (pager.currentPage != index && index < panes.size) pager.scrollToPage(index) }
+                // The effect outlives this composition: read the panes as they are now, not as
+                // they were when it started (a pane added or closed shifts the pages).
+                val current by rememberUpdatedState(panes)
                 LaunchedEffect(pager, tab.id) {
                     snapshotFlow { pager.settledPage }.collect { page ->
-                        panes.getOrNull(page)?.let { p -> if (!p.active) c.local { it.selectPane(tab.id, p.id) } }
+                        current.getOrNull(page)?.let { p -> if (!p.active) c.local { it.selectPane(tab.id, p.id) } }
                     }
                 }
                 HorizontalPager(pager, modifier = Modifier.fillMaxWidth().testTag("panes.pager")) { page ->
