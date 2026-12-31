@@ -3,7 +3,7 @@
 ## Context
 herdr-mobile (the herdr-mobile repo, most advanced branch) is a read-mostly SwiftUI dashboard
 over `hc-gate`. It shows the Company view, Needs you, Sessions, transcript bubbles and gated answers, but it has
-**no real terminal**: no PTY, no mosh, and only reads screen text. Tyler wants a new app, **donut**, that is a real
+**no real terminal**: no PTY, no mosh, and only reads screen text. The owner wants a new app, **donut**, that is a real
 terminal client like Moshi or ShellFish, connects to herdr-core (`hc` v0.1.23, a Rust binary with no source here)
 and brings over herdr-mobile's best features. It must run on iOS and Android.
 
@@ -67,12 +67,12 @@ donut/
 - `cargo test` per crate. hc codec tests replay the recorded schema fixture and event fixtures, and mosh tests use a loopback
   `mosh-server`.
 - E2E: a CI job starts sshd plus `mosh-server` in a container, and the core connects, runs a PTY, resizes and roams (UDP rebind).
-- Device: both simulators run against Tyler's Mac over Tailscale, with `hc attach` into a live Claude session. Push is tested by forcing a
+- Device: both simulators run against the owner's Mac over Tailscale, with `hc attach` into a live Claude session. Push is tested by forcing a
   `blocked` state (a permission prompt) and checking that the notification and its deep link arrive.
 - Execution: since **ultracode** is on, slices 0–1 run first in one session (they set the shape). Slices 2, 5 and 6 can then
   fan out as parallel worktree agents, each against its own stacked branch.
 
-## Needs Tyler (to file as to-dos at execution)
+## Needs the owner (to file as to-dos at execution)
 - Apple developer account, for APNs, the File Provider entitlement and TestFlight. Firebase project for FCM.
 - Ask the herdr-core author for the framed-mode frame layout (unblocks slice 8, and herdr-mobile S8 too).
 - A GitHub repo for donut.

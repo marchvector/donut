@@ -20,8 +20,8 @@
 #   --no-build        skip the Rust core / bindings build (scripts/build-ios.sh, build-android.sh).
 #   --frame           run scripts/store-frame.py over the raw shots afterwards.
 #
-# Laptop rules: scripts/loadguard.sh before every heavy step, everything under nice, cargo -j4,
-# Gradle --max-workers=4, one device at a time. Only what this script started is stopped: its
+# Laptop rules: scripts/loadguard.sh before every heavy step, everything under nice, cargo -j$STORE_JOBS,
+# Gradle --max-workers=$STORE_JOBS (STORE_JOBS, default 4), one device at a time. Only what this script started is stopped: its
 # testsshd, the simulators it booted, its status bar override, demo mode if it turned it on, and
 # a display size / density it set. Re-running with no app change gives the same images, as far
 # as the scenario's own clock allows (testsshd gets a fixed port so the host row doesn't move).
@@ -33,6 +33,7 @@ export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home}"
 export RUST_TEST_THREADS="${RUST_TEST_THREADS:-4}"
 adb="$ANDROID_HOME/platform-tools/adb"
+jobs="${STORE_JOBS:-4}"
 
 platform=all
 ios_devices=()
@@ -120,7 +121,7 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM
 
 guard
-nice -n 10 cargo build -q -j4 -p donut-testsshd
+nice -n 10 cargo build -q -j"$jobs" -p donut-testsshd
 
 # testsshd on a fixed port (STORE_SSHD_PORT, default 47022) so the host's address is the same on
 # every run; a busy port falls back to any free one.
@@ -292,7 +293,7 @@ run_android() {
 
   if [ -n "$build" ]; then guard; nice -n 10 scripts/build-android.sh >/dev/null; fi
   guard
-  (cd android && nice -n 10 ./gradlew -q --max-workers=4 assembleDebug assembleDebugAndroidTest) \
+  (cd android && nice -n 10 ./gradlew -q --max-workers="$jobs" assembleDebug assembleDebugAndroidTest) \
     || { echo "Android build failed"; failed+=("android(build)"); return; }
 
   # A clean status bar: SystemUI demo mode (only turned off again if this script turned it on).
@@ -338,7 +339,7 @@ run_android() {
     "$adb" shell rm -rf "$dev_out"
     log="$work/android-$profile.log"
     guard
-    (cd android && nice -n 10 ./gradlew --max-workers=4 connectedDebugAndroidTest \
+    (cd android && nice -n 10 ./gradlew --max-workers="$jobs" connectedDebugAndroidTest \
       "-Pandroid.testInstrumentationRunnerArguments.class=dev.donut.StoreScreenshotsUITests" \
       "-Pandroid.testInstrumentationRunnerArguments.donutScenario=$scenario" \
       "-Pandroid.testInstrumentationRunnerArguments.donutStoreShots=1" \

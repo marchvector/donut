@@ -1,1 +1,1 @@
-The first release of donut: SSH and mosh terminal with session tabs and a key bar, SFTP files, port forwarding, voice dictation, and a dashboard for herdr agents with one-tap answers, chat, layouts, Fleet and Focus views, and push when an agent needs you.
+The first release of donut: your herdr layout as modules you choose per host (Spaces, Agents, Tabs, Panes, Files, Changes, GitHub, Jira and Account), guided host setup, and an SSH and mosh terminal with session tabs, a key bar, SFTP files, port forwarding, one-tap answers, chat and push when an agent needs you.

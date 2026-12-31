@@ -123,7 +123,8 @@ extension DonutUITests {
         let spaces = app.buttons["shell.tab.spaces"]
         if spaces.waitForExistence(timeout: 10) { spaces.tap() }
         XCTAssertTrue(app.descendants(matching: .any)["module.setup.spaces"].firstMatch.waitForExistence(timeout: 20), "no hc: Spaces offers Set up")
-        XCTAssertTrue(app.descendants(matching: .any)["module.hint.spaces"].firstMatch.label.contains("hc"))
+        let hint = app.descendants(matching: .any)["module.hint.spaces"].firstMatch
+        XCTAssertTrue(hint.label.contains("hc"), "hint: \(hint.label) \(hint.debugDescription)")
         XCTAssertFalse(app.descendants(matching: .any)["herdr.empty"].exists, "not an endless Connecting to hc…")
     }
 

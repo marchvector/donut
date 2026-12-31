@@ -219,7 +219,7 @@ pub fn seeds() -> Vec<Seed> {
     s.add("mosh_frames", "connect", with_mode(4, b"\r\nMOSH CONNECT 60001 AAECAwQFBgcICQoLDA0ODw\r\n\nmosh-server (mosh 1.4.0)\n"));
 
     // Enrolment QR: the shared doc example and its legal variants.
-    let good = json!({"kind": "herdr-mobile-enrol", "v": 1, "host": "Mac.tail1234.ts.net", "port": 22, "user": "tyler", "home": "/Users/tyler/", "pin": "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU"});
+    let good = json!({"kind": "herdr-mobile-enrol", "v": 1, "host": "Mac.tail1234.ts.net", "port": 22, "user": "dev", "home": "/Users/dev/", "pin": "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU"});
     s.add("enrol_qr", "doc-example", good.to_string());
     let mut v = good.clone();
     v.as_object_mut().unwrap().remove("port");

@@ -316,7 +316,7 @@ fn an_injection_cwd_in_a_diff_command_stays_a_path() {
 
 #[test]
 fn enrolment_codes_with_a_bad_pin_are_refused() {
-    let good = r#"{"kind":"herdr-mobile-enrol","v":1,"host":"127.0.0.1","port":2222,"user":"tyler","home":"/Users/tyler","pin":"SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU"}"#;
+    let good = r#"{"kind":"herdr-mobile-enrol","v":1,"host":"127.0.0.1","port":2222,"user":"dev","home":"/Users/dev","pin":"SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU"}"#;
     assert!(donut_ffi::parse_enrolment(good.into()).is_ok());
     for pin in ["SHA256:short", "MD5:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU", "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuF\u{202E}", ""] {
         let text = good.replace("SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU", pin);

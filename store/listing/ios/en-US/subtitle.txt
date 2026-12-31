@@ -1,1 +1,1 @@
-SSH and mosh, for your servers
+herdr remote over SSH and mosh

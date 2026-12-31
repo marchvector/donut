@@ -145,7 +145,7 @@ class ShareUITests : DonutTest() {
         assertTrue("the text was lost: ${composed()}", composed().contains("What's wrong in this screenshot?"))
         // The bytes on the host are the shared image's, read back over our own SFTP connection.
         val got = runBlocking {
-            val ssh = SshSession.connect(HostTarget(serverHost, port.toUShort(), "tyler", pin), KeystoreSigner.loadOrCreate())
+            val ssh = SshSession.connect(HostTarget(serverHost, port.toUShort(), "dev", pin), KeystoreSigner.loadOrCreate())
             try { ssh.openFiles().read(path) } finally { ssh.disconnect() }
         }
         assertArrayEquals("the uploaded file isn't the shared image", want, got)

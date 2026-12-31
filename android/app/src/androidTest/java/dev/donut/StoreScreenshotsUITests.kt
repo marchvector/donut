@@ -124,6 +124,8 @@ class StoreScreenshotsUITests : DonutTest() {
 
     /** The host screen is up (agents, Needs you or its shell section), then its first events. */
     private fun hostUp(): Boolean = runCatching {
+        // A host with a herdr layout opens on Spaces on the phone: the shots want Agents.
+        if (runCatching { waitFor("", 5_000) { exists(hasTestTag("shell.tab.agents")) } }.isSuccess) tapTag("shell.tab.agents")
         waitFor("the host screen never came up", 20_000) {
             listOf("Shell", "Needs you", "Agents").any { exists(hasText(it)) } || exists(hasText("No herdr on this host", substring = true))
         }

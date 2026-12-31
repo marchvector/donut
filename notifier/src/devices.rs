@@ -8,7 +8,7 @@ pub struct Device {
     /// "ios" or "android".
     pub platform: String,
     pub token: String,
-    /// What the phone calls itself ("Tyler's iPhone").
+    /// What the phone calls itself ("My iPhone").
     #[serde(default)]
     pub label: String,
     /// iOS: "sandbox" or "production" (which APNs host the token belongs to). Android: "debug" or

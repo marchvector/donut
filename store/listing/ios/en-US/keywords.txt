@@ -1,1 +1,1 @@
-sftp,shell,console,port forward,dashboard,devops,remote,client,keys,tunnel,sysadmin,ai,cli,coding
+sftp,shell,console,port forward,dashboard,devops,panes,client,keys,tunnel,sysadmin,ai,cli,coding

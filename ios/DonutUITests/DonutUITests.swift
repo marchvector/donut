@@ -66,7 +66,7 @@ final class DonutUITests: XCTestCase {
 
     /// The one saved host the app starts with ("testsshd (dev)", so `openHost` finds it).
     func seed(port: Int, pin: String, useMosh: Bool = true) -> String {
-        #"[{"id":"\#(hostId)","name":"testsshd (dev)","host":"127.0.0.1","port":\#(port),"user":"tyler","pin":"\#(pin)","useMosh":\#(useMosh)}]"#
+        #"[{"id":"\#(hostId)","name":"testsshd (dev)","host":"127.0.0.1","port":\#(port),"user":"dev","pin":"\#(pin)","useMosh":\#(useMosh)}]"#
     }
 
     /// Quit and launch again with these launch arguments (`-UIPreferredContentSizeCategoryName …`)

@@ -72,7 +72,7 @@ port=$(sed -n 's/^listening .*://p' "$work/sshd.log")
 "$adb" logcat -b crash -c 2>/dev/null || true
 # The one host (TestHooks: DEBUG builds only), no lock, no stale focus pin. The JSON has no single
 # quotes, so it survives the device shell inside them.
-seed_json="[{\"id\":\"11111111-2222-3333-4444-555555555555\",\"name\":\"testsshd (dev)\",\"host\":\"10.0.2.2\",\"port\":$port,\"user\":\"tyler\",\"pin\":\"$pin\",\"useMosh\":true}]"
+seed_json="[{\"id\":\"11111111-2222-3333-4444-555555555555\",\"name\":\"testsshd (dev)\",\"host\":\"10.0.2.2\",\"port\":$port,\"user\":\"dev\",\"pin\":\"$pin\",\"useMosh\":true}]"
 "$adb" shell "am start -W -n $pkg/dev.donut.MainActivity --es DONUT_SEED_HOSTS '$seed_json' --es DONUT_NO_LOCK 1 --es DONUT_TEST_CLEAR_FOCUS 1" >/dev/null
 sleep 3
 pid_before=$("$adb" shell pidof "$pkg" | tr -d '\r' || true)

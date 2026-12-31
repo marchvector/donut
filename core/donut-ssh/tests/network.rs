@@ -30,7 +30,7 @@ fn signer() -> Signer {
 }
 
 fn target(host: &str, port: u16) -> Target {
-    Target { host: host.into(), port, user: "tyler".into(), host_key_pin: Some("SHA256:x".into()) }
+    Target { host: host.into(), port, user: "dev".into(), host_key_pin: Some("SHA256:x".into()) }
 }
 
 /// Connect with `t`, failing the test (not stalling it) past `cap`.

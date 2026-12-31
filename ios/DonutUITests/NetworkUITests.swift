@@ -11,7 +11,7 @@ extension DonutUITests {
     func openNetworkHost(_ name: String, host: String, port: Int, pin: String? = nil) {
         app.terminate()
         let pinJSON = pin.map { #""\#($0)""# } ?? "null"
-        let seed = #"[{"id":"\#(hostId)","name":"\#(name)","host":"\#(host)","port":\#(port),"user":"tyler","pin":\#(pinJSON),"useMosh":true}]"#
+        let seed = #"[{"id":"\#(hostId)","name":"\#(name)","host":"\#(host)","port":\#(port),"user":"dev","pin":\#(pinJSON),"useMosh":true}]"#
         app = XCUIApplication()
         app.launchEnvironment = ["DONUT_SEED_HOSTS": seed, "DONUT_NO_LOCK": "1", "DONUT_NO_PUSH": "1"]
         app.launch()

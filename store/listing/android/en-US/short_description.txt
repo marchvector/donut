@@ -1,1 +1,1 @@
-SSH and mosh terminal with a dashboard and push for your herdr agents.
+Your herdr spaces, agents, GitHub and Jira, plus an SSH and mosh terminal.

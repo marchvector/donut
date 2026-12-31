@@ -80,7 +80,7 @@ async fn status_diff_and_commit_over_ssh() {
     assert!(git.diff(repo.clone(), "../escape".into()).await.is_err(), "refused before it is sent");
 
     let fresh = git.status(format!("{root}/work/fresh")).await.unwrap();
-    assert_eq!((fresh.branch.as_str(), fresh.files.len()), ("spike", 2), "{fresh:?}");
+    assert_eq!((fresh.branch.as_str(), fresh.files.len()), ("spike", 3), "{fresh:?}");
     let notes = git.status(format!("{root}/notes")).await.unwrap();
     assert_eq!(notes.problem.as_deref(), Some("Not a git repository"));
     let outside = git.status("/etc".into()).await.unwrap();

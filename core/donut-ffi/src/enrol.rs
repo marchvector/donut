@@ -103,13 +103,13 @@ pub fn parse_enrolment(text: String) -> Result<Enrolment, EnrolError> {
 mod tests {
     use super::*;
 
-    const GOOD: &str = r#"{"kind":"herdr-mobile-enrol","v":1,"host":"Mac.tail1234.ts.net","port":22,"user":"tyler","home":"/Users/tyler/","pin":"SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU"}"#;
+    const GOOD: &str = r#"{"kind":"herdr-mobile-enrol","v":1,"host":"Mac.tail1234.ts.net","port":22,"user":"dev","home":"/Users/dev/","pin":"SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU"}"#;
 
     #[test]
     fn parses_doc_example() {
         let e = parse_enrolment(GOOD.into()).unwrap();
         assert_eq!(e.host, "mac.tail1234.ts.net");
-        assert_eq!(e.home, "/Users/tyler");
+        assert_eq!(e.home, "/Users/dev");
         assert_eq!(e.port, 22);
     }
 
@@ -118,8 +118,8 @@ mod tests {
         let cases = [
             GOOD.replace(r#""port":22,"#, r#""port":22.5,"#),
             GOOD.replace(r#""v":1"#, r#""v":true"#),
-            GOOD.replace(r#""user":"tyler""#, r#""user":"-x""#),
-            GOOD.replace("/Users/tyler/", "/Users/../root"),
+            GOOD.replace(r#""user":"dev""#, r#""user":"-x""#),
+            GOOD.replace("/Users/dev/", "/Users/../root"),
             GOOD.replace("SHA256:47", "MD5:47"),
             GOOD.replace(r#""kind""#, r#""extra":1,"kind""#),
             "https://evil.example".to_string(),
