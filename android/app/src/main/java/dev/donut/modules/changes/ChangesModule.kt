@@ -109,7 +109,7 @@ fun ChangesModule(ctx: ModuleContext) {
                 Spacer(Modifier.weight(1f))
                 if (worktree.loading) Text("…", color = dim)
             }
-            val s = worktree.status?.takeIf { it.folder == folder }
+            val s = worktree.statusOf(folder)
             when {
                 !ctx.status.available -> ModuleAvailability(ctx)
                 s != null && s.problem != null ->
@@ -130,7 +130,7 @@ fun ChangesModule(ctx: ModuleContext) {
                         enabled = text.isNotBlank() && s.files.isNotEmpty() && !worktree.committing) {
                         Text(if (worktree.committing) "Committing…" else "Commit")
                     }
-                    worktree.outcome?.let { o ->
+                    worktree.outcome?.takeIf { worktree.outcomeRoot == s.root }?.let { o ->
                         Text(if (o.ok) "Committed ${o.hash ?: ""}" else "Commit failed", Modifier.testTag("changes.result"),
                             color = if (o.ok) Added else Removed, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
                         if (o.output.isNotEmpty()) Text(o.output, Modifier.testTag("changes.output"), fontFamily = FontFamily.Monospace,
@@ -148,7 +148,9 @@ fun ChangesModule(ctx: ModuleContext) {
                                 TextButton(onClick = {
                                     confirming = false
                                     val m = text
-                                    scope.launch { if (worktree.commit(ctx.hub, m)) text = "" }
+                                    val root = s.root
+                                    val f = s.folder
+                                    if (root != null) scope.launch { if (worktree.commit(ctx.hub, root, f, m)) text = "" }
                                 }, Modifier.testTag("changes.confirm")) { Text("Commit $n file${if (n == 1) "" else "s"}") }
                             },
                             dismissButton = { TextButton(onClick = { confirming = false }, Modifier.testTag("changes.cancel")) { Text("Cancel") } })

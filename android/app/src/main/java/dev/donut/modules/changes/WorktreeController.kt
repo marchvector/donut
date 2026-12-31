@@ -17,12 +17,20 @@ import uniffi.donut_ffi.WorktreeStatus
  * stdin, never in a command. The twin of iOS `WorktreeController`.
  */
 class WorktreeController private constructor() {
-    var status by mutableStateOf<WorktreeStatus?>(null); private set
+    /**
+     * The latest status of each folder asked about. Files and Changes share this controller and
+     * may follow different folders (Files browses into subfolders or other repos), so a status is
+     * always looked up by its folder ([statusOf]), never "the last one loaded".
+     */
+    var statuses by mutableStateOf<Map<String, WorktreeStatus>>(emptyMap()); private set
     var loading by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
     var committing by mutableStateOf(false); private set
-    /** The last commit's outcome, until the folder changes or another commit starts. */
+    /** The last commit's outcome and the repository it was in, until another commit starts. */
     var outcome by mutableStateOf<CommitOutcome?>(null); private set
+    var outcomeRoot by mutableStateOf<String?>(null); private set
+
+    fun statusOf(folder: String?): WorktreeStatus? = folder?.let { statuses[it] }
 
     private var files: RemoteFiles? = null
 
@@ -39,10 +47,10 @@ class WorktreeController private constructor() {
     }
 
     suspend fun load(hub: HubController, folder: String) {
-        if (status?.folder != folder) outcome = null
         loading = true
         try {
-            status = hub.openGit().status(folder)
+            val s = hub.openGit().status(folder)
+            statuses = (if (folder !in statuses && statuses.size >= 32) emptyMap() else statuses) + (folder to s)
             error = null
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -54,13 +62,16 @@ class WorktreeController private constructor() {
 
     suspend fun diff(hub: HubController, root: String, path: String): FileDiff = hub.openGit().diff(root, path)
 
-    /** `git add -A && git commit` in the status's repository (the view asked first). */
-    suspend fun commit(hub: HubController, text: String): Boolean {
-        val s = status ?: return false
-        val root = s.root ?: return false
+    /**
+     * `git add -A && git commit` in [root], the repository of the status the person confirmed
+     * (passed in, so a refresh of another folder in between can't redirect the commit), then
+     * reload [folder].
+     */
+    suspend fun commit(hub: HubController, root: String, folder: String, text: String): Boolean {
         if (committing) return false
         committing = true
         outcome = null
+        outcomeRoot = root
         try {
             outcome = try {
                 hub.openGit().commit(root, text)
@@ -71,7 +82,7 @@ class WorktreeController private constructor() {
         } finally {
             committing = false
         }
-        load(hub, s.folder)
+        load(hub, folder)
         return outcome?.ok == true
     }
 

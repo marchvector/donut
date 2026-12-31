@@ -90,7 +90,7 @@ fun FilesModule(ctx: ModuleContext) {
     }
 
     // Marks only from the status of the folder shown (another folder's would mislead).
-    val marks: WorktreeStatus? = worktree.status?.takeIf { it.folder == folder && it.root != null }
+    val marks: WorktreeStatus? = worktree.statusOf(folder)?.takeIf { it.root != null }
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
 
     Column(Modifier.fillMaxWidth().padding(16.dp).testTag("module.files"), verticalArrangement = Arrangement.spacedBy(8.dp)) {

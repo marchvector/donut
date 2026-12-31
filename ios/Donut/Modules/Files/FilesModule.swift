@@ -29,7 +29,7 @@ struct FilesModule: View {
             HStack {
                 WorkingFolderPicker(working: working, fallback: home, id: "files")
                 Spacer()
-                if let s = worktree.status, s.root != nil, s.folder == folder, !s.branch.isEmpty {
+                if let s = marks, !s.branch.isEmpty {
                     Label(FolderScreen.shown(s.branch), systemImage: "arrow.triangle.branch")
                         .font(.caption).foregroundStyle(Theme.dim).lineLimit(1)
                         .accessibilityIdentifier("files.branch")
@@ -85,7 +85,7 @@ struct FilesModule: View {
 
     /// The git status, when it is of the folder shown (marks from another folder would mislead).
     private var marks: WorktreeStatus? {
-        guard let s = worktree.status, s.folder == folder, s.root != nil else { return nil }
+        guard let s = worktree.status(of: folder), s.root != nil else { return nil }
         return s
     }
 

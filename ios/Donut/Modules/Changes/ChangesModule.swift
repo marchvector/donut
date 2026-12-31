@@ -22,7 +22,7 @@ struct ChangesModule: View {
     }
     private var folder: String? { working.current ?? home }
     /// The status, when it is of the folder shown.
-    private var status: WorktreeStatus? { worktree.status?.folder == folder ? worktree.status : nil }
+    private var status: WorktreeStatus? { worktree.status(of: folder) }
     private var transcriptAgents: [AgentRow] { ctx.hub.agents.filter(\.hasTranscript) }
 
     var body: some View {
@@ -157,7 +157,7 @@ struct ChangesModule: View {
             .buttonStyle(.borderedProminent)
             .disabled(!ready)
             .accessibilityIdentifier("changes.commit")
-            if let o = worktree.outcome {
+            if let o = worktree.outcome, worktree.outcomeRoot == s.root {
                 Label(o.ok ? "Committed \(o.hash ?? "")" : "Commit failed", systemImage: o.ok ? "checkmark.seal" : "xmark.octagon")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(o.ok ? Color.green : Theme.danger)
@@ -171,8 +171,9 @@ struct ChangesModule: View {
         .padding(.top, 6)
         .confirmationDialog(confirmTitle(s), isPresented: $confirming, titleVisibility: .visible) {
             Button("Commit \(s.files.count) file\(s.files.count == 1 ? "" : "s")") {
-                let m = message
-                Task { if await worktree.commit(files, message: m) { message = "" } }
+                guard let root = s.root else { return }
+                let m = message, folder = s.folder
+                Task { if await worktree.commit(files, root: root, folder: folder, message: m) { message = "" } }
             }
             .accessibilityIdentifier("changes.confirm")
             Button("Cancel", role: .cancel) {}
