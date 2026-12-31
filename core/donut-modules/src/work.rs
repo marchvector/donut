@@ -1,4 +1,4 @@
-//! What the Work modules (GitHub #76, and Jira next) share: how a host CLI is run and how its answer
+//! What the Work modules (GitHub #76, Jira #77) share: how a host CLI is run and how its answer
 //! comes back, the problems a CLI can report, and the cleaning every piece of its output gets.
 //!
 //! A CLI runs as one fixed command (`sh -c '<script>'`, no single quote inside, nothing ever

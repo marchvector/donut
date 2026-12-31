@@ -7,6 +7,7 @@ use crate::scenario::Scenario;
 pub mod cswap;
 pub mod github;
 pub mod herdr;
+pub mod jira;
 pub mod probe;
 pub mod worktree;
 pub mod work;
@@ -21,6 +22,9 @@ pub const MAX_STDIN: usize = 1024 * 1024;
 pub fn stdin_fake(cmd: &str) -> Option<StdinFake> {
     if cmd == donut_modules::github::GH_COMMAND {
         return Some(github::answer);
+    }
+    if cmd == donut_modules::jira::TWG_COMMAND {
+        return Some(jira::answer);
     }
     None
 }

@@ -5,6 +5,32 @@ its parent branch; main = the scaffold. Review as a chain, then collapse into on
 slice-15 store listings + screenshots (#57), slice-16 bundle id com.marchvector.donut (#58),
 slice-17 store decisions (#59), slice-18 hosted push relay (#60).
 
+## slice-32-work-jira (#77, 2026-12-30)
+
+The Jira module, on top of slice 31. It is read-only. The spec is in [MODULES.md](MODULES.md#the-work-modules).
+
+- Core:
+  - `donut_modules::jira` holds the fixed `TWG_COMMAND`. It takes argv on stdin and runs twg in
+    the login shell, with a `~/.local/bin` fallback.
+  - The mod's argv allow-list (`is_read_argv`: only `jira workitem query` and `get`).
+  - The views' JQL, and search by key, JQL or text.
+  - Strict parsing of twg's answers, and its problems (missing, signed out, needs an upgrade).
+  - Status groups in working order, and the agent line.
+  - The Jira `scope` setting gains `all`; there is a new `projects` list setting (project keys).
+  - `donut-ffi/src/work_jira.rs` adds `SshSession.jiraIssues`. It pages to 100 and groups the
+    issues.
+- testsshd: `fakes/jira.rs` answers `TWG_COMMAND` from `work.jira` fixtures. It pages, filters by
+  the JQL's scope, prints login-shell noise, and refuses anything that isn't a read. The `work`
+  scenario's `#ready`, `#relocked` and `#hostile` hosts gained Jira. `tests/work.rs` covers it end
+  to end.
+- Apps: the Jira module (`Modules/WorkJira/`, `modules/workjira/`). It has Mine, Sprint and All,
+  search, folding status groups, open, and Send to agent. It reuses slice 31's Work pieces.
+- Shared files touched, beyond slice 31's: the registry (the Jira settings and the project-key list
+  item), `fakes/mod.rs` and `fakes/work.rs` (one line each), and `donut-ffi/src/lib.rs`.
+- Not done: a twg profile setting. The core takes a profile and checks it, but no setting feeds
+  one yet, so twg's default profile is used.
+- **Not run (no devices):** the Jira `WorkUITests` on both apps only type-check and compile.
+
 ## slice-31-work-github (#76, 2026-12-30)
 
 The GitHub module, from herdr-app's github mod. The spec is in [MODULES.md](MODULES.md#the-work-modules).

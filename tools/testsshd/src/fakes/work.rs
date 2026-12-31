@@ -2,7 +2,7 @@
 //! frame the app's fixed CLI commands print (`donut_modules::work`).
 //!
 //! ```json
-//! "work": {"github": {"prs": [...], "issues": [...]}}
+//! "work": {"github": {"prs": [...], "issues": [...]}, "jira": {"issues": [...]}}
 //! ```
 
 use serde::Deserialize;
@@ -13,6 +13,8 @@ use serde::Deserialize;
 pub struct Fixture {
     #[serde(default)]
     pub github: Option<super::github::Fixture>,
+    #[serde(default)]
+    pub jira: Option<super::jira::Fixture>,
 }
 
 /// The frame the real scripts print: exit code, the keychain (macOS, failures only), stderr on

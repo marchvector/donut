@@ -27,7 +27,7 @@ Both apps render what the core hands them, so a module behaves the same on iOS a
 | `files` | Files | nothing (SFTP) | More | side | `hidden` (off), `side_panel` (on) |
 | `changes` | Changes | git | More | side | `side_panel` (on) |
 | `work-github` | GitHub | gh, `gh auth status` ok | Work | right | `show` both\|prs\|issues (both), `watch` the watched repos (none). main-plus's `github_panel` is the module's switch |
-| `work-jira` | Jira | twg, a twg login | Work | right | `scope` mine\|sprint (mine) |
+| `work-jira` | Jira | twg, a twg login | Work | right | `scope` mine\|sprint\|all (mine): the view it opens on, `projects` the Sprint view's project keys (none: every open sprint) |
 | `setup` | Host setup | nothing | More | menu | none |
 
 Every module is on by default. The ids are stable: they are stored on phones and used in tests.
@@ -117,9 +117,9 @@ Reading is forgiving about shape and strict about content:
 - unknown module ids, unknown keys and values a setting doesn't take are dropped;
 - a newer version's blob is read for the fields this version knows.
 
-A **list** setting (`SettingKind.list`: GitHub's watched repos) is one string of names separated
-by commas. The core splits it on commas, spaces and newlines, checks every item (`owner/name` for a
-repo), drops duplicates and stores it joined with `", "`. A list with one bad item is refused
+A **list** setting (`SettingKind.list`: GitHub's watched repos, Jira's sprint projects) is one
+string of names separated by commas. The core splits it on commas, spaces and newlines, checks every
+item (`owner/name` for a repo, `ABC` for a project key, stored upper-case), drops duplicates and stores it joined with `", "`. A list with one bad item is refused
 whole, so the field keeps the person's text, marked, until it's fixed. `workList(value)` splits it
 for the apps.
 
@@ -251,6 +251,44 @@ The keychain check matters: over SSH a locked login keychain makes gh look signe
 the module would tell you to sign in again. The probe catches this at connect. The module catches
 it when the keychain locks after the probe.
 
+Jira (#77) is the same mod's Jira tool (`jira.js`, `jira-panel.js`), read-only. It shows:
+
+- Mine (`assignee = currentUser()`), Sprint (`sprint in openSprints()`, limited to the `projects`
+  keys when there are any) or All, never a done issue, opening on the `scope` setting's view;
+- issues grouped by status in working order (To Do, In Progress, Blocked, In Review, QA, …;
+  unknown statuses slot in by category), each group folding;
+- a search box: a key (`ABC-123`) opens that issue, JQL (`=`, `~`, `order by`, `in (…)`) is ANDed
+  in, other text becomes `text ~ "…"` with quotes and backslashes escaped;
+- rows with the type, key, age, priority, summary, the assignee (outside Mine) and the parent;
+  a tap opens the issue's page and ➤ sends it to an agent
+  (`Jira ABC-123 (Bug, In Progress, High): summary - https://…`).
+
+It shows at most 100 issues and says so when there are more. `SshSession.jiraIssues(request)`
+pages through twg until then.
+
+**How it runs on the host.** twg finds its saved login only in a login shell. The fixed command,
+`donut_modules::jira::TWG_COMMAND`, reads twg's argv from **stdin**, one argument per line and at
+most 32. It then has the login shell exec twg with them as positional arguments: `"$0" "$@"` for
+sh, bash and zsh, `$argv` for fish. If that finds no twg, it tries `~/.local/bin/twg`. The argv is
+never joined into a string.
+
+Every argv is built in the core and checked by `jira::is_read_argv`, the mod's allow-list:
+
+- globals first, each once, with `-o json` and `--output-summary none` required;
+- then `jira workitem query` (`--jql`, `--fields`, `-n`, `--after`) or `jira workitem get KEY`
+  (`--fields`), and nothing else;
+- an argument with a newline never runs.
+
+The answer comes back in the same frame, and the parse is strict:
+
+- login-shell lines before the JSON are skipped;
+- only valid keys are kept, and fields are cleaned and capped;
+- links must be https;
+- the next-page cursor must look like a cursor.
+
+Its problems: `missing`, `loggedOut` (an `AUTH…` error or 401), `upgrade` (twg reports a version
+below its minimum) and `failed`.
+
 ## API
 
 **Rust** (`donut_modules`): `ModuleId` (`as_str`, `parse`, `spec`), `REGISTRY`, `ModuleSpec`,
@@ -280,6 +318,8 @@ it when the keychain locks after the probe.
   - `SshSession.githubPr(repo:number:) -> GhPrResult { detail: GhPrDetail?, problem }`;
   - `githubRef(query:watched:) -> GhRef?`, `workList(value:)`, `workAge(thenMs:nowMs:)`.
   - Every `GhPr` / `GhIssue` carries `line`, what Send to agent types.
+- Jira: `SshSession.jiraIssues(request: JiraRequest { view: .mine/.sprint/.all, projects, query }) -> JiraResult { groups: [JiraGroup { name, tone, issues }], count, more, problem }`.
+  Each `JiraIssue` has `key, url, summary, status, tone, issueType, priority, priorityLevel, assignee, updatedMs, parentKey, parentSummary, line`.
 
 **Apps.** One `ModulesController` per host (iOS `Modules/ModulesController.swift`, held by
 `HostConnections.modules(for:store:)`; Android `modules/ModulesController.kt`, made beside the
@@ -373,7 +413,10 @@ core module, a testsshd fake) beside it:
 - The Work modules: `cargo test -p donut-modules` covers the frame, cleaning, links and times
   (`work`), GitHub's search strings, refs, requests, parsing and problems, and runs the real
   `GH_COMMAND` script under `sh` with a fake gh (the request reaches gh's stdin byte for byte).
-  `tools/testsshd/tests/work.rs` runs `githubSearch` / `githubPr` over SSH against `work#ready`,
-  `#relocked` and `#hostile`. UI: `WorkUITests` on both apps (`testInWork<Host>…`).
+  Jira's JQL, the argv allow-list (writes, unknown flags, newlines refused), pages, groups and
+  problems are covered too, and the real `TWG_COMMAND` runs under `sh` with a fake twg: every
+  argument arrives whole, and nothing in it is run.
+  `tools/testsshd/tests/work.rs` runs `githubSearch`, `githubPr` and `jiraIssues` over SSH against
+  `work#ready`, `#relocked` and `#hostile`. UI: `WorkUITests` on both apps (`testInWork<Host>…`).
 - `scripts/swift-state-tests.sh`: older saves have no module settings; settings and facts survive a
   relaunch; an oversized or wrong-typed value is dropped.

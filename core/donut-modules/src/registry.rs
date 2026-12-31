@@ -213,6 +213,8 @@ pub enum SettingKind {
 pub enum ListItem {
     /// A GitHub repo, `owner/name`.
     Repo,
+    /// A Jira project key, `ABC` (stored upper-case).
+    ProjectKey,
 }
 
 /// Most items a list setting keeps.
@@ -256,6 +258,7 @@ impl SettingSpec {
                 for raw in v.split([',', ' ', '\n', '\t']).filter(|x| !x.is_empty()) {
                     let it = match item {
                         ListItem::Repo => crate::github::valid_repo(raw).then(|| raw.to_owned()),
+                        ListItem::ProjectKey => Some(raw.to_ascii_uppercase()).filter(|k| crate::jira::valid_project(k)),
                     }?;
                     if !out.iter().any(|o| o.eq_ignore_ascii_case(&it)) {
                         out.push(it);
@@ -453,10 +456,17 @@ pub const REGISTRY: &[ModuleSpec] = &[
         settings: &[SettingSpec {
             key: "scope",
             label: "Show",
-            description: "Your open issues, or the current sprint.",
+            description: "The view the Jira tab opens on: your open issues, the open sprint, or everything open.",
             kind: SettingKind::Choice,
-            choices: &[choice("mine", "My issues"), choice("sprint", "Sprint")],
+            choices: &[choice("mine", "My issues"), choice("sprint", "Sprint"), choice("all", "Everything open")],
             default: "mine",
+        }, SettingSpec {
+            key: "projects",
+            label: "Sprint projects",
+            description: "The project keys the Sprint view covers (none: every open sprint), separated by commas.",
+            kind: SettingKind::List(ListItem::ProjectKey),
+            choices: &[],
+            default: "",
         }],
         requires: &[Capability::Twg, Capability::TwgAuth],
         phone: PhoneTab::Work,
@@ -538,5 +548,8 @@ mod tests {
         }
         let many: Vec<String> = (0..=MAX_LIST_ITEMS).map(|i| format!("o/r{i}")).collect();
         assert_eq!(watch.normalize(&many.join(",")), None);
+        let keys = ModuleId::WorkJira.spec().setting("projects").unwrap();
+        assert_eq!(keys.normalize("rock, FUEL").as_deref(), Some("ROCK, FUEL"));
+        assert_eq!(keys.normalize("rock-1"), None);
     }
 }
