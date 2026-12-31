@@ -28,7 +28,8 @@ class AccountUITests : DonutTest() {
         }
     }
 
-    private fun text(tag: String) = textsOf(hasTestTag(tag)).joinToString(" ")
+    // textsOf pads each node with the (empty) description and field text: trim for exact checks.
+    private fun text(tag: String) = textsOf(hasTestTag(tag)).joinToString(" ") { it.trim() }
     private fun desc(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes()
         .flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription) ?: emptyList() }
         .joinToString(" ")
