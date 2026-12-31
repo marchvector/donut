@@ -18,6 +18,10 @@ final class HerdrController {
     @ObservationIgnored let prefs: HerdrPrefs
     @ObservationIgnored private var feed: HerdrFeed?
     @ObservationIgnored private weak var feedHub: HcHub?
+    /// The settings the modules last drew with (focus doesn't depend on them; the view needs some).
+    @ObservationIgnored private var lastSettings: HerdrSettings?
+    /// The focused terminal last handed to Files, Changes and Account.
+    @ObservationIgnored private(set) var focused: String?
 
     /// One per host, shared by its four modules.
     private static var all: [UUID: HerdrController] = [:]
@@ -57,8 +61,14 @@ final class HerdrController {
             feedHub = hub
         }
         guard let feed else { return nil }
-        let v = feed.view(prefs: prefs, settings: Self.settings(ctx.modules))
+        let settings = Self.settings(ctx.modules)
+        lastSettings = settings
+        let v = feed.view(prefs: prefs, settings: settings)
         if v.prefsChanged { save() }
+        if v.focused != focused {
+            // Not while SwiftUI is drawing: the folder and the card are observed by other views.
+            DispatchQueue.main.async { [weak self] in self?.syncFocus() }
+        }
         return v
     }
 
@@ -67,6 +77,20 @@ final class HerdrController {
         change(prefs)
         save()
         version += 1
+        syncFocus()
+    }
+
+    /// Hands the core's focused terminal (`HerdrView.focused`: the picked agent, else the
+    /// selected pane's) to Files and Changes (`WorkingFolder`) and Account (`AccountController`),
+    /// when it changed. A session tapped in Account's list, or a folder picked in Files, holds
+    /// until the next pick here.
+    func syncFocus() {
+        guard let feed, let settings = lastSettings else { return }
+        let now = feed.view(prefs: prefs, settings: settings).focused
+        guard now != focused else { return }
+        focused = now
+        WorkingFolder.of(hostId).focused = now
+        AccountController.of(hostId).focused = now
     }
 
     func refresh() { feed?.refresh() }
@@ -94,7 +118,10 @@ final class HerdrController {
         }
     }
 
-    fileprivate func changed() { version += 1 }
+    fileprivate func changed() {
+        version += 1
+        syncFocus()
+    }
 
     private func save() {
         UserDefaults.standard.set(prefs.json(), forKey: Self.key(hostId))

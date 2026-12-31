@@ -21,6 +21,7 @@ class FilesChangesUITests : DonutTest() {
     // One test's picked folder must not carry into the next (iOS relaunches the app per test).
     override fun start(seed: String) {
         dev.donut.modules.files.WorkingFolder.forgetAll()
+        dev.donut.modules.spaces.HerdrController.forgetAll()
         super.start(seed)
     }
 

@@ -183,6 +183,10 @@ pub struct HerdrView {
     /// The active tab's panes.
     pub panes: Vec<HerdrPane>,
     pub zoomed: bool,
+    /// The focused terminal (phone-local): the agent picked in Agents while it is there, else the
+    /// selected pane's terminal once a space, tab, pane or agent was picked; none before. Files and
+    /// Changes follow its folder and Account's `session` card its session.
+    pub focused: Option<String>,
     pub skipped: u32,
     /// The prefs changed while building (new spaces got colours): save `prefs.json()`.
     pub prefs_changed: bool,
@@ -317,6 +321,12 @@ impl HerdrPrefs {
         self.inner.lock().unwrap().select_pane(&tab, &pane);
     }
 
+    /// The person picked this agent (Agents): it becomes the focused terminal, and its space, tab
+    /// and pane (when it has them) are selected so Tabs and Panes follow.
+    pub fn focus_agent(&self, agent: HerdrAgent) {
+        self.inner.lock().unwrap().focus_agent(&agent.address, agent.space_id.as_deref(), agent.tab_id.as_deref(), agent.pane_id.as_deref());
+    }
+
     /// The selected pane fills the screen (phone-local).
     pub fn set_zoomed(&self, zoomed: bool) {
         self.inner.lock().unwrap().zoomed = zoomed;
@@ -400,6 +410,7 @@ impl HerdrFeed {
             strip: v.strip.into_iter().map(tab).collect(),
             panes: v.panes.into_iter().map(pane).collect(),
             zoomed: v.zoomed,
+            focused: v.focused,
             skipped: v.skipped,
             prefs_changed: changed,
         }

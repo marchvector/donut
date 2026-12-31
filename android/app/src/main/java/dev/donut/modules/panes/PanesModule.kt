@@ -1,6 +1,7 @@
 package dev.donut.modules.panes
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -118,7 +119,8 @@ private fun PaneCard(ctx: ModuleContext, p: HerdrPane, tab: String, c: HerdrCont
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(Modifier.testTag("panes.header.${p.label}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Picking a pane focuses it: Files, Changes and Account follow (phone-local).
+        Row(Modifier.testTag("panes.header.${p.label}").clickable { c.local { it.selectPane(tab, p.id) } }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(if (p.isAgent) Icons.Filled.AutoAwesome else Icons.Filled.Terminal, null, tint = if (p.isAgent) MaterialTheme.colorScheme.primary else dim,
                 modifier = Modifier.size(18.dp))
             Column(Modifier.weight(1f)) {

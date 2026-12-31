@@ -268,6 +268,9 @@ pub struct View {
     /// The active tab's panes (the pane switcher).
     pub panes: Vec<PaneRow>,
     pub zoomed: bool,
+    /// The focused terminal (phone-local), for Files, Changes and Account: the agent the person
+    /// picked while it is there, else the selected pane's terminal once anything was picked.
+    pub focused: Option<String>,
     /// Doc entries that couldn't be used.
     pub skipped: u32,
 }
@@ -664,6 +667,13 @@ pub fn build(w: &World, settings: Settings, prefs: &mut Prefs, complete: bool) -
         None => (vec![], vec![], None, None),
     };
 
+    let focused = prefs.focus.clone().filter(|a| w.terminals.contains_key(a)).or_else(|| {
+        if prefs.follow {
+            panes.iter().find(|p| p.active).and_then(|p| p.terminal.clone())
+        } else {
+            None
+        }
+    });
     let agents = agents_view(w, &rows, &places, settings, prefs);
     let ordered = nest_spaces(rows, &parents, prefs);
     let view = View {
@@ -675,6 +685,7 @@ pub fn build(w: &World, settings: Settings, prefs: &mut Prefs, complete: bool) -
         strip,
         panes,
         zoomed: prefs.zoomed,
+        focused,
         skipped: w.docs.iter().map(|d| d.skipped as u32).sum(),
     };
     (view, changed)

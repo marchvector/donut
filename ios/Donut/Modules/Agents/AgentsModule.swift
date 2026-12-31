@@ -139,16 +139,9 @@ private struct AgentLine: View {
         }
     }
 
-    /// Opening an agent selects where it lives, so Tabs and Panes follow (phone-local).
+    /// Opening an agent focuses it (Files, Changes and Account follow) and selects where it
+    /// lives, so Tabs and Panes follow too (phone-local; the core's `focusAgent`).
     private func select() {
-        guard let s = agent.spaceId else { return }
-        controller.local { p in
-            if let t = agent.tabId {
-                p.selectTab(space: s, tab: t)
-                if let pane = agent.paneId { p.selectPane(tab: t, pane: pane) }
-            } else {
-                p.selectSpace(space: s)
-            }
-        }
+        controller.local { $0.focusAgent(agent: agent) }
     }
 }
