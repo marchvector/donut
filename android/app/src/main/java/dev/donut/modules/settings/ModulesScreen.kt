@@ -19,6 +19,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -38,6 +39,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
@@ -177,6 +183,7 @@ fun ModuleSettingsScreen(id: String, modules: ModulesController, onBack: () -> U
                         Switch(checked = value == "true", onCheckedChange = { modules.setValue(id, set.key, if (it) "true" else "false") },
                             modifier = Modifier.testTag("module-settings.${set.key}"))
                     }
+                    SettingKind.LIST -> ListSettingField(set.key, set.label, value) { modules.setValue(id, set.key, it) }
                 }
                 Text(set.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -229,4 +236,25 @@ private fun Fact(label: String, value: String?, key: String) {
         Text(label, Modifier.weight(1f))
         Text(value ?: "unknown", color = if (value == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
     }
+}
+
+/**
+ * A list setting (watched repos, project keys): names separated by commas, saved on Done or when
+ * the field loses focus. The core checks every item; a list it refuses stays, marked, until fixed.
+ */
+@Composable
+private fun ListSettingField(key: String, label: String, value: String, save: (String) -> Boolean) {
+    var text by remember(value) { mutableStateOf(value) }
+    var refused by remember { mutableStateOf(false) }
+    fun commit() { if (text != value) refused = !save(text) }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { text = it; refused = false },
+        label = { Text(label) },
+        isError = refused,
+        supportingText = if (refused) ({ Text("Something in this list isn't a name donut accepts.") }) else null,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { commit() }),
+        modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) commit() }.testTag("module-settings.$key"),
+    )
 }

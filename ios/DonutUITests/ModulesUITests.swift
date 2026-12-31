@@ -59,7 +59,7 @@ extension DonutUITests {
         XCTAssertTrue(app.staticTexts["Needs you"].waitForExistence(timeout: 15), "Agents is the host screen")
         // Work holds GitHub and Jira; the default host has neither tool, so both say why.
         app.buttons["shell.tab.work"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["module.placeholder.work-github"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["work.unavailable.work-github"].waitForExistence(timeout: 5))
         let hint = app.descendants(matching: .any)["module.hint.work-github"]
         XCTAssertTrue(hint.waitForExistence(timeout: 20))
         XCTAssertTrue(app.descendants(matching: .any)["module.setup.work-github"].waitForExistence(timeout: 20), "gh is missing: Set up")

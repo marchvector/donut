@@ -64,7 +64,7 @@ class ModulesUITests : DonutTest() {
         assertTrue("a host opens on Agents", compose.onNodeWithTag("shell.tab.agents").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) == true)
         waitText("Start agent") // Agents is the host screen
         tapTag("shell.tab.work")
-        waitTag("module.placeholder.work-github")
+        waitTag("work.unavailable.work-github")
         waitTag("module.hint.work-github", 20_000)
         waitTag("module.setup.work-github", 20_000)
         openModulesScreen()

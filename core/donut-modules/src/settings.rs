@@ -68,10 +68,10 @@ impl HostSettings {
                         let Some(set) = spec.setting(key) else { continue };
                         let v = match (set.kind, val) {
                             (SettingKind::Switch, Value::Bool(b)) => b.to_string(),
-                            (SettingKind::Choice, Value::String(s)) => s.clone(),
+                            (SettingKind::Choice | SettingKind::List(_), Value::String(s)) => s.clone(),
                             _ => continue,
                         };
-                        if set.accepts(&v) {
+                        if let Some(v) = set.normalize(&v) {
                             c.values.insert(set.key, v);
                         }
                     }
@@ -149,10 +149,8 @@ impl HostSettings {
     /// Change a setting. False (and nothing changes) for an unknown key or a value it doesn't take.
     pub fn set_value(&mut self, id: ModuleId, key: &str, value: &str) -> bool {
         let Some(set) = id.spec().setting(key) else { return false };
-        if !set.accepts(value) {
-            return false;
-        }
-        self.chosen.entry(id).or_default().values.insert(set.key, value.to_owned());
+        let Some(value) = set.normalize(value) else { return false };
+        self.chosen.entry(id).or_default().values.insert(set.key, value);
         true
     }
 

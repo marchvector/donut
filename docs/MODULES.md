@@ -26,7 +26,7 @@ Both apps render what the core hands them, so a module behaves the same on iOS a
 | `account` | Account | cswap | More | left | `account_card` session\|local (session). main-plus's `off` is the module's own switch |
 | `files` | Files | nothing (SFTP) | More | side | `hidden` (off), `side_panel` (on) |
 | `changes` | Changes | git | More | side | `side_panel` (on) |
-| `work-github` | GitHub | gh, `gh auth status` ok | Work | right | `show` both\|prs\|issues (both). main-plus's `github_panel` is the module's switch |
+| `work-github` | GitHub | gh, `gh auth status` ok | Work | right | `show` both\|prs\|issues (both), `watch` the watched repos (none). main-plus's `github_panel` is the module's switch |
 | `work-jira` | Jira | twg, a twg login | Work | right | `scope` mine\|sprint (mine) |
 | `setup` | Host setup | nothing | More | menu | none |
 
@@ -117,6 +117,12 @@ Reading is forgiving about shape and strict about content:
 - unknown module ids, unknown keys and values a setting doesn't take are dropped;
 - a newer version's blob is read for the fields this version knows.
 
+A **list** setting (`SettingKind.list`: GitHub's watched repos) is one string of names separated
+by commas. The core splits it on commas, spaces and newlines, checks every item (`owner/name` for a
+repo), drops duplicates and stores it joined with `", "`. A list with one bad item is refused
+whole, so the field keeps the person's text, marked, until it's fixed. `workList(value)` splits it
+for the apps.
+
 ## The capability probe
 
 `SshSession.probeHost()` runs one fixed script (`donut_modules::PROBE_COMMAND`) on the host's SSH
@@ -185,6 +191,66 @@ action:
 There is no action for a missing herdr-app doc or for cswap. The actions themselves are slice 33;
 until then Set up opens the Host setup placeholder, naming the action.
 
+## The Work modules
+
+GitHub (#76) is herdr-app's github mod (`main.js`, `gh.js`) on a phone. It shows:
+
+- Mine (open, `involves:@me`) or Watched (open, in the `watch` repos);
+- PRs or issues, per `show`;
+- a search box: text is searched for in the watched repos, a repo name (`owner/repo` or a watched
+  repo's name) lists its open ones, and `repo#12`, `owner/repo#12` or `#12` (one watched repo)
+  opens a PR (or an issue's page);
+- PR rows with the state (open, draft, merged, closed, approved, changes requested, review
+  required), checks, the branch, +/−, the author and the age;
+- a PR's details: reviews, requested reviewers, labels, the description, checks, Open in browser;
+- **Send to agent** on every row and on the details: pick a running agent, add a prompt, and
+  the row's line (`PR owner/repo#12 by ada: title (approved, checks failing) - https://…`, built
+  in the core) and the prompt are typed into it with hc `terminal.send`. The last agent used is
+  remembered per host.
+
+It polls like the mod: every 15 s it reloads a list older than three minutes. A refresh that fails
+keeps the list showing, with a warning.
+
+**How it runs on the host.** The data comes from the host's own `gh` login, so the token never
+leaves the host. `SshSession.githubSearch(request)` and `githubPr(repo, number)` each run one fixed
+command, `donut_modules::github::GH_COMMAND`. It is `sh -c '<script>'` with no single quote inside,
+like the probe, and runs `gh api graphql --input -`. The request (query and variables, built with
+serde_json in the core) goes on the channel's **stdin**, so no repo name or search text is ever part
+of a command line. The script answers with a small frame (`donut_modules::work`):
+
+```
+donut-work 1
+exit=<code>
+keychain=locked|unlocked|      (macOS, checked only when gh failed)
+err=<stderr on one line, 2 KiB>
+--
+<stdout, 4 MiB>
+```
+
+So stdout and stderr can't mix on the one SSH channel. The client gives up after 30 s or 4 MiB.
+Everything in the frame is untrusted, and the parse is strict:
+
+- only known shapes are read;
+- every string is cleaned (escapes, control, bidi and zero-width characters) and capped;
+- links must be `https://`;
+- repo names must be `owner/name`;
+- label colours must be six hex digits;
+- the description is plain text, at most 16 KiB.
+
+**Problems** come back in the result as `WorkProblem`, not as errors:
+
+| Problem | When | The module says |
+|---|---|---|
+| `missing` | exit 127 | install gh |
+| `loggedOut` | gh asks for `gh auth login`, HTTP 401 | `gh auth login` on the host |
+| `keychainLocked` | gh failed and the macOS login keychain is locked, or its error names a locked keychain or secret service | `security unlock-keychain` on the host |
+| `noRepos` | Watched with nothing watched | choose repos in Settings → Modules |
+| `failed(detail)` | anything else (GraphQL errors, a missing PR, a timeout) | the cleaned message |
+
+The keychain check matters: over SSH a locked login keychain makes gh look signed out, so without it
+the module would tell you to sign in again. The probe catches this at connect. The module catches
+it when the keychain locks after the probe.
+
 ## API
 
 **Rust** (`donut_modules`): `ModuleId` (`as_str`, `parse`, `spec`), `REGISTRY`, `ModuleSpec`,
@@ -209,6 +275,11 @@ until then Set up opens the Host setup placeholder, naming the action.
   - facts: `facts()`, `setFacts(facts:)`, `factsJson()`, `probeDue(nowMs:)`.
 - `ModuleStatus { id, title, enabled, state: .off/.ready/.unavailable/.checking, available, hint, setupAction, missing }`.
 - `ModuleShell { phoneTabs: [ShellTab { tab, title, modules }], defaultTab, left, center, side, right, menu }`.
+- GitHub:
+  - `SshSession.githubSearch(request: GhSearchRequest { view: .mine/.watched, kind: .pr/.issue, query, watched }) -> GhSearchResult { prs, issues, total, repo, problem }`;
+  - `SshSession.githubPr(repo:number:) -> GhPrResult { detail: GhPrDetail?, problem }`;
+  - `githubRef(query:watched:) -> GhRef?`, `workList(value:)`, `workAge(thenMs:nowMs:)`.
+  - Every `GhPr` / `GhIssue` carries `line`, what Send to agent types.
 
 **Apps.** One `ModulesController` per host (iOS `Modules/ModulesController.swift`, held by
 `HostConnections.modules(for:store:)`; Android `modules/ModulesController.kt`, made beside the
@@ -299,5 +370,10 @@ core module, a testsshd fake) beside it:
   - on the default scenario: the shell and Settings → Modules, a module turned off losing its tab,
     main-plus settings, reorder;
   - `testInModules<Host>…`: one test per modules host.
+- The Work modules: `cargo test -p donut-modules` covers the frame, cleaning, links and times
+  (`work`), GitHub's search strings, refs, requests, parsing and problems, and runs the real
+  `GH_COMMAND` script under `sh` with a fake gh (the request reaches gh's stdin byte for byte).
+  `tools/testsshd/tests/work.rs` runs `githubSearch` / `githubPr` over SSH against `work#ready`,
+  `#relocked` and `#hostile`. UI: `WorkUITests` on both apps (`testInWork<Host>…`).
 - `scripts/swift-state-tests.sh`: older saves have no module settings; settings and facts survive a
   relaunch; an oversized or wrong-typed value is dropped.

@@ -204,7 +204,19 @@ pub enum SettingKind {
     Choice,
     /// On or off (stored as `"true"` / `"false"`).
     Switch,
+    /// A list of names, stored as one string, `", "`-separated (`""` is none).
+    List(ListItem),
 }
+
+/// What a list setting holds; every item must be one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ListItem {
+    /// A GitHub repo, `owner/name`.
+    Repo,
+}
+
+/// Most items a list setting keeps.
+pub const MAX_LIST_ITEMS: usize = 64;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Choice {
@@ -227,9 +239,30 @@ pub struct SettingSpec {
 impl SettingSpec {
     /// Whether `v` is a value this setting takes.
     pub fn accepts(&self, v: &str) -> bool {
+        self.normalize(v).is_some()
+    }
+
+    /// `v` as this setting stores it, or None when it doesn't take it. A list is split on commas,
+    /// spaces and newlines, each item checked, duplicates dropped, then joined with `", "`.
+    pub fn normalize(&self, v: &str) -> Option<String> {
         match self.kind {
-            SettingKind::Choice => self.choices.iter().any(|c| c.value == v),
-            SettingKind::Switch => v == "true" || v == "false",
+            SettingKind::Choice => self.choices.iter().any(|c| c.value == v).then(|| v.to_owned()),
+            SettingKind::Switch => (v == "true" || v == "false").then(|| v.to_owned()),
+            SettingKind::List(item) => {
+                if v.len() > 8192 {
+                    return None;
+                }
+                let mut out: Vec<String> = Vec::new();
+                for raw in v.split([',', ' ', '\n', '\t']).filter(|x| !x.is_empty()) {
+                    let it = match item {
+                        ListItem::Repo => crate::github::valid_repo(raw).then(|| raw.to_owned()),
+                    }?;
+                    if !out.iter().any(|o| o.eq_ignore_ascii_case(&it)) {
+                        out.push(it);
+                    }
+                }
+                (out.len() <= MAX_LIST_ITEMS).then(|| out.join(", "))
+            }
         }
     }
 }
@@ -400,6 +433,13 @@ pub const REGISTRY: &[ModuleSpec] = &[
             kind: SettingKind::Choice,
             choices: &[choice("both", "PRs and issues"), choice("prs", "Pull requests"), choice("issues", "Issues")],
             default: "both",
+        }, SettingSpec {
+            key: "watch",
+            label: "Watched repos",
+            description: "The repos the Watched view lists, as owner/name, separated by commas.",
+            kind: SettingKind::List(ListItem::Repo),
+            choices: &[],
+            default: "",
         }],
         requires: &[Capability::Gh, Capability::GhAuth],
         phone: PhoneTab::Work,
@@ -470,6 +510,7 @@ mod tests {
                 match s.kind {
                     SettingKind::Choice => assert!(s.choices.len() >= 2),
                     SettingKind::Switch => assert!(s.choices.is_empty() && !s.accepts("on")),
+                    SettingKind::List(_) => assert!(s.choices.is_empty() && s.accepts("")),
                 }
             }
         }
@@ -485,5 +526,17 @@ mod tests {
         assert_eq!(values(get(ModuleId::Agents, "sort")), ["priority", "space"]);
         assert_eq!(get(ModuleId::Tabs, "split_panes").default, "true");
         assert_eq!(values(get(ModuleId::Account, "account_card")), ["session", "local"]);
+    }
+
+    #[test]
+    fn list_settings_normalize_and_refuse_bad_items() {
+        let watch = ModuleId::WorkGithub.spec().setting("watch").unwrap();
+        assert_eq!(watch.normalize(" acme/rocket,acme/fuel\nACME/rocket ").as_deref(), Some("acme/rocket, acme/fuel"));
+        assert_eq!(watch.normalize("").as_deref(), Some(""));
+        for bad in ["acme", "acme/rocket;rm", "acme/../x", "a/b/c", "$(x)/y"] {
+            assert_eq!(watch.normalize(bad), None, "{bad}");
+        }
+        let many: Vec<String> = (0..=MAX_LIST_ITEMS).map(|i| format!("o/r{i}")).collect();
+        assert_eq!(watch.normalize(&many.join(",")), None);
     }
 }

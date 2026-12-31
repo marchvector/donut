@@ -386,6 +386,8 @@ struct Srv {
     fake_git: std::collections::HashMap<ChannelId, (Vec<u8>, usize)>,
     /// The worktree command's stdin so far (fakes/worktree.rs), answered at its EOF.
     fake_worktree: std::collections::HashMap<ChannelId, Vec<u8>>,
+    /// Fakes that answer once stdin ends (fakes::stdin_fake): the fake and the stdin so far.
+    fake_stdin: std::collections::HashMap<ChannelId, (donut_testsshd::fakes::StdinFake, Vec<u8>)>,
     /// Fake hc state shared by this connection's `hc connect` channels (fake_run.rs).
     hc: fake_run::Shared<ChannelId>,
     /// The plain shell's unfinished input line, redrawn after a window change as a real line
@@ -413,7 +415,7 @@ impl Srv {
             g.screens = h.screens.clone().into_iter().collect();
             g.seq = h.seq;
         }
-        Srv { ctx, fake_hc: Default::default(), sftp: Default::default(), tunnels: Default::default(), fake_git: Default::default(), fake_worktree: Default::default(), hc,
+        Srv { ctx, fake_hc: Default::default(), sftp: Default::default(), tunnels: Default::default(), fake_git: Default::default(), fake_worktree: Default::default(), fake_stdin: Default::default(), hc,
             shell_line: Default::default(), channels: 0, authed: Default::default() }
     }
 }
@@ -873,6 +875,10 @@ impl server::Handler for Srv {
             self.fake_worktree.insert(ch, Vec::new());
             return Ok(());
         }
+        if let Some(fake) = donut_testsshd::fakes::stdin_fake(&cmd) {
+            self.fake_stdin.insert(ch, (fake, Vec::new()));
+            return Ok(());
+        }
         if cmd == donut_layout::GIT_ROOTS_COMMAND {
             self.fake_git.insert(ch, (Vec::new(), 0));
             return Ok(());
@@ -956,6 +962,11 @@ impl server::Handler for Srv {
             buf.extend_from_slice(&data[..data.len().min(room)]);
             return Ok(());
         }
+        if let Some((_, buf)) = self.fake_stdin.get_mut(&ch) {
+            let room = donut_testsshd::fakes::MAX_STDIN.saturating_sub(buf.len());
+            buf.extend_from_slice(&data[..data.len().min(room)]);
+            return Ok(());
+        }
         if let Some((buf, next)) = self.fake_git.get_mut(&ch) {
             buf.extend_from_slice(data);
             if buf.len() > max_line && !buf.contains(&b'\n') {
@@ -1017,6 +1028,9 @@ impl server::Handler for Srv {
             let root = self.ctx.root.clone();
             let out = tokio::task::spawn_blocking(move || donut_testsshd::fakes::worktree::answer(&root, &input)).await.unwrap_or_default();
             return answer(ch, s, (out, 0));
+        }
+        if let Some((fake, stdin)) = self.fake_stdin.remove(&ch) {
+            return answer(ch, s, fake(&self.ctx.scenario, &stdin));
         }
         if self.fake_git.remove(&ch).is_some() {
             s.exit_status_request(ch, 0)?;

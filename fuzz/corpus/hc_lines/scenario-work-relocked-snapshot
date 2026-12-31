@@ -1,0 +1,1 @@
+{"seq":100,"terminals":[{"address":"t1","name":"relocked-dev","status":{"state":"idle","app":"claude"},"cwd":"/home/relocked/app","foreground":{"pid":4000,"name":"2.1.330","argv":["claude"],"cwd":"/home/relocked/app"},"labels":{},"argv":["zsh"],"state":"live","created_ms":1763800000000,"screen":"exact","cols":120,"rows":40,"pid":1000,"turn":0}]}

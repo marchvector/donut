@@ -47,10 +47,10 @@ iPhone simulator, `mosh-server` and `xcodegen`.
 | Stored state on the Mac (#26) | `scripts/swift-state-tests.sh` | <1 min |
 | App and UI tests type-check | `scripts/ios-typecheck.sh` | ~1 min |
 | UI, `default` scenario with the standard fleet (lifecycle, accessibility, network, push, features) | `scripts/ios-ui-tests.sh UDID --fleet` | ~25 min |
-| UI, every other scenario (each runs only its `testIn<Scenario>…` tests and screenshots) | `DONUT_SCENARIOS="empty big-org needs-you live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout modules#full modules#bare modules#locked modules#hostile modules#partial herdr-plus account#ready account#none account#hostile account#switch-fails account#broken changes" scripts/ios-ui-tests.sh UDID` | ~25 min |
+| UI, every other scenario (each runs only its `testIn<Scenario>…` tests and screenshots) | `DONUT_SCENARIOS="empty big-org needs-you live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout modules#full modules#bare modules#locked modules#hostile modules#partial herdr-plus account#ready account#none account#hostile account#switch-fails account#broken changes work#ready work#relocked work#hostile" scripts/ios-ui-tests.sh UDID` | ~25 min |
 | UI on the small and large ends (iPhone SE, iPad; the script creates them when missing and shuts down only what it booted) | `scripts/ios-ui-tests.sh UDID --sizes` | ~60 min |
 | Screenshot goldens (6 scenarios × 8 screens × 4 variants) | `DONUT_SCENARIOS="default empty big-org needs-you hostile multi-host#gamma" scripts/ios-ui-tests.sh UDID --snapshots` (compare), `scripts/update-goldens.sh UDID` (record) | ~60 min |
-| Android UI, every scenario with the fleet (needs a booted emulator; `ANDROID_NDK_HOME` for the core; `soak` runs its 60 s CI-short mode) | `DONUT_SCENARIOS="default empty needs-you big-org live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout modules#full modules#bare modules#locked modules#hostile modules#partial herdr-plus account#ready account#none account#hostile account#switch-fails account#broken changes" scripts/android-ui-tests.sh --serial emulator-5554 --fleet` | ~25 min |
+| Android UI, every scenario with the fleet (needs a booted emulator; `ANDROID_NDK_HOME` for the core; `soak` runs its 60 s CI-short mode) | `DONUT_SCENARIOS="default empty needs-you big-org live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout modules#full modules#bare modules#locked modules#hostile modules#partial herdr-plus account#ready account#none account#hostile account#switch-fails account#broken changes work#ready work#relocked work#hostile" scripts/android-ui-tests.sh --serial emulator-5554 --fleet` | ~25 min |
 | Android screenshot goldens (6 scenarios × 8 screens × 4 variants) | `scripts/android-ui-tests.sh --serial emulator-5554 --snapshots` (compare), `scripts/android-update-goldens.sh --serial emulator-5554` (record) | ~60 min |
 | Android snapshot diff and other JVM unit tests (no device) | `(cd android && ./gradlew testDebugUnitTest)` | <1 min |
 | Nightly, short mode | `scripts/soak.sh --core --smoke`, `scripts/ios-ui-tests.sh UDID --nightly --only testNightlyBackgroundTenMinutes` (`TEST_RUNNER_DONUT_NIGHTLY_BACKGROUND_SECONDS=60` shortens it), `scripts/ios-monkey.sh UDID --minutes 2`, `scripts/android-monkey.sh --minutes 2`, `scripts/fuzz.sh --seconds 30` | ~15 min |
@@ -170,10 +170,19 @@ What it serves:
   the scenario's real repos (`tools/testsshd/src/fakes/worktree.rs`). Only folders inside the
   sandbox run (resolved, never in `.git`); others answer as gone. git reads no user or system
   config and commits as a fixed test identity.
+- **gh** (`donut_modules::github::GH_COMMAND`, #76): the GitHub module's fixed command. testsshd
+  reads its stdin (the GraphQL request) to the end and answers from the scenario's `work.github`
+  fixtures in the real script's frame (`tools/testsshd/src/fakes/github.rs`): a search keeps the
+  nodes of its kind that are open, involve you (`mine`) or sit in its `repo:` words, and hold its
+  other words in their title; a PR query adds the node's `detail`. gh's state follows
+  `capabilities.gh` (missing, signed out, a locked keychain), or `work.github.state` when gh should
+  have changed since the probe.
 - **SFTP** of the sandbox, and `ssh -L` to `localhost` / `127.0.0.1` only.
 
 Fakes of host programs live one file each in `tools/testsshd/src/fakes/` and are answered with
-one line in `main.rs`'s `exec_request`, so slices adding a fake don't collide.
+one line in `main.rs`'s `exec_request`, so slices adding a fake don't collide. A fake for a command
+that reads stdin first (the Work CLIs) is one line in `fakes/mod.rs`'s `stdin_fake` instead: it
+gets the scenario and the stdin (capped at 1 MiB) once the app sends EOF.
 
 ## Scenarios
 
@@ -232,6 +241,15 @@ and evaluators over it.
     "sessions": [{"terminal": "t1", "name": "fix"}, {"terminal": "t2", "pinned": 1}],  // Claude in hc terminals; pinned = cswap run
     "switch_error": "…",         // `cswap switch` fails with this; else a switch sticks for the server's life
     "raw": "${HEADER}\\n@@LIST…"  // answer the accounts script with exactly this (stands alone)
+  },
+  "work": {                      // the fake Work CLIs' fixtures (#76); fictional repos only
+    "github": {
+      "prs": [ { "number": 12, "title": "…", "state": "OPEN", "repository": {"nameWithOwner": "acme-labs/rocket"},
+                 "mine": true, "detail": { "body": "…", "latestReviews": {"nodes": []} } } ],  // GitHub's GraphQL shape
+      "issues": [ ],
+      "state": "locked",         // what gh does now, when it differs from capabilities.gh
+      "raw": "not json"          // answer every request with this stdout
+    }
   },
   "expect": { },                 // facts the tests check, see below
   "hosts": { "alpha": { "hc": { } } }      // multi-host: each host's keys replace the top-level ones
@@ -327,6 +345,7 @@ value removes one) and sends a `labels` event. Nothing else runs on a fake machi
 | `herdr-broken` | #72: everything the herdr feed reads is broken: a host doc with no spaces list, a machine doc that is a string, a hostile machine doc, a machine listed but unreachable (`herdr.away`), a nest file that isn't JSON. `tests/herdr.rs` checks the feed reports the problem, keeps the usable parts cleaned and the agents list working (Rust only, no UI tests) |
 | `account` | #74: hosts for the Account module. `#ready`: cswap with three accounts (the default #2 near its limits, #1 with room, #3 needing a new sign-in, shown from its last good reading), a Claude session on the default in t1 and one pinned to #1 in t2. `#none`: hc but no cswap: the module is unavailable. `#hostile`: the accounts script answers with escapes, bidi overrides, forged sections and junk numbers. `#switch-fails`: as ready, but `cswap switch` fails. `tests/account.rs` reads and switches each through the app's core; `AccountUITests` (both apps) check the card, the accounts and Make default |
 | `changes` | #75: the Files and Changes modules. A herdr-app layout: space `app` on a real repo `work/app` (main; an edited `src/app.py`, a deleted `old.txt`, an untracked `notes/new.md`) with the focused agent in `work/app/src`, space `fresh` on `work/fresh` (branch spike; an edit and an untracked file), space `notes` on a plain folder. Commits really commit (the sandbox is fresh on every start). `tests/worktree.rs` runs `HostGit` and `working_folders` over SSH; `FilesChangesUITests` (both apps) |
+| `work` | #76: hosts for the Work modules, with fictional repos (`acme-labs/rocket`, `acme-labs/fuel`). `#ready`: gh signed in, PRs (approved with failing checks, a draft, changes requested) and issues, two agents to send to. `#relocked`: the probe saw gh signed in but its keychain has locked since, so the list says to unlock it. `#locked`: the probe saw the locked keychain, so GitHub is greyed with Unlock. `#hostile`: fixtures with escapes, bidi overrides, a `javascript:` link, a bad repo and a huge body. `#empty`: gh signed in, nothing open, no hc. `tests/work.rs` drives the app's core through each; `WorkUITests` (both apps) check the screens |
 | `store` | #55: store screenshots. Quillfern, a fictional notes app: 11 agents (6 working, 2 idle, 1 done, 3 blocked with one-tap answers: a Bash and an edit permission, each with a lasting option, and a date-format question), a plain shell, six chat transcripts, three custom layouts (`App board`, `Platform`, `Waiting on me`), fake git branches per project under `/home/dev`, notes in the sandbox and a real `quillfern-web` repo with an uncommitted edit and a new test file |
 
 The mosh `resize_flood` hook is a `WINCH` trap. A shell only runs traps between commands, so a

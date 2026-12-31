@@ -90,6 +90,9 @@ struct ModuleSettingsScreen: View {
                         Toggle(set.label, isOn: Binding(get: { modules.value(id, set.key) == "true" },
                                                         set: { modules.setValue(id, set.key, $0 ? "true" : "false") }))
                         .accessibilityIdentifier("module-settings.\(set.key)")
+                    case .list:
+                        ListSettingField(label: set.label, value: modules.value(id, set.key)) { modules.setValue(id, set.key, $0) }
+                            .accessibilityIdentifier("module-settings.\(set.key)")
                     }
                 } footer: {
                     Text(set.description)
@@ -161,5 +164,34 @@ struct HostFactsSection: View {
         case .installed: "installed, not running"
         case .missing: "not installed"
         }
+    }
+}
+
+/// A list setting (watched repos, project keys): names separated by commas, saved on Return. The
+/// core checks every item; a list it refuses stays in the field, marked, until it's fixed.
+struct ListSettingField: View {
+    let label: String
+    let value: String
+    let save: (String) -> Bool
+    @State private var text: String?
+    @State private var refused = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            TextField(label, text: Binding(get: { text ?? value }, set: { text = $0; refused = false }))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .onSubmit { commit() }
+                .submitLabel(.done)
+            if refused {
+                Text("Something in this list isn't a name donut accepts.").font(.caption).foregroundStyle(.orange)
+            }
+        }
+        .onDisappear { commit() }
+    }
+
+    private func commit() {
+        guard let t = text else { return }
+        if save(t) { text = nil } else { refused = true }
     }
 }
