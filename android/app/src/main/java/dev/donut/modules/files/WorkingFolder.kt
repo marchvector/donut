@@ -67,6 +67,8 @@ class WorkingFolder private constructor() {
         private val byHost = mutableMapOf<String, WorkingFolder>()
         /** The one per host, shared by every module of the host. */
         fun of(host: String): WorkingFolder = synchronized(byHost) { byHost.getOrPut(host) { WorkingFolder() } }
+        /** Forget every host's picked folder (UI tests: the app's process outlives each test). */
+        fun forgetAll() = synchronized(byHost) { byHost.clear() }
     }
 }
 

@@ -18,6 +18,12 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class FilesChangesUITests : DonutTest() {
+    // One test's picked folder must not carry into the next (iOS relaunches the app per test).
+    override fun start(seed: String) {
+        dev.donut.modules.files.WorkingFolder.forgetAll()
+        super.start(seed)
+    }
+
     /** A More-tab module on a phone, the shell's side panel on a tablet. */
     private fun openSideModule(id: String) {
         waitFor("no More tab and no side button", 15_000) { exists(hasTestTag("shell.tab.more")) || exists(hasTestTag("shell.side.$id")) }
