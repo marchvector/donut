@@ -177,6 +177,12 @@ What it serves:
   other words in their title; a PR query adds the node's `detail`. gh's state follows
   `capabilities.gh` (missing, signed out, a locked keychain), or `work.github.state` when gh should
   have changed since the probe.
+- **twg** (`donut_modules::jira::TWG_COMMAND`, #77): the Jira module's fixed command. testsshd
+  reads its stdin (twg's argv, a line each) and answers from `work.jira` in the real script's frame
+  (`tools/testsshd/src/fakes/jira.rs`): a query keeps what its JQL's scope allows (`mine`,
+  `sprint`, `project in (…)`, never a done one) and its `text ~ "…"`, a page at a time; `get`
+  returns one issue. Anything that isn't one of the app's reads is refused. twg's state follows
+  `capabilities.twg`, or `work.jira.state`; `upgrade` reports a version below its minimum.
 - **SFTP** of the sandbox, and `ssh -L` to `localhost` / `127.0.0.1` only.
 
 Fakes of host programs live one file each in `tools/testsshd/src/fakes/` and are answered with
@@ -242,13 +248,20 @@ and evaluators over it.
     "switch_error": "…",         // `cswap switch` fails with this; else a switch sticks for the server's life
     "raw": "${HEADER}\\n@@LIST…"  // answer the accounts script with exactly this (stands alone)
   },
-  "work": {                      // the fake Work CLIs' fixtures (#76); fictional repos only
+  "work": {                      // the fake Work CLIs' fixtures (#76, #77); fictional repos and projects only
     "github": {
       "prs": [ { "number": 12, "title": "…", "state": "OPEN", "repository": {"nameWithOwner": "acme-labs/rocket"},
                  "mine": true, "detail": { "body": "…", "latestReviews": {"nodes": []} } } ],  // GitHub's GraphQL shape
       "issues": [ ],
       "state": "locked",         // what gh does now, when it differs from capabilities.gh
       "raw": "not json"          // answer every request with this stdout
+    },
+    "jira": {
+      "issues": [ { "key": "ROCK-12", "url": "https://acme.example.net/browse/ROCK-12", "mine": true, "sprint": true,
+                    "fields": { "summary": "…", "status": { "name": "In Progress", "statusCategory": { "key": "indeterminate" } } } } ],
+      "page_size": 2,            // at most this many a page (paging)
+      "noise": "Last login: …",  // what a login shell prints before the JSON
+      "state": "logged-out", "upgrade": true, "raw": "…"
     }
   },
   "expect": { },                 // facts the tests check, see below
@@ -345,7 +358,7 @@ value removes one) and sends a `labels` event. Nothing else runs on a fake machi
 | `herdr-broken` | #72: everything the herdr feed reads is broken: a host doc with no spaces list, a machine doc that is a string, a hostile machine doc, a machine listed but unreachable (`herdr.away`), a nest file that isn't JSON. `tests/herdr.rs` checks the feed reports the problem, keeps the usable parts cleaned and the agents list working (Rust only, no UI tests) |
 | `account` | #74: hosts for the Account module. `#ready`: cswap with three accounts (the default #2 near its limits, #1 with room, #3 needing a new sign-in, shown from its last good reading), a Claude session on the default in t1 and one pinned to #1 in t2. `#none`: hc but no cswap: the module is unavailable. `#hostile`: the accounts script answers with escapes, bidi overrides, forged sections and junk numbers. `#switch-fails`: as ready, but `cswap switch` fails. `tests/account.rs` reads and switches each through the app's core; `AccountUITests` (both apps) check the card, the accounts and Make default |
 | `changes` | #75: the Files and Changes modules. A herdr-app layout: space `app` on a real repo `work/app` (main; an edited `src/app.py`, a deleted `old.txt`, an untracked `notes/new.md`) with the focused agent in `work/app/src`, space `fresh` on `work/fresh` (branch spike; an edit and an untracked file), space `notes` on a plain folder. Commits really commit (the sandbox is fresh on every start). `tests/worktree.rs` runs `HostGit` and `working_folders` over SSH; `FilesChangesUITests` (both apps) |
-| `work` | #76: hosts for the Work modules, with fictional repos (`acme-labs/rocket`, `acme-labs/fuel`). `#ready`: gh signed in, PRs (approved with failing checks, a draft, changes requested) and issues, two agents to send to. `#relocked`: the probe saw gh signed in but its keychain has locked since, so the list says to unlock it. `#locked`: the probe saw the locked keychain, so GitHub is greyed with Unlock. `#hostile`: fixtures with escapes, bidi overrides, a `javascript:` link, a bad repo and a huge body. `#empty`: gh signed in, nothing open, no hc. `tests/work.rs` drives the app's core through each; `WorkUITests` (both apps) check the screens |
+| `work` | #76, #77: hosts for the Work modules, with fictional repos (`acme-labs/rocket`, `acme-labs/fuel`) and Jira projects (ROCK, FUEL). `#ready`: gh signed in, PRs (approved with failing checks, a draft, changes requested) and issues; twg signed in, issues across statuses two to a page behind login-shell noise; two agents to send to. `#relocked`: the probe saw gh and twg signed in, but gh's keychain has locked and twg has signed out since, so each list says what to do. `#locked`: the probe saw the locked keychain, so GitHub is greyed with Unlock. `#hostile`: GitHub and Jira fixtures with escapes, bidi overrides, `javascript:` links, a bad repo, a bad key and huge text. `#empty`: gh signed in, nothing open, no hc. `tests/work.rs` drives the app's core through each; `WorkUITests` (both apps) check the screens |
 | `store` | #55: store screenshots. Quillfern, a fictional notes app: 11 agents (6 working, 2 idle, 1 done, 3 blocked with one-tap answers: a Bash and an edit permission, each with a lasting option, and a date-format question), a plain shell, six chat transcripts, three custom layouts (`App board`, `Platform`, `Waiting on me`), fake git branches per project under `/home/dev`, notes in the sandbox and a real `quillfern-web` repo with an uncommitted edit and a new test file |
 
 The mosh `resize_flood` hook is a `WINCH` trap. A shell only runs traps between commands, so a

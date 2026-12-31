@@ -1,5 +1,5 @@
 {
- "description": "Hosts for the Work modules (#76 GitHub, #77 Jira); start one with --scenario work#ready (or #relocked, #locked, #hostile, #empty). The fake gh answers the app's GitHub command from fictional fixtures (acme-labs/rocket, acme-labs/fuel). ready: gh signed in with PRs and issues, two agents to send to. relocked: the probe saw gh signed in but its keychain has locked since, so the list says to unlock it. locked: the probe saw the locked keychain, so the module is greyed with Unlock. hostile: fixtures full of escapes, bidi overrides, bad links and a huge body. empty: gh signed in, nothing open, no hc.",
+ "description": "Hosts for the Work modules (#76 GitHub, #77 Jira); start one with --scenario work#ready (or #relocked, #locked, #hostile, #empty). The fake gh and twg answer the app's GitHub and Jira commands from fictional fixtures (acme-labs/rocket and acme-labs/fuel; Jira projects ROCK and FUEL). ready: gh signed in with PRs and issues, twg signed in with issues across statuses (two per page, behind login-shell noise), two agents to send to. relocked: the probe saw gh and twg signed in, but gh's keychain has locked and twg has signed out since, so each list says what to do. locked: the probe saw the locked keychain, so the module is greyed with Unlock. hostile: GitHub and Jira fixtures full of escapes, bidi overrides, bad links and a huge body. empty: gh signed in, nothing open, no hc.",
  "files": [
   {
    "path": "README.md",
@@ -263,6 +263,170 @@
        }
       }
      ]
+    },
+    "jira": {
+     "page_size": 2,
+     "noise": "Last login: Mon Dec 28 09:00:00 on ttys001",
+     "issues": [
+      {
+       "key": "ROCK-12",
+       "url": "https://acme.example.net/browse/ROCK-12",
+       "fields": {
+        "summary": "Countdown freezes when the launch is held",
+        "status": {
+         "name": "In Progress",
+         "statusCategory": {
+          "key": "indeterminate"
+         }
+        },
+        "issuetype": {
+         "name": "Bug",
+         "subtask": false
+        },
+        "priority": {
+         "name": "High"
+        },
+        "assignee": {
+         "displayName": "Ada L"
+        },
+        "updated": "2026-12-29T10:00:00.000+0000",
+        "parent": {
+         "key": "ROCK-1",
+         "fields": {
+          "summary": "Launch screen"
+         }
+        }
+       },
+       "mine": true,
+       "sprint": true
+      },
+      {
+       "key": "ROCK-14",
+       "url": "https://acme.example.net/browse/ROCK-14",
+       "fields": {
+        "summary": "Write the hold-state copy",
+        "status": {
+         "name": "To Do",
+         "statusCategory": {
+          "key": "new"
+         }
+        },
+        "issuetype": {
+         "name": "Task",
+         "subtask": false
+        },
+        "priority": {
+         "name": "Medium"
+        },
+        "assignee": {
+         "displayName": "Ada L"
+        },
+        "updated": "2026-12-29T10:00:00.000+0000"
+       },
+       "mine": true,
+       "sprint": true
+      },
+      {
+       "key": "ROCK-15",
+       "url": "https://acme.example.net/browse/ROCK-15",
+       "fields": {
+        "summary": "Review the countdown widget",
+        "status": {
+         "name": "Code Review",
+         "statusCategory": {
+          "key": "indeterminate"
+         }
+        },
+        "issuetype": {
+         "name": "Task",
+         "subtask": false
+        },
+        "priority": {
+         "name": "Low"
+        },
+        "assignee": {
+         "displayName": "Ada L"
+        },
+        "updated": "2026-12-29T10:00:00.000+0000"
+       },
+       "mine": true
+      },
+      {
+       "key": "FUEL-7",
+       "url": "https://acme.example.net/browse/FUEL-7",
+       "fields": {
+        "summary": "Pump retries forever on a cold start",
+        "status": {
+         "name": "Blocked",
+         "statusCategory": {
+          "key": "indeterminate"
+         }
+        },
+        "issuetype": {
+         "name": "Bug",
+         "subtask": false
+        },
+        "priority": {
+         "name": "Highest"
+        },
+        "assignee": {
+         "displayName": "Bo K"
+        },
+        "updated": "2026-12-29T10:00:00.000+0000"
+       },
+       "sprint": true
+      },
+      {
+       "key": "FUEL-9",
+       "url": "https://acme.example.net/browse/FUEL-9",
+       "fields": {
+        "summary": "Telemetry schema v2",
+        "status": {
+         "name": "To Do",
+         "statusCategory": {
+          "key": "new"
+         }
+        },
+        "issuetype": {
+         "name": "Story",
+         "subtask": false
+        },
+        "priority": {
+         "name": "Medium"
+        },
+        "assignee": {
+         "displayName": "Cy M"
+        },
+        "updated": "2026-12-29T10:00:00.000+0000"
+       }
+      },
+      {
+       "key": "ROCK-2",
+       "url": "https://acme.example.net/browse/ROCK-2",
+       "fields": {
+        "summary": "Old launch bug",
+        "status": {
+         "name": "Done",
+         "statusCategory": {
+          "key": "done"
+         }
+        },
+        "issuetype": {
+         "name": "Task",
+         "subtask": false
+        },
+        "priority": {
+         "name": "Medium"
+        },
+        "assignee": {
+         "displayName": "Ada L"
+        },
+        "updated": "2026-12-29T10:00:00.000+0000"
+       },
+       "mine": true,
+       "sprint": true
+      }
+     ]
     }
    },
    "expect": {
@@ -299,7 +463,8 @@
    },
    "capabilities": {
     "os": "Darwin",
-    "gh": "ok"
+    "gh": "ok",
+    "twg": "ok"
    },
    "work": {
     "github": {
@@ -534,6 +699,9 @@
       }
      ],
      "state": "locked"
+    },
+    "jira": {
+     "state": "logged-out"
     }
    },
    "expect": {
@@ -544,14 +712,14 @@
       "files",
       "changes",
       "setup",
-      "work-github"
+      "work-github",
+      "work-jira"
      ],
      "unavailable": [
       "spaces",
       "tabs",
       "panes",
-      "account",
-      "work-jira"
+      "account"
      ]
     }
    }
@@ -609,7 +777,8 @@
     ]
    },
    "capabilities": {
-    "gh": "ok"
+    "gh": "ok",
+    "twg": "ok"
    },
    "work": {
     "github": {
@@ -725,6 +894,51 @@
        "mine": true
       }
      ]
+    },
+    "jira": {
+     "issues": [
+      {
+       "key": "ROCK-66",
+       "url": "javascript:alert(1)",
+       "mine": true,
+       "fields": {
+        "summary": "Evil \u001b[2J\u202esummary\u200b",
+        "status": {
+         "name": "In \u001b[31mProgress",
+         "statusCategory": {
+          "key": "indeterminate"
+         }
+        },
+        "assignee": {
+         "displayName": "Ev\u0007e"
+        },
+        "priority": {
+         "name": "P1\u202e"
+        }
+       }
+      },
+      {
+       "key": "$(touch pwned)",
+       "mine": true,
+       "fields": {
+        "summary": "bad key"
+       }
+      },
+      {
+       "key": "ROCK-67",
+       "url": "https://acme.example.net/browse/ROCK-67",
+       "mine": true,
+       "fields": {
+        "summary": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "status": {
+         "name": "To Do",
+         "statusCategory": {
+          "key": "new"
+         }
+        }
+       }
+      }
+     ]
     }
    },
    "expect": {
@@ -735,14 +949,14 @@
       "files",
       "changes",
       "setup",
-      "work-github"
+      "work-github",
+      "work-jira"
      ],
      "unavailable": [
       "spaces",
       "tabs",
       "panes",
-      "account",
-      "work-jira"
+      "account"
      ]
     }
    }

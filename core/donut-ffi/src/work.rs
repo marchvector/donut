@@ -1,7 +1,8 @@
-//! The Work modules through UniFFI: GitHub (#76) lists from the host's own `gh` login, over the
-//! host's SSH connection. The command is fixed and its input goes on stdin
-//! (`donut_modules::{github, work}`), so no repo name or search text ever reaches a command line;
-//! the answers are parsed strictly there. Tokens never leave the host.
+//! The Work modules through UniFFI: GitHub (#76, here) and Jira (#77, work_jira.rs) lists from the
+//! host's own `gh` and `twg` logins, over the host's SSH connection. The commands are fixed and
+//! their input goes on stdin (`donut_modules::{github, jira, work}`), so no repo name, search text
+//! or JQL ever reaches a command line; the answers are parsed strictly there. Tokens never leave
+//! the host.
 //!
 //! A CLI's own trouble (not installed, signed out, a locked keychain, too old, an error) comes back
 //! as `problem` in the result, so the module can say what to do. Only a broken SSH connection is an

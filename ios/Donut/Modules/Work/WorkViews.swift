@@ -2,7 +2,7 @@ import SwiftUI
 
 /// What the Work modules (GitHub #76, Jira #77) share: Send to agent, the problem a host CLI
 /// reported (with how to fix it), the "greyed" view when the host lacks the tool, and the age of a
-/// row. The data itself comes from the core (`SshSession.githubSearch` and the like), cleaned.
+/// row. The data itself comes from the core (`SshSession.githubSearch`, `jiraIssues`), cleaned.
 
 /// A PR, issue or ticket on its way to an agent: `line` is what the agent gets first (repo or key,
 /// number, author, title, state, link, built in the core), then the person's prompt.

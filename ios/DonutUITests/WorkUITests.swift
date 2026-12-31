@@ -1,6 +1,7 @@
 import XCTest
 
-/// The Work modules (#76 GitHub) against testsshd's fake gh (tools/testsshd/src/fakes/github.rs).
+/// The Work modules (#76 GitHub, #77 Jira) against testsshd's fake gh and twg
+/// (tools/testsshd/src/fakes/github.rs, jira.rs).
 /// `testInWork<Host>…` run only on that host of the work scenario, e.g.
 /// `DONUT_SCENARIOS="work#ready work#relocked work#hostile" scripts/ios-ui-tests.sh`.
 extension DonutUITests {
@@ -73,6 +74,60 @@ extension DonutUITests {
         openWork()
         XCTAssertTrue(any("github.pr.acme-labs/rocket#66").waitForExistence(timeout: 30))
         XCTAssertFalse(any("github.pr.../../etc#68").exists, "a bad repo is dropped")
+        let hidden = CharacterSet(charactersIn: "\u{202A}\u{202B}\u{202C}\u{202D}\u{202E}\u{2066}\u{2067}\u{2068}\u{2069}\u{200B}\u{FEFF}").union(.controlCharacters)
+        for el in app.staticTexts.allElementsBoundByIndex where el.exists {
+            XCTAssertNil(el.label.rangeOfCharacter(from: hidden), "hidden characters reached the screen: \(el.label.debugDescription)")
+        }
+    }
+
+    /// The Work panel's Jira tab (the shell's GitHub · Jira switch).
+    func openJira(file: StaticString = #filePath, line: UInt = #line) {
+        openWork(file: file, line: line)
+        let jira = app.buttons["Jira"].firstMatch
+        XCTAssertTrue(jira.waitForExistence(timeout: 10), "no Jira in the Work switch", file: file, line: line)
+        jira.tap()
+    }
+
+    /// Mine groups your open issues by status (two pages of the fake's), Sprint and All switch the
+    /// scope, a key opens that issue, and Send to agent works from a row.
+    @objc func testInWorkReadyJiraGroupsSearchesAndSends() {
+        openHost()
+        openJira()
+        XCTAssertTrue(any("jira.issue.ROCK-12").waitForExistence(timeout: 30))
+        XCTAssertTrue(any("jira.issue.ROCK-15").exists, "the second page arrived")
+        XCTAssertTrue(any("jira.group.In Progress").exists && any("jira.group.Code Review").exists)
+        XCTAssertFalse(any("jira.issue.ROCK-2").exists, "done ones are left out")
+        any("jira.group.In Progress").tap()
+        XCTAssertTrue(any("jira.issue.ROCK-12").waitForNonExistence(timeout: 5), "a folded status hides its issues")
+        any("jira.group.In Progress").tap()
+        app.buttons["Sprint"].firstMatch.tap()
+        XCTAssertTrue(any("jira.issue.FUEL-7").waitForExistence(timeout: 20))
+        app.buttons["All"].firstMatch.tap()
+        XCTAssertTrue(any("jira.issue.FUEL-9").waitForExistence(timeout: 20))
+        let search = any("jira.search")
+        search.tap()
+        search.typeText("ROCK-2\n")
+        XCTAssertTrue(any("jira.issue.ROCK-2").waitForExistence(timeout: 20), "a key opens that issue")
+        any("jira.send.ROCK-2").tap()
+        let go = app.buttons["work.send.go"]
+        XCTAssertTrue(go.waitForExistence(timeout: 10))
+        go.tap()
+        XCTAssertTrue(go.waitForNonExistence(timeout: 15))
+    }
+
+    /// twg has signed out since the probe: the Jira tab says to sign in.
+    @objc func testInWorkRelockedJiraSaysToSignIn() {
+        openHost()
+        openJira()
+        XCTAssertTrue(app.staticTexts["twg isn't signed in"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts["twg login"].exists)
+    }
+
+    @objc func testInWorkHostileJiraShowsOnlyCleanText() {
+        openHost()
+        openJira()
+        XCTAssertTrue(any("jira.issue.ROCK-66").waitForExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts["Evil summary"].exists)
         let hidden = CharacterSet(charactersIn: "\u{202A}\u{202B}\u{202C}\u{202D}\u{202E}\u{2066}\u{2067}\u{2068}\u{2069}\u{200B}\u{FEFF}").union(.controlCharacters)
         for el in app.staticTexts.allElementsBoundByIndex where el.exists {
             XCTAssertNil(el.label.rangeOfCharacter(from: hidden), "hidden characters reached the screen: \(el.label.debugDescription)")

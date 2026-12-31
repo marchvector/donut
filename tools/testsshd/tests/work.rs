@@ -1,12 +1,13 @@
-//! The Work modules end to end (#76 GitHub): the app's real `SshSession::github_search` and
-//! `github_pr` over SSH to testsshd's fake gh (fakes/github.rs) for the work scenario's hosts. The
-//! request goes on the command's stdin, the frame comes back, the core parses it.
+//! The Work modules end to end (#76 GitHub, #77 Jira): the app's real `SshSession::github_search`,
+//! `github_pr` and `jira_issues` over SSH to testsshd's fake gh and twg (fakes/github.rs,
+//! fakes/jira.rs) for the work scenario's hosts. The request goes on the command's stdin, the
+//! frame comes back, the core parses it.
 
 mod common;
 
 use std::sync::Arc;
 
-use donut_ffi::{DonutError, GhKind, GhSearchRequest, GhView, HostTarget, SshSession, WorkProblem};
+use donut_ffi::{DonutError, GhKind, GhSearchRequest, GhView, HostTarget, JiraRequest, JiraView, SshSession, WorkProblem};
 use p256::ecdsa::{signature::Signer as _, Signature, SigningKey};
 use russh::keys::ssh_key::public::{EcdsaPublicKey, KeyData};
 use russh::keys::PublicKey;
@@ -90,5 +91,51 @@ async fn hostile_fixtures_are_cleaned() {
     assert!(d.body.len() <= 16 * 1024 && d.body.starts_with("Click here"), "{:?}", &d.body[..40]);
     let i = ssh.github_search(req(GhView::Mine, GhKind::Issue, "", &[])).await.unwrap();
     assert_eq!((i.issues[0].title.as_str(), i.issues[0].labels[0].name.as_str(), i.issues[0].labels[0].color.clone()), ("Label evil", "x", None));
+    ssh.disconnect().await;
+}
+
+fn jira(view: JiraView, projects: &[&str], query: &str) -> JiraRequest {
+    JiraRequest { view, projects: projects.iter().map(|s| s.to_string()).collect(), query: query.into() }
+}
+
+#[tokio::test]
+async fn jira_views_pages_groups_and_search() {
+    let (_s, ssh) = connect("work#ready").await;
+    let mine = ssh.jira_issues(jira(JiraView::Mine, &[], "")).await.unwrap();
+    assert_eq!(mine.problem, None);
+    assert_eq!(mine.count, 3, "two pages of two, done ones left out");
+    assert_eq!(mine.groups.iter().map(|g| g.name.as_str()).collect::<Vec<_>>(), ["To Do", "In Progress", "Code Review"]);
+    let wip = &mine.groups[1].issues[0];
+    assert_eq!((wip.key.as_str(), wip.parent_key.as_deref(), wip.priority.as_str()), ("ROCK-12", Some("ROCK-1"), "High"));
+    assert_eq!(wip.line, "Jira ROCK-12 (Bug, In Progress, High): Countdown freezes when the launch is held - https://acme.example.net/browse/ROCK-12");
+
+    let sprint = ssh.jira_issues(jira(JiraView::Sprint, &["FUEL"], "")).await.unwrap();
+    assert_eq!(sprint.groups.iter().flat_map(|g| g.issues.iter().map(|i| i.key.as_str())).collect::<Vec<_>>(), ["FUEL-7"]);
+    let all = ssh.jira_issues(jira(JiraView::All, &[], "telemetry")).await.unwrap();
+    assert_eq!(all.groups[0].issues[0].key, "FUEL-9");
+    let one = ssh.jira_issues(jira(JiraView::Mine, &[], "rock-2")).await.unwrap();
+    assert_eq!(one.groups[0].issues[0].key, "ROCK-2", "a key opens that issue, done or not");
+    ssh.disconnect().await;
+}
+
+#[tokio::test]
+async fn jira_signed_out_since_the_probe_is_surfaced() {
+    let (_s, ssh) = connect("work#relocked").await;
+    let r = ssh.jira_issues(jira(JiraView::Mine, &[], "")).await.unwrap();
+    assert_eq!((r.problem, r.count), (Some(WorkProblem::LoggedOut), 0));
+    ssh.disconnect().await;
+}
+
+#[tokio::test]
+async fn hostile_jira_is_cleaned() {
+    let (_s, ssh) = connect("work#hostile").await;
+    let r = ssh.jira_issues(jira(JiraView::Mine, &[], "")).await.unwrap();
+    let issues: Vec<_> = r.groups.iter().flat_map(|g| g.issues.iter()).collect();
+    assert_eq!(issues.iter().map(|i| i.key.as_str()).collect::<Vec<_>>(), ["ROCK-67", "ROCK-66"], "a bad key is dropped");
+    let evil = issues[1];
+    assert_eq!((evil.summary.as_str(), evil.status.as_str(), evil.url.clone()), ("Evil summary", "In Progress", None));
+    let shown: String = issues.iter().map(|i| format!("{}{}{}{:?}", i.summary, i.status, i.line, i.assignee)).collect();
+    assert!(!shown.chars().any(donut_modules::probe::is_hidden), "{shown:?}");
+    assert!(issues[0].summary.len() <= 300);
     ssh.disconnect().await;
 }

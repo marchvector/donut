@@ -49,7 +49,7 @@ import uniffi.donut_ffi.workAge
  * What the Work modules (GitHub #76, Jira #77) share, the twin of
  * ios/Donut/Modules/Work/WorkViews.swift: Send to agent, the problem a host CLI reported (with how
  * to fix it), the greyed view when the host lacks the tool, and a row's age. The data comes from
- * the core (`SshSession.githubSearch` and the like), already cleaned.
+ * the core (`SshSession.githubSearch`, `jiraIssues`), already cleaned.
  */
 
 /** A PR, issue or ticket on its way to an agent: [line] first (built in the core), then the prompt. */

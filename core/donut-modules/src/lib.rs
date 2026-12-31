@@ -5,13 +5,14 @@
 //! - [`settings`]: per-host choices, stored by the apps as JSON (migrating from nothing).
 //! - [`probe`]: the one bounded shell script run per connect, and its strict parser.
 //! - [`status`]: availability (on and capabilities met) and the shells' placement.
-//! - [`work`], [`github`]: the Work modules' host CLIs (gh): fixed commands, input on stdin,
-//!   strict parsing (#76).
+//! - [`work`], [`github`], [`jira`]: the Work modules' host CLIs (gh, twg): fixed commands, input
+//!   on stdin, strict parsing (#76, #77).
 //!
 //! Sans IO: donut-ffi runs the probe over SSH and exports all of this. See docs/MODULES.md.
 
 pub mod account;
 pub mod github;
+pub mod jira;
 pub mod probe;
 pub mod registry;
 pub mod settings;
