@@ -44,10 +44,12 @@ each column.
   Agents.
 - **iPad / large Android** (iOS regular width; Android `isWide`): main-plus's three columns:
   - the left sidebar: spaces, agents and the account card;
-  - the centre: the tab strip and the pane, with Files or Changes opened beside it from the toolbar;
+  - the centre: the tab strip and the pane, with Files or Changes opened beside it from the toolbar
+    (a module whose `side_panel` is off opens as a sheet from the menu instead; the core's shell
+    plan moves it from `side` to `menu`, so both apps follow);
   - the right: the Work panel. On iOS it is an inspector; on Android it starts folded when the
     window is under 840 dp.
-  The menu holds Host setup and Modules….
+  The menu holds Host setup, any side module with `side_panel` off, and Modules….
 - **The Agents module is today's host screen** until its own slice replaces it, so Needs you,
   start agent, layouts, focus, chat, shell, files and forwards are all where they were.
   Hosts, terminal, files, focus, palette, push and lock are untouched.

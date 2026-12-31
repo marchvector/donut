@@ -86,8 +86,10 @@ pub struct ShellPlan {
     pub default_tab: PhoneTab,
     pub left: Vec<ModuleStatus>,
     pub center: Vec<ModuleStatus>,
+    /// Opened beside the pane from the toolbar: Files and Changes while their `side_panel` is on.
     pub side: Vec<ModuleStatus>,
     pub right: Vec<ModuleStatus>,
+    /// Opened as a sheet from the menu: Host setup, and Files or Changes with `side_panel` off.
     pub menu: Vec<ModuleStatus>,
 }
 
@@ -99,7 +101,13 @@ pub fn shell(settings: &HostSettings, facts: Option<&HostFacts>) -> ShellPlan {
         .filter(|t| t.tab == PhoneTab::More || !t.modules.is_empty())
         .collect();
     let default_tab = if phone_tabs.iter().any(|t| t.tab == PhoneTab::Agents) { PhoneTab::Agents } else { phone_tabs[0].tab };
-    let col = |c: Column| on.iter().filter(|s| s.id.spec().wide == c).cloned().collect::<Vec<_>>();
+    // main-plus's side panel is a choice: with `side_panel` off, Files or Changes opens as a sheet
+    // from the menu instead of beside the pane.
+    let wide = |s: &ModuleStatus| match s.id.spec().wide {
+        Column::Side if settings.value(s.id, "side_panel").as_deref() == Some("false") => Column::Menu,
+        c => c,
+    };
+    let col = |c: Column| on.iter().filter(|s| wide(s) == c).cloned().collect::<Vec<_>>();
     ShellPlan {
         default_tab,
         left: col(Column::Left),
@@ -249,5 +257,13 @@ mod tests {
         assert_eq!(ids(&plan.phone_tabs.iter().find(|t| t.tab == PhoneTab::More).unwrap().modules)[0], ModuleId::Setup);
         assert_eq!(ids(&plan.right), [ModuleId::WorkJira, ModuleId::WorkGithub]);
         assert!(plan.right.iter().all(|m| m.state == ModuleState::Unavailable));
+
+        // `side_panel` off: that module opens from the menu (a sheet), not beside the pane.
+        let mut h = HostSettings::defaults();
+        assert!(h.set_value(ModuleId::Changes, "side_panel", "false"));
+        let plan = shell(&h, Some(&full()));
+        assert_eq!(ids(&plan.side), [ModuleId::Files]);
+        assert_eq!(ids(&plan.menu), [ModuleId::Changes, ModuleId::Setup]);
+        assert_eq!(ids(&plan.phone_tabs[3].modules), [ModuleId::Account, ModuleId::Files, ModuleId::Changes, ModuleId::Setup], "a phone has no side panel");
     }
 }

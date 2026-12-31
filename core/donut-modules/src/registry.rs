@@ -372,7 +372,7 @@ pub const REGISTRY: &[ModuleSpec] = &[
         default_enabled: true,
         settings: &[
             switch("hidden", "Hidden files", "Show files whose names start with a dot.", false),
-            switch("side_panel", "Beside the pane", "On large screens, open Files beside the terminal pane.", true),
+            switch("side_panel", "Beside the pane", "On large screens, open Files beside the terminal pane; off, it opens from the menu.", true),
         ],
         requires: &[],
         phone: PhoneTab::More,
@@ -383,7 +383,7 @@ pub const REGISTRY: &[ModuleSpec] = &[
         title: "Changes",
         summary: "The git changes in the selected space's folder",
         default_enabled: true,
-        settings: &[switch("side_panel", "Beside the pane", "On large screens, open Changes beside the terminal pane.", true)],
+        settings: &[switch("side_panel", "Beside the pane", "On large screens, open Changes beside the terminal pane; off, it opens from the menu.", true)],
         requires: &[Capability::Git],
         phone: PhoneTab::More,
         wide: Column::Side,
