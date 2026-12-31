@@ -79,6 +79,8 @@ class HerdrController private constructor(private val hostId: String, context: C
     fun view(ctx: ModuleContext): HerdrView? {
         @Suppress("UNUSED_VARIABLE") val v0 = version
         @Suppress("UNUSED_VARIABLE") val phase = ctx.hub.phase
+        // The hub's terminals (a pin is a label: it changes no agent row, only this).
+        @Suppress("UNUSED_VARIABLE") val changes = ctx.hub.changes
         val hub = ctx.hub.hcHub ?: return null
         if (feed == null || feedHub !== hub) {
             feed?.stop()

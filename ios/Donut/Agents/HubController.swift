@@ -9,6 +9,9 @@ final class HubController {
 
     private(set) var phase: Phase = .connecting
     private(set) var agents: [AgentRow] = []
+    /// Bumped on every change of the hub's terminals, even one `agents` doesn't show (a label):
+    /// Observation skips an equal `agents`.
+    private(set) var changes = 0
     private(set) var problem: String?
     private var ssh: SshSession?
     private(set) var hub: HcHub?
@@ -115,6 +118,7 @@ final class HubController {
 
     fileprivate func refresh() {
         agents = hub?.agents() ?? []
+        changes += 1
     }
 
     fileprivate func status(_ p: String?) {

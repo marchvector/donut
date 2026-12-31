@@ -45,6 +45,8 @@ final class HerdrController {
     /// Nil until hc is connected.
     func view(_ ctx: ModuleContext) -> HerdrView? {
         _ = version
+        // The hub's terminals (a pin is a label: it changes no agent row, only this).
+        _ = ctx.hub.changes
         guard let hub = ctx.hub.hub else { return nil }
         if feed == nil || feedHub !== hub {
             feed?.stop()
