@@ -1,0 +1,19 @@
+//! donut's modules (#71): every part of the app is a module a person can turn on or off and
+//! configure per host, and a module only works when the host has what it needs.
+//!
+//! - [`registry`]: the modules, their stable ids, settings and required capabilities.
+//! - [`settings`]: per-host choices, stored by the apps as JSON (migrating from nothing).
+//! - [`probe`]: the one bounded shell script run per connect, and its strict parser.
+//! - [`status`]: availability (on and capabilities met) and the shells' placement.
+//!
+//! Sans IO: donut-ffi runs the probe over SSH and exports all of this. See docs/MODULES.md.
+
+pub mod probe;
+pub mod registry;
+pub mod settings;
+pub mod status;
+
+pub use probe::{parse_probe, AuthState, HostFacts, NotAProbe, NotifierState, PROBE_COMMAND};
+pub use registry::{Capability, Column, ModuleId, ModuleSpec, PhoneTab, SettingKind, SettingSpec, REGISTRY};
+pub use settings::HostSettings;
+pub use status::{shell, status, statuses, ModuleState, ModuleStatus, ShellPlan, ShellTab};

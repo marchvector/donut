@@ -14,6 +14,8 @@ mod fleet;
 mod focus;
 mod hub;
 mod layouts;
+mod modules;
+pub use modules::{probe_command, AuthState, HostFacts, HostModules, ModuleShell, ModuleSpec, ModuleState, ModuleStatus};
 pub use files::{FileEntry, RemoteFiles};
 mod palette;
 pub use palette::{palette_rank, PaletteEntry};
@@ -394,6 +396,15 @@ impl SshSession {
             Ok(Arc::new(PortForward { inner: f, remote_host, remote_port }))
         })
         .await
+    }
+
+    /// Probe what the host has (#71): hc and its API, the herdr-app doc, git, gh and its login,
+    /// twg, cswap, claude, the notifier, the OS and its package manager. One bounded exec of a
+    /// fixed script (20 s, 64 KiB); facts it didn't reach stay unknown. Feed the result to
+    /// `HostModules::set_facts` and keep `facts_json()` in the per-host store.
+    pub async fn probe_host(&self) -> Result<HostFacts, DonutError> {
+        let s = self.inner.clone();
+        on_runtime(async move { modules::probe(&s).await.map(Into::into) }).await
     }
 
     /// SFTP file browser over this connection.

@@ -1,0 +1,232 @@
+# Modules
+
+donut is a modular herdr remote, modelled on herdr-app's `main-plus` layout. Every part of a
+host's screen is a **module** a person can turn on or off and configure, per host. A module only
+works when the host has what it needs. A **capability probe** finds that out on every connect. A
+module that can't work is shown greyed with a hint, and with a Set up action where one exists
+(#71).
+
+```
+registry (core) ──┐
+per-host settings ├─► HostModules ──► statuses (Off / Ready / Unavailable / Checking, hint, setup)
+probe facts ──────┘                └─► shell plan (phone tabs, wide columns)
+```
+
+All of the decisions live in Rust (`core/donut-modules`, exported by `core/donut-ffi/src/modules.rs`).
+Both apps render what the core hands them, so a module behaves the same on iOS and Android.
+
+## Modules
+
+| id | Title | Needs | Phone | Wide | Settings (main-plus option) |
+|---|---|---|---|---|---|
+| `spaces` | Spaces | hc, `doc.get`, a `herdr-app` doc | Spaces | left | `space_tabs` click\|always\|off (click), `space_marks` color\|letter (color) |
+| `agents` | Agents | hc | Agents | left | `sort` priority\|space (priority), `helpers` show\|folded (show) |
+| `tabs` | Tabs | as spaces | Spaces | centre | `split_panes` switch (on) |
+| `panes` | Panes | as spaces | Spaces | centre | `layout` split\|single (split) |
+| `account` | Account | cswap | More | left | `account_card` session\|local (session). main-plus's `off` is the module's own switch |
+| `files` | Files | nothing (SFTP) | More | side | `hidden` (off), `side_panel` (on) |
+| `changes` | Changes | git | More | side | `side_panel` (on) |
+| `work-github` | GitHub | gh, `gh auth status` ok | Work | right | `show` both\|prs\|issues (both). main-plus's `github_panel` is the module's switch |
+| `work-jira` | Jira | twg, a twg login | Work | right | `scope` mine\|sprint (mine) |
+| `setup` | Host setup | nothing | More | menu | none |
+
+Every module is on by default. The ids are stable: they are stored on phones and used in tests.
+The order is the person's (drag in Settings → Modules). It orders each phone tab, the More list and
+each column.
+
+## The shells
+
+- **Phone**: a bottom bar with Spaces · Agents · Work · More. A tab shows only while it holds a
+  module that is on. More is always there: it holds Files, Changes, Account and Host setup, the
+  host's own tools (Shell, the old host screen, Port forwards), and Settings → Modules. A tab with
+  several modules gets a segmented switch at the top (Spaces · Tabs · Panes, GitHub · Jira). A tab
+  whose modules are all unavailable is greyed but still opens, so it can say why. A host opens on
+  Agents.
+- **iPad / large Android** (iOS regular width; Android `isWide`): main-plus's three columns:
+  - the left sidebar: spaces, agents and the account card;
+  - the centre: the tab strip and the pane, with Files or Changes opened beside it from the toolbar
+    (a module whose `side_panel` is off opens as a sheet from the menu instead; the core's shell
+    plan moves it from `side` to `menu`, so both apps follow);
+  - the right: the Work panel. On iOS it is an inspector; on Android it starts folded when the
+    window is under 840 dp.
+  The menu holds Host setup, any side module with `side_panel` off, and Modules….
+- **The Agents module is today's host screen** until its own slice replaces it, so Needs you,
+  start agent, layouts, focus, chat, shell, files and forwards are all where they were.
+  Hosts, terminal, files, focus, palette, push and lock are untouched.
+
+Layout structure is read-only from the phone. Selecting, focusing and zooming are phone-local.
+Starting an agent (`terminal.run` with `herdr.space` / `herdr.tab` labels) is allowed. Renaming,
+moving, closing or splitting a tab, and `doc.set`, are not.
+
+## Per-host settings
+
+The apps keep `HostModules.settingsJson()` in the host's saved record: iOS `Host.modules`,
+Android `Host.modules`, in the existing per-host store. Only what the person chose is stored.
+That way a later default reaches everyone who never touched the setting, and a module added later
+shows up with its own default:
+
+```json
+{"version": 1, "order": ["agents", "spaces"], "modules": {"spaces": {"enabled": false, "settings": {"space_tabs": "always"}}}}
+```
+
+A host saved before modules has none, which reads as the defaults (migration from nothing).
+Reading is forgiving about shape and strict about content:
+
+- garbage, a non-object or anything over 64 KiB reads as the defaults;
+- unknown module ids, unknown keys and values a setting doesn't take are dropped;
+- a newer version's blob is read for the fields this version knows.
+
+## The capability probe
+
+`SshSession.probeHost()` runs one fixed script (`donut_modules::PROBE_COMMAND`) on the host's SSH
+connection: the hub's connection, right after it connects, so a host without hc is probed too.
+It is bounded: a 20 s timeout and 64 KiB of output. Facts it didn't reach stay **unknown**, which
+is not the same as missing. The script prints `key=value` lines between `donut-probe 1` and `end`:
+
+| Key | Values | How |
+|---|---|---|
+| `os`, `pm` | `uname -s`; brew, apt, dnf, yum, pacman, apk, none | first package manager found |
+| `hc`, `hc_version`, `hc_methods`, `hc_events_docs` | yes/no, `hc --version`, method names, yes/no | `hc schema` (methods with a dot; `docs` is events.subscribe's) |
+| `herdr_app_doc` | yes/no | `doc.get {name: "herdr-app"}` over `hc connect`, only `"value": {` is looked at |
+| `git`, `cswap`, `claude` | yes/no | on PATH (claude also `~/.claude/local/claude`) |
+| `notifier` | running, installed, no | `pgrep -x donut-notifier`, then PATH |
+| `keychain` | locked, unlocked (macOS only) | `security show-keychain-info` |
+| `gh`, `gh_auth` | yes/no; ok, logged-out, locked | `gh auth status`; `locked` when it fails and the keychain is locked, or its error names a locked keychain or an unreachable secret service |
+| `twg`, `twg_auth` | yes/no; ok, logged-out | in a login shell (`$SHELL -lc`): `twg auth profile list -o json` lists a profile |
+
+PATH is hc's usual homes plus whatever the login shell's PATH adds. Every CLI gets `</dev/null`.
+The slow, network-bound checks (gh, twg) come last, so a probe cut short still reports the rest.
+
+**Security.** The command is a constant, and nothing is ever interpolated into it. It is
+`sh -c '<script>'` with no single quote inside (a test checks this). The script prints only
+enumerated words plus three short strings, never a CLI's raw output, so no token, account or path
+leaves the host. The output is still untrusted. `parse_probe`:
+
+- skips anything before the header;
+- caps bytes, lines and line length;
+- strips terminal escapes (CSI, OSC), control, bidi and zero-width characters;
+- accepts only known keys with known values (versions from a small character set, method names
+  `area.verb`);
+- keeps the first value of a key;
+- drops facts a missing tool can't have.
+
+Cached facts read back from the store are cleaned again.
+
+**Caching.** The apps keep `factsJson()` in the host's record (`Host.facts`) with its timestamp.
+A host shows its cached facts at once. `probeDue(now)` is true:
+
+- with no facts;
+- after 15 minutes;
+- after a probe that was cut short;
+- after the clock went back.
+
+While connected, the apps check every 5 minutes and re-probe in the background when it is due.
+Settings → Modules also has Check again.
+
+**Availability.** `status.available` is true when the module is on and every capability it needs
+is met. A module gates its live data on it. The first unmet capability gives the hint and the setup
+action:
+
+| Setup action | When |
+|---|---|
+| `install-hc` | no hc |
+| `update-hc` | hc lacks `doc.get`, `machine.exec` or events docs |
+| `install-git` | no git |
+| `install-gh` | no gh |
+| `gh-login` | gh is not signed in |
+| `unlock-keychain` | gh's login is in a locked keychain |
+| `install-twg` | no twg |
+| `twg-login` | twg is not signed in |
+| `install-claude` | no Claude Code |
+| `install-notifier` | no notifier |
+| `start-notifier` | the notifier is installed but not running |
+
+There is no action for a missing herdr-app doc or for cswap. The actions themselves are slice 33;
+until then Set up opens the Host setup placeholder, naming the action.
+
+## API
+
+**Rust** (`donut_modules`): `ModuleId` (`as_str`, `parse`, `spec`), `REGISTRY`, `ModuleSpec`,
+`SettingSpec`, `Capability` (`met`, `missing`), `PhoneTab`, `Column`, `HostSettings`
+(`from_json`, `to_json`, `enabled`, `set_enabled`, `value`, `set_value`, `move_module`, `order`),
+`PROBE_COMMAND`, `parse_probe`, `HostFacts` (`is_stale`, `to_json`, `from_json`), `status`,
+`statuses`, `shell`, `ModuleStatus` (`available`), `ShellPlan`.
+
+**UniFFI** (Swift names; Kotlin is the same in camelCase, enums UPPER_CASE):
+
+- `moduleRegistry() -> [ModuleSpec]`, `moduleSpec(id:)`.
+- `ModuleSpec { id, title, summary, defaultEnabled, settings: [SettingSpec], requires, phoneTab, column }`.
+- `SettingSpec { key, label, description, kind: .choice/.switch, choices: [SettingChoice], defaultValue }`.
+- `SshSession.probeHost() async throws -> HostFacts`.
+- `HostFacts { probedAtMs, complete, os, packageManager, hc, hcVersion, hcMethods, hcEventsDocs, herdrAppDoc, git, gh, ghAuth, keychainLocked, twg, twgAuth, cswap, claude, notifier }`.
+  Every fact is optional. `AuthState` is `.ok/.loggedOut/.keychainLocked`; `NotifierState` is
+  `.running/.installed/.missing`.
+- `HostModules(settingsJson:factsJson:)`:
+  - status: `statuses()`, `status(id:)`, `isAvailable(id:)`, `shell()`;
+  - settings: `setEnabled(id:enabled:)`, `setValue(id:key:value:) -> Bool`, `value(id:key:)`,
+    `values(id:)`, `moveModule(id:to:)`, `order()`, `settingsJson()`;
+  - facts: `facts()`, `setFacts(facts:)`, `factsJson()`, `probeDue(nowMs:)`.
+- `ModuleStatus { id, title, enabled, state: .off/.ready/.unavailable/.checking, available, hint, setupAction, missing }`.
+- `ModuleShell { phoneTabs: [ShellTab { tab, title, modules }], defaultTab, left, center, side, right, menu }`.
+
+**Apps.** One `ModulesController` per host (iOS `Modules/ModulesController.swift`, held by
+`HostConnections.modules(for:store:)`; Android `modules/ModulesController.kt`, made beside the
+host's `HubController` in `MainActivity`). The hub's `onConnected` hands it each new SSH
+connection to probe.
+
+## Adding or building a module
+
+Each module renders from its own file:
+
+| id | iOS | Android |
+|---|---|---|
+| `spaces` | `ios/Donut/Modules/Spaces/SpacesModule.swift` | `android/.../dev/donut/modules/spaces/SpacesModule.kt` |
+| `agents` | `Modules/Agents/AgentsModule.swift` | `modules/agents/AgentsModule.kt` |
+| `tabs` | `Modules/Tabs/TabsModule.swift` | `modules/tabs/TabsModule.kt` |
+| `panes` | `Modules/Panes/PanesModule.swift` | `modules/panes/PanesModule.kt` |
+| `account` | `Modules/Account/AccountModule.swift` | `modules/account/AccountModule.kt` |
+| `files` | `Modules/Files/FilesModule.swift` | `modules/files/FilesModule.kt` |
+| `changes` | `Modules/Changes/ChangesModule.swift` | `modules/changes/ChangesModule.kt` |
+| `work-github` | `Modules/WorkGithub/WorkGithubModule.swift` | `modules/workgithub/WorkGithubModule.kt` |
+| `work-jira` | `Modules/WorkJira/WorkJiraModule.swift` | `modules/workjira/WorkJiraModule.kt` |
+| `setup` | `Modules/Setup/SetupModule.swift` | `modules/setup/SetupModule.kt` |
+
+A slice that builds a module replaces its file and adds anything else it needs (a controller, a
+core module, a testsshd fake) beside it:
+
+- **Context.** Each module view gets a `ModuleContext`:
+  - `host` and `status` (`available`, `hint`, `setupAction`);
+  - `modules`, the controller, for settings: `ctx.setting("space_tabs")`;
+  - `hub`, the host's `HubController`: the SSH session and hc;
+  - `placement`, phone or column;
+  - Android also gets `nav` (open a terminal, the files, setup) and `agents` (the old host screen).
+- **Data.** A module's data and controller live in its folder. Make the controller from the
+  context, keyed by host if it outlives the view; iOS can keep it in `HostConnections` as the hub
+  is. Gate network work on `ctx.status.available`.
+- **Host CLIs.** Run host CLIs from Rust, as the probe does: a fixed command, input on stdin or
+  argv-quoted, never interpolated; a timeout and a size cap; strict parsing.
+- **Tests.** Add the module's fake as `tools/testsshd/src/fakes/<name>.rs` (one `pub mod` line in
+  `fakes/mod.rs`, one line in `exec_request`) and scenario fields for it. Add UI tests gated to
+  their scenario (`testIn<Scenario>…`).
+- **A new module.** Add a `REGISTRY` entry (id, title, settings, needs, phone tab, column), one line
+  in each app's `ModuleView` switch, and an icon.
+
+## Tests
+
+- `cargo test -p donut-modules` covers the registry, settings migration and hostile blobs, probe
+  parsing (full, bare, locked, cut short, hostile, bounded), the cache, statuses and the shell plan.
+  It also runs the real script under `sh` with a scratch HOME.
+- `cargo test -p donut-ffi modules` covers `HostModules` round-trips through the store, and facts
+  handed back by an app being cleaned.
+- `tools/testsshd`:
+  - `fakes/probe.rs` unit tests;
+  - `tests/scenarios.rs` checks `expect.modules` for every scenario;
+  - `tests/modules.rs` runs the app's real `probeHost` over SSH against `modules#full`, `#bare`,
+    `#locked`, `#hostile`, `#partial` and `default`.
+- UI: `ios/DonutUITests/ModulesUITests.swift` and
+  `android/app/src/androidTest/java/dev/donut/ModulesUITests.kt`:
+  - on the default scenario: the shell and Settings → Modules, a module turned off losing its tab,
+    main-plus settings, reorder;
+  - `testInModules<Host>…`: one test per modules host.
+- `scripts/swift-state-tests.sh`: older saves have no module settings; settings and facts survive a
+  relaunch; an oversized or wrong-typed value is dropped.

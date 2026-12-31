@@ -1,0 +1,11 @@
+[package]
+name = "donut-modules"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+# The module registry, per-host module settings and the host capability probe (#71). Sans IO:
+# donut-ffi runs the probe over SSH and exports this to the apps. Spec: docs/MODULES.md.
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

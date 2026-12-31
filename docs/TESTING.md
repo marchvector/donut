@@ -47,10 +47,10 @@ iPhone simulator, `mosh-server` and `xcodegen`.
 | Stored state on the Mac (#26) | `scripts/swift-state-tests.sh` | <1 min |
 | App and UI tests type-check | `scripts/ios-typecheck.sh` | ~1 min |
 | UI, `default` scenario with the standard fleet (lifecycle, accessibility, network, push, features) | `scripts/ios-ui-tests.sh UDID --fleet` | ~25 min |
-| UI, every other scenario (each runs only its `testIn<Scenario>…` tests and screenshots) | `DONUT_SCENARIOS="empty big-org needs-you live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout" scripts/ios-ui-tests.sh UDID` | ~25 min |
+| UI, every other scenario (each runs only its `testIn<Scenario>…` tests and screenshots) | `DONUT_SCENARIOS="empty big-org needs-you live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout modules#full modules#bare modules#locked modules#hostile modules#partial" scripts/ios-ui-tests.sh UDID` | ~25 min |
 | UI on the small and large ends (iPhone SE, iPad; the script creates them when missing and shuts down only what it booted) | `scripts/ios-ui-tests.sh UDID --sizes` | ~60 min |
 | Screenshot goldens (6 scenarios × 8 screens × 4 variants) | `DONUT_SCENARIOS="default empty big-org needs-you hostile multi-host#gamma" scripts/ios-ui-tests.sh UDID --snapshots` (compare), `scripts/update-goldens.sh UDID` (record) | ~60 min |
-| Android UI, every scenario with the fleet (needs a booted emulator; `ANDROID_NDK_HOME` for the core; `soak` runs its 60 s CI-short mode) | `DONUT_SCENARIOS="default empty needs-you big-org live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout" scripts/android-ui-tests.sh --serial emulator-5554 --fleet` | ~25 min |
+| Android UI, every scenario with the fleet (needs a booted emulator; `ANDROID_NDK_HOME` for the core; `soak` runs its 60 s CI-short mode) | `DONUT_SCENARIOS="default empty needs-you big-org live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout modules#full modules#bare modules#locked modules#hostile modules#partial" scripts/android-ui-tests.sh --serial emulator-5554 --fleet` | ~25 min |
 | Android screenshot goldens (6 scenarios × 8 screens × 4 variants) | `scripts/android-ui-tests.sh --serial emulator-5554 --snapshots` (compare), `scripts/android-update-goldens.sh --serial emulator-5554` (record) | ~60 min |
 | Android snapshot diff and other JVM unit tests (no device) | `(cd android && ./gradlew testDebugUnitTest)` | <1 min |
 | Nightly, short mode | `scripts/soak.sh --core --smoke`, `scripts/ios-ui-tests.sh UDID --nightly --only testNightlyBackgroundTenMinutes` (`TEST_RUNNER_DONUT_NIGHTLY_BACKGROUND_SECONDS=60` shortens it), `scripts/ios-monkey.sh UDID --minutes 2`, `scripts/android-monkey.sh --minutes 2`, `scripts/fuzz.sh --seconds 30` | ~15 min |
@@ -158,7 +158,12 @@ What it serves:
   `[hc] no terminal <address> (not_found)`. What is live is shared by every connection (the
   dashboard's connection plays the timeline; the terminal has its own) and reset whenever a
   connection subscribes.
+- **the capability probe** (`donut_modules::PROBE_COMMAND`, #71): answered from the scenario's
+  `capabilities` in the real script's line format (`tools/testsshd/src/fakes/probe.rs`), never run.
 - **SFTP** of the sandbox, and `ssh -L` to `localhost` / `127.0.0.1` only.
+
+Fakes of host programs live one file each in `tools/testsshd/src/fakes/` and are answered with
+one line in `main.rs`'s `exec_request`, so slices adding a fake don't collide.
 
 ## Scenarios
 
@@ -200,6 +205,17 @@ and evaluators over it.
   ],
   "git": { "/home/fake/acme": "main" },   // fake git roots outside the sandbox: dir prefix → branch
   "mosh": { "shell": "printf 'donut mosh ok\\n'; stty -echo; cat", "resize_flood": 4194304 },
+  "capabilities": {              // the fake capability probe (#71); every key optional
+    "os": "Darwin", "package_manager": "brew",
+    "hc": true, "hc_version": "hc 0.1.23", "hc_methods": ["doc.get", "machine.exec"], "hc_events_docs": true,
+    "herdr_app_doc": true,       // default: hc.docs has "herdr-app" (and hc_methods has doc.get)
+    "git": true,                 // default true; hc defaults to the scenario having hc
+    "gh": "ok",                  // ok | missing (default) | logged-out | locked (its keychain is locked)
+    "twg": "logged-out",         // ok | missing (default) | logged-out
+    "cswap": true, "claude": true, "notifier": "running",   // running | installed | missing (default)
+    "cut_after": "git",          // stop after this key's line with no `end` (a probe that timed out)
+    "raw": "${HEADER}\\nos=…"     // answer exactly this instead (hostile output; stands alone)
+  },
   "expect": { },                 // facts the tests check, see below
   "hosts": { "alpha": { "hc": { } } }      // multi-host: each host's keys replace the top-level ones
 }
@@ -251,7 +267,9 @@ and the timeline keeps playing to it, as with a real hc.
 confirm), `user_layouts` (a count, or `"refused"`), `repos` (path → branch, through the
 real `GIT_ROOTS_COMMAND`), `dirty` (path → uncommitted files, each diffed with the app's own diff
 command), `blocked_at_ms` (time → blocked addresses on the server) and `gaps_at_ms` (when a
-client notices missed events). UI tests may read the same facts.
+client notices missed events) and `modules` (#71: `ready` / `unavailable` / `checking` module ids,
+`setup` id → action and `os`, from the fake probe through `donut_modules` with default settings).
+UI tests may read the same facts.
 
 ### Shipped scenarios
 
@@ -272,6 +290,7 @@ client notices missed events). UI tests may read the same facts.
 | `restart` | #22: two gaps, then hc restarts at 6.1 s (seq back to 1, builder and reviewer swap addresses), a lost shell comes back with `restarted`, builder blocks at 6.7 s |
 | `removed` | #22: doomed (t1) removed at 12 s, wrapped-up (t6) finished at 14 s, finished-job (t5) finished already; for fake `hc attach` and Peek of gone terminals |
 | `scale` | #22: 1,000 terminals, 200 agents (20 blocked), and 600 status events at 20 a second from 3 s |
+| `modules` | #71: hosts for the modules and the capability probe. `#full`: hc with a herdr-app layout, gh and twg signed in, cswap, claude, the notifier: every module ready. `#bare`: no hc, no git, nothing but SFTP. `#locked`: a Mac whose keychain is locked (gh can't read its login), twg logged out, no herdr-app layout yet. `#hostile`: the probe answers with escapes, bidi overrides, a NUL, junk values and a line after `end`. `#partial`: the probe times out after git. `tests/modules.rs` probes each through the app's core; `ModulesUITests` (both apps) check the Modules screen |
 | `store` | #55: store screenshots. Quillfern, a fictional notes app: 11 agents (6 working, 2 idle, 1 done, 3 blocked with one-tap answers: a Bash and an edit permission, each with a lasting option, and a date-format question), a plain shell, six chat transcripts, three custom layouts (`App board`, `Platform`, `Waiting on me`), fake git branches per project under `/home/dev`, notes in the sandbox and a real `quillfern-web` repo with an uncommitted edit and a new test file |
 
 The mosh `resize_flood` hook is a `WINCH` trap. A shell only runs traps between commands, so a

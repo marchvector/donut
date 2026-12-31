@@ -64,7 +64,7 @@ struct HostsScreen: View {
                             if window.path.first == .fleet {
                                 FleetScreen()
                             } else if let id = window.hostSelection, let h = store.hosts.first(where: { $0.id == id }) {
-                                HostScreen(host: h).id(h.id)
+                                HostShell(host: h).id(h.id)
                                     .task(id: h.id) { window.detailAppeared(host: h.id) }
                             } else {
                                 ContentUnavailableView("Pick a host", systemImage: "sidebar.left",
@@ -228,7 +228,7 @@ struct HostsScreen: View {
     private func destination(_ route: Route) -> some View {
         switch route {
         case .host(let id):
-            if let h = store.hosts.first(where: { $0.id == id }) { HostScreen(host: h) }
+            if let h = store.hosts.first(where: { $0.id == id }) { HostShell(host: h) }
         case .terminal(let id, let command):
             if let h = store.hosts.first(where: { $0.id == id }) { TerminalScreen(host: h, command: command) }
         case .session(let id, let sid):

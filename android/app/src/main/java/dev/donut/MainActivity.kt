@@ -220,7 +220,13 @@ class MainActivity : FragmentActivity() {
                 // meanwhile, such as one just started, are still there). It sits above the layout,
                 // so a fold or a resize between one pane and two keeps it too.
                 val hubHost = current?.takeIf { !w.fleet }
-                val hub = hubHost?.let { h -> remember(h.id) { HubController(h) { pin -> store.setPin(h.id, pin) } } }
+                // The host's modules (#71): settings, probe facts, availability. Every SSH connection
+                // the feed makes is probed.
+                val mods = hubHost?.let { h -> remember(h.id) { dev.donut.modules.ModulesController(h, store) } }
+                DisposableEffect(mods) { onDispose { mods?.stop() } }
+                val hub = hubHost?.let { h ->
+                    remember(h.id) { HubController(h) { pin -> store.setPin(h.id, pin) }.apply { onConnected = { s -> mods?.connected(s) } } }
+                }
                 LaunchedEffect(hub) { hub?.start() }
                 DisposableEffect(hub) {
                     // On a scope of its own: the composition's scopes are cancelled as this runs.
@@ -238,8 +244,8 @@ class MainActivity : FragmentActivity() {
                 // is under way the two can disagree for a frame, and two panes in a phone's width
                 // left the detail pane a negative width (a crash measuring its rows).
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-                    if (isWide(maxWidth.value.toInt(), maxHeight.value.toInt())) TwoPanes(w, current, hub, screens)
-                    else OnePane(w, current, hub, screens)
+                    if (isWide(maxWidth.value.toInt(), maxHeight.value.toInt())) TwoPanes(w, current, hub, mods, screens)
+                    else OnePane(w, current, hub, mods, screens)
                 }
                 if (w.paletteOpen) CommandPalette(w, store, hub, hubHost?.id) { w.paletteOpen = false }
             }
@@ -293,7 +299,7 @@ private fun rememberScreens(w: WindowModel, store: HostStore, current: Host?, qr
 
 /** A phone (or a narrow window): one screen at a time. */
 @Composable
-private fun OnePane(w: WindowModel, current: Host?, hub: HubController?, screens: Screens) {
+private fun OnePane(w: WindowModel, current: Host?, hub: HubController?, mods: dev.donut.modules.ModulesController?, screens: Screens) {
     when {
         w.fleet && current == null -> screens.fleet { w.fleet = false }
         current == null -> screens.hosts(null)
@@ -305,10 +311,22 @@ private fun OnePane(w: WindowModel, current: Host?, hub: HubController?, screens
         w.chat != null && hub != null -> screens.chat(current, hub, w.chat!!)
         else -> {
             BackHandler { w.closeHost() }
-            if (hub != null) screens.host(current, hub)
+            // The host's modules (#71): a bottom bar whose Agents tab is the host screen.
+            if (hub != null && mods != null) {
+                dev.donut.modules.PhoneHostShell(current, hub, mods, moduleNav(w, current), forceAgents = w.hostEntry != null) {
+                    screens.host(current, hub)
+                }
+            } else if (hub != null) screens.host(current, hub)
         }
     }
 }
+
+/** The ways out of a host's modules into the app's own screens. */
+private fun moduleNav(w: WindowModel, current: Host) = dev.donut.modules.ModuleNav(
+    openTerminal = { cmd -> w.openTerminal(current, cmd) },
+    openFiles = { w.browsing = true },
+    openSetup = {},
+)
 
 /**
  * Medium width and up (a tablet, an unfolded foldable, a large window): the list beside the
@@ -317,7 +335,7 @@ private fun OnePane(w: WindowModel, current: Host?, hub: HubController?, screens
  * agent is one tap away.
  */
 @Composable
-private fun TwoPanes(w: WindowModel, current: Host?, hub: HubController?, screens: Screens) {
+private fun TwoPanes(w: WindowModel, current: Host?, hub: HubController?, mods: dev.donut.modules.ModulesController?, screens: Screens) {
     Row(Modifier.fillMaxSize()) {
         Box(Modifier.width(360.dp).fillMaxHeight().testTag("pane.list")) {
             when {
@@ -341,7 +359,14 @@ private fun TwoPanes(w: WindowModel, current: Host?, hub: HubController?, screen
                 w.chat != null && hub != null -> screens.chat(current, hub, w.chat!!)
                 else -> {
                     BackHandler { w.closeHost() }
-                    if (hub != null) screens.host(current, hub)
+                    // main-plus's three columns (#71); the left one holds the host screen.
+                    if (hub != null && mods != null) {
+                        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                            dev.donut.modules.WideHostShell(current, hub, mods, moduleNav(w, current), maxWidth.value.toInt()) {
+                                screens.host(current, hub)
+                            }
+                        }
+                    } else if (hub != null) screens.host(current, hub)
                 }
             }
         }

@@ -5,6 +5,35 @@ its parent branch; main = the scaffold. Review as a chain, then collapse into on
 slice-15 store listings + screenshots (#57), slice-16 bundle id com.marchvector.donut (#58),
 slice-17 store decisions (#59), slice-18 hosted push relay (#60).
 
+## slice-26-modules (#71, 2026-12-30)
+
+The foundation every later slice plugs into; the full spec is [MODULES.md](MODULES.md).
+
+- Core: the new `core/donut-modules` crate has:
+  - the registry: spaces, agents, tabs, panes, account, files, changes, work-github, work-jira and
+    setup, with their settings mirroring main-plus and the capabilities each needs;
+  - per-host settings JSON that migrates from nothing;
+  - the capability probe: one fixed, bounded script, a strict parser and facts cached with a
+    timestamp;
+  - availability: on and capabilities met, with the hint and the setup action id;
+  - the shell plan.
+  `donut-ffi` exports `HostModules`, `moduleRegistry()` and `SshSession.probeHost()`.
+- testsshd: `fakes/probe.rs` answers the probe from a scenario's new `capabilities` field (gh
+  `locked`, `cut_after`, `raw`, …). The new `modules` scenario has `#full`, `#bare`, `#locked`,
+  `#hostile` and `#partial`, and `expect.modules` is checked for every scenario.
+- Apps: a host opens in the modules shell.
+  - Phone: a bottom bar with Spaces · Agents · Work · More.
+  - iPad / large Android: main-plus's three columns.
+  - Settings → Modules has switches, settings, greyed modules with hints, Set up, drag to reorder,
+    the probe's facts and Check again.
+  - Every module is a placeholder in its own file. Agents is the old host screen, so everything
+    stays reachable.
+  - Host records gained `modules` and `facts`, both optional.
+- **Not run (no devices in this slice):** the new UI tests (`ModulesUITests` on both apps) only
+  type-check and compile. Every existing host-screen golden now has the bottom bar or the columns.
+  The dashboard screenshot goldens (iOS and Android) and the store shots need re-recording before
+  `--snapshots` passes.
+
 ## slice-25-remove-company (#70, 2026-12-30)
 
 donut is becoming a modular herdr remote app modelled on herdr-app's `main-plus` layout; the

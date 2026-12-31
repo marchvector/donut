@@ -15,6 +15,9 @@ final class HubController {
     private var host: Host
     private let onPin: (String) -> Void
     private let onCore: (String) -> Void
+    /// Every new SSH connection under the feed (the modules' capability probe runs on it, #71).
+    /// Called before hc is tried, so a host without hc is still probed.
+    @ObservationIgnored var onConnected: ((SshSession) -> Void)?
 
     init(host: Host, onPin: @escaping (String) -> Void, onCore: @escaping (String) -> Void = { _ in }) {
         self.host = host
@@ -40,6 +43,7 @@ final class HubController {
         do {
             let ssh = try await SshSession.connect(target: host.target, signer: try DeviceKey.loadOrCreate())
             self.ssh = ssh
+            onConnected?(ssh)
             do {
                 hub = try await ssh.openHub(observer: Obs(self))
                 refresh()
