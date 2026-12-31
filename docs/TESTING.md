@@ -47,10 +47,10 @@ iPhone simulator, `mosh-server` and `xcodegen`.
 | Stored state on the Mac (#26) | `scripts/swift-state-tests.sh` | <1 min |
 | App and UI tests type-check | `scripts/ios-typecheck.sh` | ~1 min |
 | UI, `default` scenario with the standard fleet (lifecycle, accessibility, network, push, features) | `scripts/ios-ui-tests.sh UDID --fleet` | ~25 min |
-| UI, every other scenario (each runs only its `testIn<Scenario>…` tests and screenshots) | `DONUT_SCENARIOS="empty big-org needs-you live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout modules#full modules#bare modules#locked modules#hostile modules#partial herdr-plus account#ready account#none account#hostile account#switch-fails account#broken" scripts/ios-ui-tests.sh UDID` | ~25 min |
+| UI, every other scenario (each runs only its `testIn<Scenario>…` tests and screenshots) | `DONUT_SCENARIOS="empty big-org needs-you live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout modules#full modules#bare modules#locked modules#hostile modules#partial herdr-plus account#ready account#none account#hostile account#switch-fails account#broken changes" scripts/ios-ui-tests.sh UDID` | ~25 min |
 | UI on the small and large ends (iPhone SE, iPad; the script creates them when missing and shuts down only what it booted) | `scripts/ios-ui-tests.sh UDID --sizes` | ~60 min |
 | Screenshot goldens (6 scenarios × 8 screens × 4 variants) | `DONUT_SCENARIOS="default empty big-org needs-you hostile multi-host#gamma" scripts/ios-ui-tests.sh UDID --snapshots` (compare), `scripts/update-goldens.sh UDID` (record) | ~60 min |
-| Android UI, every scenario with the fleet (needs a booted emulator; `ANDROID_NDK_HOME` for the core; `soak` runs its 60 s CI-short mode) | `DONUT_SCENARIOS="default empty needs-you big-org live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout modules#full modules#bare modules#locked modules#hostile modules#partial herdr-plus account#ready account#none account#hostile account#switch-fails account#broken" scripts/android-ui-tests.sh --serial emulator-5554 --fleet` | ~25 min |
+| Android UI, every scenario with the fleet (needs a booted emulator; `ANDROID_NDK_HOME` for the core; `soak` runs its 60 s CI-short mode) | `DONUT_SCENARIOS="default empty needs-you big-org live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout modules#full modules#bare modules#locked modules#hostile modules#partial herdr-plus account#ready account#none account#hostile account#switch-fails account#broken changes" scripts/android-ui-tests.sh --serial emulator-5554 --fleet` | ~25 min |
 | Android screenshot goldens (6 scenarios × 8 screens × 4 variants) | `scripts/android-ui-tests.sh --serial emulator-5554 --snapshots` (compare), `scripts/android-update-goldens.sh --serial emulator-5554` (record) | ~60 min |
 | Android snapshot diff and other JVM unit tests (no device) | `(cd android && ./gradlew testDebugUnitTest)` | <1 min |
 | Nightly, short mode | `scripts/soak.sh --core --smoke`, `scripts/ios-ui-tests.sh UDID --nightly --only testNightlyBackgroundTenMinutes` (`TEST_RUNNER_DONUT_NIGHTLY_BACKGROUND_SECONDS=60` shortens it), `scripts/ios-monkey.sh UDID --minutes 2`, `scripts/android-monkey.sh --minutes 2`, `scripts/fuzz.sh --seconds 30` | ~15 min |
@@ -165,6 +165,11 @@ What it serves:
   session's Claude under its hc terminal (`tools/testsshd/src/fakes/cswap.rs`), never run. A switch
   changes the default for the rest of the server's life. Without `cswap` the host has none (unless
   `capabilities.cswap`, which lists no accounts).
+- **the worktree command** (`donut_ffi::worktree_command()`, #75: the Files and Changes modules'
+  git status, diffs and commits): the real script under `/bin/sh` with the app's stdin, against
+  the scenario's real repos (`tools/testsshd/src/fakes/worktree.rs`). Only folders inside the
+  sandbox run (resolved, never in `.git`); others answer as gone. git reads no user or system
+  config and commits as a fixed test identity.
 - **SFTP** of the sandbox, and `ssh -L` to `localhost` / `127.0.0.1` only.
 
 Fakes of host programs live one file each in `tools/testsshd/src/fakes/` and are answered with
@@ -285,6 +290,8 @@ and `herdr` (#72: `spaces` names, `agents` and `need_you` counts and agent `grou
 by `donut_herdr` from the scenario's doc, terminals, git and nest file with default settings).
 `accounts` (#74) is what the app's parser reads from the fake cswap: `{"cswap": false}`, or `active`,
 `accounts` (numbers in order), `sessions` (terminal → account) and `pinned` (terminals).
+`worktree` (#75: repo path → `branch`, `files` path → M/A/D/U, `added`, `removed`, through the
+fake worktree command and the app's own parser).
 UI tests may read the same facts.
 
 **`herdr`** (#72 #73, `src/fakes/herdr.rs`) is the herdr-app side of the fake hc; the host's own
@@ -319,6 +326,7 @@ value removes one) and sends a `labels` event. Nothing else runs on a fake machi
 | `herdr-plus` | #72 #73: a herdr-app host laid out like main-plus: spaces api (a split server tab, a tests tab), web and docs (nested under web by the nest file), machine lab with a gpu space; helpers via hc's `parent`, an agent nested by `nest.parent`, a pinned agent, git on api. `tests/herdr.rs` drives the app's `HerdrFeed` (pins, a New tab adopted live); `HerdrPlus…UITests` (both apps) check Spaces, Agents, Tabs and Panes |
 | `herdr-broken` | #72: everything the herdr feed reads is broken: a host doc with no spaces list, a machine doc that is a string, a hostile machine doc, a machine listed but unreachable (`herdr.away`), a nest file that isn't JSON. `tests/herdr.rs` checks the feed reports the problem, keeps the usable parts cleaned and the agents list working (Rust only, no UI tests) |
 | `account` | #74: hosts for the Account module. `#ready`: cswap with three accounts (the default #2 near its limits, #1 with room, #3 needing a new sign-in, shown from its last good reading), a Claude session on the default in t1 and one pinned to #1 in t2. `#none`: hc but no cswap: the module is unavailable. `#hostile`: the accounts script answers with escapes, bidi overrides, forged sections and junk numbers. `#switch-fails`: as ready, but `cswap switch` fails. `tests/account.rs` reads and switches each through the app's core; `AccountUITests` (both apps) check the card, the accounts and Make default |
+| `changes` | #75: the Files and Changes modules. A herdr-app layout: space `app` on a real repo `work/app` (main; an edited `src/app.py`, a deleted `old.txt`, an untracked `notes/new.md`) with the focused agent in `work/app/src`, space `fresh` on `work/fresh` (branch spike; an edit and an untracked file), space `notes` on a plain folder. Commits really commit (the sandbox is fresh on every start). `tests/worktree.rs` runs `HostGit` and `working_folders` over SSH; `FilesChangesUITests` (both apps) |
 | `store` | #55: store screenshots. Quillfern, a fictional notes app: 11 agents (6 working, 2 idle, 1 done, 3 blocked with one-tap answers: a Bash and an edit permission, each with a lasting option, and a date-format question), a plain shell, six chat transcripts, three custom layouts (`App board`, `Platform`, `Waiting on me`), fake git branches per project under `/home/dev`, notes in the sandbox and a real `quillfern-web` repo with an uncommitted edit and a new test file |
 
 The mosh `resize_flood` hook is a `WINCH` trap. A shell only runs traps between commands, so a

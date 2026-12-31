@@ -58,7 +58,7 @@ fn exp<'a>(sc: &'a Scenario, k: &str) -> Option<&'a Value> {
 /// key is a typo or an unchecked promise, and fails.
 const CHECKED_KEYS: &[&str] = &[
     "hc", "agents", "blocked", "terminals", "churn_events", "host", "handshake", "one_tap", "no_one_tap", "lasting",
-    "user_layouts", "repos", "dirty", "modules", "herdr", "accounts",
+    "user_layouts", "repos", "dirty", "modules", "herdr", "accounts", "worktree",
     "blocked_at_ms", "gaps_at_ms", "restart_at_ms", "removed_at_ms", "finished_at_ms", "finished",
 ];
 /// Read by `scale_and_restart_scenarios_hold_what_they_promise`.
@@ -86,6 +86,8 @@ fn check(spec: &str) {
     // The herdr-app layout the Spaces and Agents modules draw from it (#72).
     donut_testsshd::fakes::herdr::check_expect(&sc).unwrap_or_else(|e| panic!("{name}: {e}"));
     donut_testsshd::fakes::cswap::check_expect(&sc).unwrap_or_else(|e| panic!("{name}: {e}"));
+    // The Files and Changes modules' git, through the fake worktree command (#75).
+    donut_testsshd::fakes::worktree::check_expect(&sc, &root).unwrap_or_else(|e| panic!("{name}: {e}"));
     // hc: the table, blocked agents, and the one-tap prompt parser over every screen.
     if let Some(n) = exp(&sc, "hc") {
         assert_eq!(sc.hc.is_some(), n.as_bool().unwrap(), "{name}: hc");

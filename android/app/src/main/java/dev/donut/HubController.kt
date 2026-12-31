@@ -119,6 +119,8 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
 
     /** SFTP over the dashboard's own connection (the share target uploads images with it). */
     suspend fun openFiles(): uniffi.donut_ffi.RemoteFiles = ssh?.openFiles() ?: throw IllegalStateException("not connected")
+    /** git on the host over the feed's connection (the Files and Changes modules, #75). */
+    fun openGit(): uniffi.donut_ffi.HostGit = ssh?.takeIf { !it.isClosed() }?.let { uniffi.donut_ffi.HostGit(it) } ?: throw IllegalStateException("not connected")
 
     suspend fun peek(address: String): String =
         runCatching { hub?.readScreen(address, 60u) }.getOrNull() ?: "Couldn't read the screen."

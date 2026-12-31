@@ -58,12 +58,27 @@ private struct FileRow: View {
     }
 }
 
-/// One file's diff: hunks of numbered, syntax-coloured lines. Long lines scroll sideways.
+/// One file's diff: hunks of numbered, syntax-coloured lines. Long lines scroll sideways. Opened
+/// from an agent's edits (`init(hub:file:)`) or from the Changes module's folder (#75).
 struct DiffView: View {
-    let hub: HubController
-    let file: EditedFile
+    let title: String
+    let subtitle: String
+    let fetch: () async throws -> FileDiff
     @State private var diff: FileDiff?
     @State private var error: String?
+
+    init(title: String, subtitle: String, fetch: @escaping () async throws -> FileDiff) {
+        self.title = title
+        self.subtitle = subtitle
+        self.fetch = fetch
+    }
+
+    init(hub: HubController, file: EditedFile) {
+        self.init(title: file.display.split(separator: "/").last.map(String.init) ?? file.display, subtitle: file.display) {
+            guard let h = hub.hub else { throw DonutError.Network(detail: "Not connected.") }
+            return try await h.fileDiff(path: file.path)
+        }
+    }
 
     var body: some View {
         ScrollView([.vertical, .horizontal]) {
@@ -83,7 +98,7 @@ struct DiffView: View {
                 }
             }
         }
-        .navigationTitle(file.display.split(separator: "/").last.map(String.init) ?? file.display)
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
         .task { await load() }
@@ -91,7 +106,7 @@ struct DiffView: View {
 
     @ViewBuilder private func header(_ d: FileDiff) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(file.display).font(Theme.monoSmall).foregroundStyle(Theme.dim).textSelection(.enabled)
+            Text(subtitle).font(Theme.monoSmall).foregroundStyle(Theme.dim).textSelection(.enabled)
             HStack(spacing: 10) {
                 Text(Self.status(d.status)).font(.caption.bold())
                 if d.added > 0 { Text("+\(d.added)").foregroundStyle(.green).font(Theme.monoSmall) }
@@ -116,8 +131,7 @@ struct DiffView: View {
     }
 
     private func load() async {
-        guard let h = hub.hub else { error = "Not connected."; return }
-        do { diff = try await h.fileDiff(path: file.path); error = nil }
+        do { diff = try await fetch(); error = nil }
         catch { self.error = TerminalController.describe(error) }
     }
 }
