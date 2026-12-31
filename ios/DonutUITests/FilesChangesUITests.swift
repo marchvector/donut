@@ -101,6 +101,22 @@ extension DonutUITests {
         XCTAssertTrue(any("changes.problem").label.contains("Not a git repository"))
     }
 
+    /// A diff with two hunks draws both: long.txt is edited at lines 3 and 28. A later hunk's lines
+    /// once shared ids with the first's in the lazy stack and drew as blank space.
+    @objc func testInChangesDiffDrawsEveryHunk() {
+        openHost()
+        openSideModule("changes")
+        XCTAssertTrue(any("changes.count").waitForExistence(timeout: 20))
+        pickFolder("changes", endingWith: "/work/fresh")
+        let file = any("changes.file.long.txt")
+        XCTAssertTrue(file.waitForExistence(timeout: 15), "long.txt isn't listed")
+        file.tap()
+        XCTAssertTrue(labelled("line 3 is new").waitForExistence(timeout: 15), "the first hunk")
+        let second = labelled("line 28 is new")
+        XCTAssertTrue(reveal(second), "the second hunk's line doesn't draw")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '@@'")).count >= 2, "two hunk headers")
+    }
+
     /// The per-agent view is kept under Agent edits (the scenario's agent has no transcript, so
     /// the switch only shows when one does; on the repos scenario it is covered by the Changes test).
     @objc func testInChangesShowsNoAgentEditsWithoutATranscript() {

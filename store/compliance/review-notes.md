@@ -43,8 +43,10 @@ Keep the host up for the whole review window and for later updates.
 
 ## Notes text (paste into App Store Connect once the TODOs are filled)
 
-> donut is an SSH and mosh terminal for the user's own servers, with a dashboard for herdr
-> agents running on them. It has no account and no server of its own.
+> donut is a remote for herdr, the agent workspace, on the user's own servers: the host's herdr
+> layout as modules (spaces, tabs, panes, agents, files, changes, GitHub, Jira, the Claude
+> account) chosen per host, plus an SSH and mosh terminal. It has no account; the only server of
+> ours it uses is the push relay below.
 >
 > To test it we run a demo server with sample data (a fictional team's agents):
 >
@@ -55,10 +57,15 @@ Keep the host up for the whole review window and for later updates.
 > 3. Tap the host. When donut shows the server's key fingerprint, compare it with
 >    `TODO SHA256:...` and tap **Trust and connect**. The demo server accepts the key the app
 >    generated (any key, for user `demo` only), so there is no password.
-> 4. The host screen lists the agents. **Needs you** shows three blocked agents; tap an answer
+> 4. The host opens on **Agents** (a bar at the bottom on iPhone: Spaces · Agents · Work · More; three
+>    columns on iPad). It lists the agents: **Needs you** shows three blocked agents; tap an answer
 >    button to answer one. Tap an agent for its chat, or **Shell** for a terminal.
-> 5. **Files** browses and edits files in the demo user's home folder. **Layouts** shows Kanban,
->    Wall and the other views.
+> 5. **Work** shows sample GitHub pull requests, and **More** (the toolbar on iPad) the other
+>    modules: Files, Changes, Account and **Modules**, which turns modules on and off. The demo
+>    host has no herdr-app layout and no Jira login, so Spaces, Tabs, Panes and Jira show a line
+>    saying what the host lacks; that is expected.
+> 6. **Files** browses and edits files in the demo user's home folder. **Layouts** (in Agents)
+>    shows Kanban, Wall and the other views.
 >
 > The demo server is a sandbox: its terminal shows sample output and echoes what you type, but
 > runs no commands, and it is reset every night. If the network blocks UDP, turn off **Use mosh**

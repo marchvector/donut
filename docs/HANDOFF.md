@@ -1,4 +1,4 @@
-# Handoff (2026-12-30)
+# Handoff (2026-12-31)
 
 State: stacked draft PRs #38 (slice-1) … #60 (slice-18-push-relay) on marchvector/donut, each on
 its parent branch; main = the scaffold. Review as a chain, then collapse into one PR to main.
@@ -24,19 +24,45 @@ donut is now a modular herdr remote modelled on herdr-app's `main-plus`
 | `slice-33-guided-setup` | #78 | Host setup from the phone |
 | `slice-34-ipad-portrait` | – | iPad / tablet portrait: Work in a sheet, the host list steps aside |
 | `slice-35-pane-focus` | – | a picked pane or agent is the focus for Files, Changes and Account |
+| `slice-36-verify-and-store` | – | the compiled-only checks run on devices; store copy for the modular remote; goldens and store shots re-recorded |
 
 Every new UI test passed on an iPhone 17 simulator and an Android API 37 emulator in the
 integration run, except the items below. What's left:
 
-- **Not run on a device:** the iOS diff-hunk fix (no scenario has a multi-hunk diff), the
-  herdr modules' unavailable state (`testInModulesBareSpacesSaysWhyAndOffersSetUp`), and the
-  `side_panel` setting (core-tested; both apps open a module from the menu as a sheet).
 - **Flaky:** iOS `testComposeSendsText`, Android `testInReposChangesKeepsAgentEdits` (each passed
   on rerun). The fake hc accepts only one events subscriber.
 - **Unset:** `DEFAULT_RELAY_URL`, `DEFAULT_NOTIFIER_SOURCE`; no twg profile setting.
-- **Store:** copy no longer mentions the company view but doesn't describe modules yet; the
-  screenshots listed in `store/README.md` need reshooting. Screenshot goldens need re-recording
-  before `--snapshots` passes.
+- **Store shots** show a host without a herdr-app layout. Adding one would turn Agents into herdr's
+  list and hide Needs you, Kanban and Wall. Choosing a new shot list is the owner's call
+  (`store/README.md`).
+
+## slice-36-verify-and-store (2026-12-31)
+
+What earlier slices only compiled, run on devices; the store copy; goldens and store shots.
+
+- Run on devices: `testInModulesBareSpacesSaysWhyAndOffersSetUp` (both apps), the `side_panel`
+  setting (new `SidePanelUITests` on a 1280x800 tablet display and its iPad twin
+  `testInHerdrPlusSidePanelOffOpensFilesFromTheMenuOnIPad`), the iOS diff-hunk fix (new
+  `testInChangesDiffDrawsEveryHunk`, both apps), and `setup#linux` / `#mac` / `#fail` on iOS.
+- Fixed: iOS's module hint (`ModuleAvailability`) put its identifier on the warning icon, so
+  VoiceOver and the test read "Warning" instead of why; it is now one element labelled with the
+  hint.
+- testsshd `changes`: `work/fresh` gains `long.txt`, edited at lines 3 and 28, so its diff has two
+  hunks (`tests/worktree.rs` counts 3 files there).
+- `scripts/store-screenshots.sh` takes `STORE_JOBS` (default 4) for its cargo and Gradle jobs.
+- Store copy (`store/listing/*`, `review-notes.md`, `store/README.md`): the modular herdr remote,
+  no company view; the iOS subtitle is now "herdr remote over SSH and mosh", so keywords drop
+  `remote`.
+- Mutation checks: with the old hunk-blind line ids the iOS hunk test fails; with `status.rs`
+  ignoring `side_panel` Android `SidePanelUITests` fails.
+- testsshd `store`: cswap (two accounts) and gh (two PRs, an issue) fixtures, so Account and
+  GitHub are ready in the store shots and on the demo host. The store tests pick the phone's
+  Agents tab first.
+- Goldens re-recorded (`--clean`): iOS iPhone 17 Pro 172 (6 scenarios × 8 screens all passed),
+  Android API 37 184. Store shots reshot on both platforms; `07-company.png` deleted.
+- Run: iPhone 17 Pro changes 5/5, modules#bare 2/2, setup#linux 3/3, #mac 1/1, #fail 1/1,
+  herdr-plus 5/5; iPad Pro 11 herdr-plus 6/6; Android API 37 changes 11, modules#bare 8,
+  herdr-plus 13, all passed.
 
 ## slice-35-pane-focus (2026-12-31)
 

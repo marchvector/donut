@@ -79,6 +79,10 @@ struct ModuleAvailability: View {
         if let hint = ctx.status.hint, ctx.status.state != .ready {
             Label(hint, systemImage: ctx.status.state == .checking ? "hourglass" : "exclamationmark.triangle")
                 .font(.footnote).foregroundStyle(ctx.status.state == .checking ? AnyShapeStyle(Theme.dim) : AnyShapeStyle(.orange))
+                // One element that reads the hint: without it the identifier landed on the icon,
+                // and VoiceOver and the tests read "Warning" instead of why.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(hint)
                 .accessibilityIdentifier("module.hint.\(ctx.id)")
             if let action = ctx.status.setupAction {
                 NavigationLink {

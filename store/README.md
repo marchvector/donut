@@ -28,14 +28,14 @@ Counted with `wc -m`. The limited fields have no trailing newline, so the count 
 |---|---|---|
 | ios `name.txt` | 30 | 25 |
 | ios `subtitle.txt` | 30 | 30 |
-| ios `promotional_text.txt` | 170 | 151 |
-| ios `description.txt` | 4000 | ~2850 |
-| ios `keywords.txt` (comma separated, no spaces after commas; words already in the name or subtitle left out) | 100 | 97 |
-| ios `release_notes.txt` | 4000 | ~260 |
+| ios `promotional_text.txt` | 170 | 156 |
+| ios `description.txt` | 4000 | ~3800 |
+| ios `keywords.txt` (comma separated, no spaces after commas; words already in the name or subtitle left out) | 100 | 96 |
+| ios `release_notes.txt` | 4000 | ~310 |
 | android `title.txt` | 30 | 25 |
-| android `short_description.txt` | 80 | 70 |
-| android `full_description.txt` | 4000 | ~3000 |
-| android `changelogs/1.txt` | 500 | 314 |
+| android `short_description.txt` | 80 | 74 |
+| android `full_description.txt` | 4000 | ~3980 |
+| android `changelogs/1.txt` | 500 | 284 |
 
 Re-count after edits: `wc -m store/listing/*/en-US/*.txt store/listing/android/en-US/changelogs/*.txt`.
 
@@ -54,7 +54,7 @@ Re-count after edits: `wc -m store/listing/*/en-US/*.txt store/listing/android/e
 | Demo host for review | Option A, `donut-testsshd --demo` in a container; deploy, then fill the address and fingerprint | `tools/testsshd/DEMO.md`, `compliance/review-notes.md` |
 
 The iOS name and subtitle are indexed for search, so `keywords.txt` leaves out their words
-(donut, terminal, agents, SSH, mosh, servers). No third-party trademarks in the keywords.
+(donut, terminal, agents, herdr, remote, SSH, mosh). No third-party trademarks in the keywords.
 
 ## What the user must still decide or do
 
@@ -98,19 +98,18 @@ say, in plain words:
 - Release Android builds block screenshots (`FLAG_SECURE`); store screenshots come from the
   debug hooks and the `store` scenario (#55).
 
-## Screenshots to reshoot (company view removed, #70)
+## Screenshots (reshot 2026-12-31, slice 36)
 
-The company / org view and Spend are gone from both apps, and so is the `07-company` shot
-(`captions.json`, both store-screenshot suites). The committed shots under
-`screenshots/final/` were **not** regenerated; reshoot with `scripts/store-screenshots.sh all
---frame` before the next submission. Until then these are stale:
+Every shot under `screenshots/final/` was reshot with `scripts/store-screenshots.sh all --frame`
+after the company view went (#70) and the modules landed; the `07-company` files are deleted.
+The `store` scenario now has cswap and gh fixtures, so Account and GitHub show as ready.
 
-| Shot | Why |
-|---|---|
-| `07-company.png`, every platform and device | the screen no longer exists; delete these files when reshooting (nothing writes them any more) |
-| `01-needs-you.png`, every platform and device | the host screen's top section still shows the Company and Spend rows |
-| `ios/iPad-Pro-13-inch-M5/*/08-ipad-split.png` | the dashboard beside the sidebar shows the Company and Spend rows |
-| `android/tablet7/*` and `android/tablet10/*`: `05-chat.png`, `06-files.png` (and any other shot whose left pane is the host screen) | the host pane shows the Company and Spend rows |
+Still open, for the owner: the shots show the host screen of a host **without** a herdr-app
+layout, so on iPad and tablets the Spaces, Tabs and Panes columns say "no herdr-app layout on
+this host yet". Giving `store` a layout fixes those columns but turns Agents into herdr's agent
+list, which moves Needs you (with its one-tap answers) and Layouts (Kanban, Wall) behind Host
+tools. So shots 01, 03 and 04 lose their screens. Showing the herdr modules properly means
+choosing a new shot list and captions (`captions.json`, both store-screenshot suites).
 
 ## Rules for this folder
 

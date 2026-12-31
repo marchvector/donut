@@ -53,6 +53,9 @@ extension DonutUITests {
 
     /// The host screen is up (its agents or its shell section), then its first events are in.
     func storeHostUp(timeout: TimeInterval = 20) -> Bool {
+        // A host with a herdr layout opens on Spaces on the phone: the shots want Agents.
+        let agents = app.buttons["shell.tab.agents"]
+        if agents.waitForExistence(timeout: 5) { agents.tap() }
         let up = NSPredicate { _, _ in
             ["Needs you", "Agents", "Shell"].contains { self.app.staticTexts[$0].firstMatch.exists }
         }

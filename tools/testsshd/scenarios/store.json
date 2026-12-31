@@ -1,5 +1,5 @@
 {
- "description": "Store screenshots (#55): Quillfern, a fictional notes app. 11 agents across HQ, App, Platform and Growth (6 working, 2 idle, 1 done, 3 blocked with one-tap answers: a Bash permission, an edit permission and a date-format question), a plain shell, six chat transcripts, three custom layouts, tidy notes in the sandbox and a real quillfern-web repo with an uncommitted edit and a new test file.",
+ "description": "Store screenshots (#55): Quillfern, a fictional notes app. 11 agents across HQ, App, Platform and Growth (6 working, 2 idle, 1 done, 3 blocked with one-tap answers: a Bash permission, an edit permission and a date-format question), a plain shell, six chat transcripts, three custom layouts, tidy notes in the sandbox and a real quillfern-web repo with an uncommitted edit and a new test file. cswap has two accounts and gh shows two pull requests and an issue, so Account and GitHub are ready. No herdr-app layout: with one, Agents becomes herdr's list and the Needs you, Kanban and Wall shots would lose their screens; Spaces, Tabs, Panes and Jira say what is missing.",
  "hc": {
   "screen_header": false,
   "terminals": [
@@ -18,7 +18,7 @@
      "team.company": "quillfern",
      "quillfern.team": "hq"
     },
-    "screen_text": "⏺ This week: ship 2.4, take sync v2 to 25%, publish pricing.\n  I posted the plan to notes/weekly-plan.md.\n\n> "
+    "screen_text": "\u23fa This week: ship 2.4, take sync v2 to 25%, publish pricing.\n  I posted the plan to notes/weekly-plan.md.\n\n> "
    },
    {
     "address": "t2",
@@ -37,7 +37,7 @@
      "claude.session": "00000000-0000-4000-8000-0000000000c2",
      "claude.cwd": "/home/dev/quillfern"
     },
-    "screen_text": "⏺ Release 2.4 is close. Three items left on the checklist.\n\n⏺ Read(docs/release-2.4.md)\n  ⎿  Read 42 lines\n\n⏺ iOS sync tests are waiting on Pip, the web footer on Tali.\n  Desktop offline drafts are in review.\n\n✻ Drafting the release notes… (esc to interrupt)\n\n> "
+    "screen_text": "\u23fa Release 2.4 is close. Three items left on the checklist.\n\n\u23fa Read(docs/release-2.4.md)\n  \u23bf  Read 42 lines\n\n\u23fa iOS sync tests are waiting on Pip, the web footer on Tali.\n  Desktop offline drafts are in review.\n\n\u273b Drafting the release notes\u2026 (esc to interrupt)\n\n> "
    },
    {
     "address": "t3",
@@ -61,7 +61,7 @@
      "claude.session": "00000000-0000-4000-8000-0000000000c3",
      "claude.cwd": "/home/dev/quillfern-ios"
     },
-    "screen_text": "⏺ Running the sync tests before I push.\n\n Bash command\n\n   swift test --filter SyncTests\n   Run the sync test suite\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. Yes, and don't ask again for swift test commands in /home/dev/quillfern-ios\n   3. No, and tell the agent what to do differently (esc)\n"
+    "screen_text": "\u23fa Running the sync tests before I push.\n\n Bash command\n\n   swift test --filter SyncTests\n   Run the sync test suite\n\n Do you want to proceed?\n \u276f 1. Yes\n   2. Yes, and don't ask again for swift test commands in /home/dev/quillfern-ios\n   3. No, and tell the agent what to do differently (esc)\n"
    },
    {
     "address": "t4",
@@ -78,7 +78,7 @@
      "team.company": "quillfern",
      "quillfern.team": "app"
     },
-    "screen_text": "⏺ Offline drafts now queue while the laptop is offline.\n\n⏺ Update(src/drafts/queue.ts)\n  ⎿  Updated with 24 additions and 3 removals\n\n⏺ Bash(npm test -- drafts)\n  ⎿  18 passed in 6.2s\n\n✻ Writing the retry test… (esc to interrupt)\n\n> "
+    "screen_text": "\u23fa Offline drafts now queue while the laptop is offline.\n\n\u23fa Update(src/drafts/queue.ts)\n  \u23bf  Updated with 24 additions and 3 removals\n\n\u23fa Bash(npm test -- drafts)\n  \u23bf  18 passed in 6.2s\n\n\u273b Writing the retry test\u2026 (esc to interrupt)\n\n> "
    },
    {
     "address": "t5",
@@ -102,7 +102,7 @@
      "claude.session": "00000000-0000-4000-8000-0000000000c5",
      "claude.cwd": "/home/dev/quillfern-web"
     },
-    "screen_text": "⏺ One choice before I finish the editor footer.\n\n──────────────────────────────────────────────────────────────────────────────\n ☐ Dates\n\nHow should the footer show when a note was last edited?\n\n❯ 1. Relative\n     \"2 hours ago\", then a date after a week\n  2. Short date\n     \"Dec 4\", the same everywhere\n  3. Date and time\n     \"Dec 4, 10:42\", the most precise\n  4. Type something.\n\nEnter to select · ↑/↓ to navigate · Esc to cancel\n"
+    "screen_text": "\u23fa One choice before I finish the editor footer.\n\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n \u2610 Dates\n\nHow should the footer show when a note was last edited?\n\n\u276f 1. Relative\n     \"2 hours ago\", then a date after a week\n  2. Short date\n     \"Dec 4\", the same everywhere\n  3. Date and time\n     \"Dec 4, 10:42\", the most precise\n  4. Type something.\n\nEnter to select \u00b7 \u2191/\u2193 to navigate \u00b7 Esc to cancel\n"
    },
    {
     "address": "t6",
@@ -121,7 +121,7 @@
      "claude.session": "00000000-0000-4000-8000-0000000000c6",
      "claude.cwd": "/home/dev/sync-api"
     },
-    "screen_text": "⏺ Sync v2 is live for 10% of accounts. Error rate is flat.\n\n⏺ Bash(./scripts/rollout.sh status)\n  ⎿  sync-v2  10%  errors 0.02%  p95 180 ms\n\n⏺ Next step is 25% once Kit's merge fix lands.\n\n✻ Watching the dashboards… (esc to interrupt)\n\n> "
+    "screen_text": "\u23fa Sync v2 is live for 10% of accounts. Error rate is flat.\n\n\u23fa Bash(./scripts/rollout.sh status)\n  \u23bf  sync-v2  10%  errors 0.02%  p95 180 ms\n\n\u23fa Next step is 25% once Kit's merge fix lands.\n\n\u273b Watching the dashboards\u2026 (esc to interrupt)\n\n> "
    },
    {
     "address": "t7",
@@ -145,7 +145,7 @@
      "claude.session": "00000000-0000-4000-8000-0000000000c7",
      "claude.cwd": "/home/dev/sync-api"
     },
-    "screen_text": "⏺ Update(src/sync/merge.rs)\n Edit file\n src/sync/merge.rs\n╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\n  48 -    let winner = newest(a, b);\n  48 +    let winner = merge_fields(a, b);\n╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\n Do you want to make this edit to merge.rs?\n ❯ 1. Yes\n   2. Yes, allow all edits during this session (shift+tab)\n   3. No, and tell the agent what to do differently (esc)\n"
+    "screen_text": "\u23fa Update(src/sync/merge.rs)\n Edit file\n src/sync/merge.rs\n\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\n  48 -    let winner = newest(a, b);\n  48 +    let winner = merge_fields(a, b);\n\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\u254c\n Do you want to make this edit to merge.rs?\n \u276f 1. Yes\n   2. Yes, allow all edits during this session (shift+tab)\n   3. No, and tell the agent what to do differently (esc)\n"
    },
    {
     "address": "t8",
@@ -162,7 +162,7 @@
      "team.company": "quillfern",
      "quillfern.team": "platform"
     },
-    "screen_text": "⏺ Backups now run at 02:00 and keep 30 days.\n\n⏺ Update(backups/schedule.yml)\n  ⎿  Updated with 6 additions and 2 removals\n\n⏺ Bash(./backups/restore-check.sh --latest)\n  ⎿  restore ok  4.1 GB  2m 12s\n\n✻ Adding an alert for a missed run… (esc to interrupt)\n\n> "
+    "screen_text": "\u23fa Backups now run at 02:00 and keep 30 days.\n\n\u23fa Update(backups/schedule.yml)\n  \u23bf  Updated with 6 additions and 2 removals\n\n\u23fa Bash(./backups/restore-check.sh --latest)\n  \u23bf  restore ok  4.1 GB  2m 12s\n\n\u273b Adding an alert for a missed run\u2026 (esc to interrupt)\n\n> "
    },
    {
     "address": "t9",
@@ -179,7 +179,7 @@
      "team.company": "quillfern",
      "quillfern.team": "platform"
     },
-    "screen_text": "⏺ Weekly usage report is ready.\n\n  Active writers  +6% week on week\n  Notes created   +9%\n  Sync errors     0.02%\n\n  Saved to reports/week-48.md.\n\n> "
+    "screen_text": "\u23fa Weekly usage report is ready.\n\n  Active writers  +6% week on week\n  Notes created   +9%\n  Sync errors     0.02%\n\n  Saved to reports/week-48.md.\n\n> "
    },
    {
     "address": "t10",
@@ -198,7 +198,7 @@
      "claude.session": "00000000-0000-4000-8000-0000000000ca",
      "claude.cwd": "/home/dev/site"
     },
-    "screen_text": "⏺ Pricing page: two plans, one table, no fine print.\n\n⏺ Update(content/pricing.md)\n  ⎿  Updated with 31 additions and 18 removals\n\n⏺ Free stays free. Pro adds version history.\n\n✻ Tightening the FAQ… (esc to interrupt)\n\n> "
+    "screen_text": "\u23fa Pricing page: two plans, one table, no fine print.\n\n\u23fa Update(content/pricing.md)\n  \u23bf  Updated with 31 additions and 18 removals\n\n\u23fa Free stays free. Pro adds version history.\n\n\u273b Tightening the FAQ\u2026 (esc to interrupt)\n\n> "
    },
    {
     "address": "t11",
@@ -215,7 +215,7 @@
      "team.company": "quillfern",
      "quillfern.team": "growth"
     },
-    "screen_text": "⏺ The 2.4 changelog is drafted in content/changelog/2.4.md.\n  I'll add the web footer line once Tali's change merges.\n\n> "
+    "screen_text": "\u23fa The 2.4 changelog is drafted in content/changelog/2.4.md.\n  I'll add the web footer line once Tali's change merges.\n\n> "
    },
    {
     "address": "t12",
@@ -440,5 +440,302 @@
    ]
   },
   "gaps_at_ms": []
+ },
+ "capabilities": {
+  "gh": "ok"
+ },
+ "cswap": {
+  "active": 1,
+  "accounts": [
+   {
+    "number": 1,
+    "email": "dev@example.com",
+    "alias": "team",
+    "usageStatus": "ok",
+    "usage": {
+     "fiveHour": {
+      "pct": 38.0
+     },
+     "sevenDay": {
+      "pct": 52.0
+     }
+    },
+    "plan": {
+     "label": "Max",
+     "subscriptionStatus": "active"
+    }
+   },
+   {
+    "number": 2,
+    "email": "spare@example.com",
+    "usageStatus": "ok",
+    "usage": {
+     "fiveHour": {
+      "pct": 6.0
+     },
+     "sevenDay": {
+      "pct": 21.0
+     }
+    },
+    "plan": {
+     "label": "Pro",
+     "subscriptionStatus": "active"
+    }
+   }
+  ],
+  "sessions": [
+   {
+    "terminal": "t5",
+    "name": "editor-footer",
+    "cwd": "/home/dev/quillfern-web"
+   },
+   {
+    "terminal": "t7",
+    "pinned": 2,
+    "name": "field-merge",
+    "cwd": "/home/dev/sync-api"
+   }
+  ]
+ },
+ "work": {
+  "github": {
+   "prs": [
+    {
+     "number": 482,
+     "title": "Editor footer shows when a note was edited",
+     "url": "https://github.com/quillfern/quillfern-web/pull/482",
+     "isDraft": false,
+     "state": "OPEN",
+     "updatedAt": "2026-12-29T10:00:00Z",
+     "reviewDecision": "APPROVED",
+     "author": {
+      "login": "tali"
+     },
+     "repository": {
+      "nameWithOwner": "quillfern/quillfern-web"
+     },
+     "headRefName": "feature/editor-footer",
+     "baseRefName": "main",
+     "additions": 86,
+     "deletions": 12,
+     "commits": {
+      "nodes": [
+       {
+        "commit": {
+         "statusCheckRollup": {
+          "state": "SUCCESS"
+         }
+        }
+       }
+      ]
+     },
+     "mine": true,
+     "detail": {
+      "merged": false,
+      "body": "Shows \"Edited 2 min ago\" in the editor footer.\n\n- relative dates under a day\n- absolute dates after",
+      "createdAt": "2026-12-27T08:00:00Z",
+      "changedFiles": 4,
+      "comments": {
+       "totalCount": 2
+      },
+      "labels": {
+       "nodes": [
+        {
+         "name": "ui",
+         "color": "0e8a16"
+        }
+       ]
+      },
+      "reviewRequests": {
+       "nodes": [
+        {
+         "requestedReviewer": {
+          "login": "juno"
+         }
+        },
+        {
+         "requestedReviewer": {
+          "name": "web-team"
+         }
+        }
+       ]
+      },
+      "latestReviews": {
+       "nodes": [
+        {
+         "author": {
+          "login": "orrin"
+         },
+         "state": "APPROVED",
+         "submittedAt": "2026-12-28T12:00:00Z"
+        }
+       ]
+      },
+      "checkCommit": {
+       "nodes": [
+        {
+         "commit": {
+          "statusCheckRollup": {
+           "state": "FAILURE",
+           "contexts": {
+            "nodes": [
+             {
+              "name": "build",
+              "status": "COMPLETED",
+              "conclusion": "SUCCESS",
+              "detailsUrl": "https://ci.example.org/runs/1"
+             },
+             {
+              "name": "ui-tests",
+              "status": "COMPLETED",
+              "conclusion": "FAILURE",
+              "detailsUrl": "https://ci.example.org/runs/2"
+             }
+            ]
+           }
+          }
+         }
+        }
+       ]
+      }
+     }
+    },
+    {
+     "number": 479,
+     "title": "Sync v2 behind a flag",
+     "url": "https://github.com/quillfern/quillfern-web/pull/479",
+     "isDraft": false,
+     "state": "OPEN",
+     "updatedAt": "2026-12-29T10:00:00Z",
+     "reviewDecision": "REVIEW_REQUIRED",
+     "author": {
+      "login": "kit"
+     },
+     "repository": {
+      "nameWithOwner": "quillfern/quillfern-web"
+     },
+     "headRefName": "sync-v2",
+     "baseRefName": "main",
+     "additions": 240,
+     "deletions": 31,
+     "commits": {
+      "nodes": [
+       {
+        "commit": {
+         "statusCheckRollup": {
+          "state": "SUCCESS"
+         }
+        }
+       }
+      ]
+     },
+     "mine": false,
+     "detail": {
+      "merged": false,
+      "body": "Shows \"Edited 2 min ago\" in the editor footer.\n\n- relative dates under a day\n- absolute dates after",
+      "createdAt": "2026-12-27T08:00:00Z",
+      "changedFiles": 4,
+      "comments": {
+       "totalCount": 2
+      },
+      "labels": {
+       "nodes": [
+        {
+         "name": "ui",
+         "color": "0e8a16"
+        }
+       ]
+      },
+      "reviewRequests": {
+       "nodes": [
+        {
+         "requestedReviewer": {
+          "login": "juno"
+         }
+        },
+        {
+         "requestedReviewer": {
+          "name": "web-team"
+         }
+        }
+       ]
+      },
+      "latestReviews": {
+       "nodes": [
+        {
+         "author": {
+          "login": "orrin"
+         },
+         "state": "APPROVED",
+         "submittedAt": "2026-12-28T12:00:00Z"
+        }
+       ]
+      },
+      "checkCommit": {
+       "nodes": [
+        {
+         "commit": {
+          "statusCheckRollup": {
+           "state": "FAILURE",
+           "contexts": {
+            "nodes": [
+             {
+              "name": "build",
+              "status": "COMPLETED",
+              "conclusion": "SUCCESS",
+              "detailsUrl": "https://ci.example.org/runs/1"
+             },
+             {
+              "name": "ui-tests",
+              "status": "COMPLETED",
+              "conclusion": "FAILURE",
+              "detailsUrl": "https://ci.example.org/runs/2"
+             }
+            ]
+           }
+          }
+         }
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "issues": [
+    {
+     "number": 131,
+     "title": "Dates in the footer ignore the locale",
+     "url": "https://github.com/quillfern/quillfern-web/issues/131",
+     "state": "OPEN",
+     "stateReason": null,
+     "updatedAt": "2026-12-28T09:00:00Z",
+     "author": {
+      "login": "orrin"
+     },
+     "repository": {
+      "nameWithOwner": "quillfern/quillfern-web"
+     },
+     "labels": {
+      "nodes": [
+       {
+        "name": "bug",
+        "color": "d73a4a"
+       }
+      ]
+     },
+     "assignees": {
+      "nodes": [
+       {
+        "login": "tali"
+       }
+      ]
+     },
+     "comments": {
+      "totalCount": 3
+     },
+     "mine": true
+    }
+   ]
+  }
  }
 }

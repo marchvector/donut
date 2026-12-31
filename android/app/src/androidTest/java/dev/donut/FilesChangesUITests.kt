@@ -100,6 +100,18 @@ class FilesChangesUITests : DonutTest() {
         assertTrue(text("changes.problem").contains("Not a git repository"))
     }
 
+    /** A diff with two hunks draws both (long.txt is edited at lines 3 and 28), as iOS checks. */
+    @Test fun testInChangesDiffDrawsEveryHunk() {
+        openHost()
+        openSideModule("changes")
+        waitTag("changes.count", 20_000)
+        pickFolder("changes", "/work/fresh")
+        waitTag("changes.file.long.txt", 15_000)
+        tapTag("changes.file.long.txt")
+        waitFor("the first hunk", 15_000) { exists(hasText("line 3 is new", substring = true)) }
+        assertTrue("the second hunk's line doesn't draw", reveal(hasText("line 28 is new", substring = true)))
+    }
+
     @Test fun testInChangesShowsNoAgentEditsWithoutATranscript() {
         openHost()
         openSideModule("changes")
