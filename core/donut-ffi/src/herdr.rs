@@ -493,10 +493,19 @@ async fn load_local(hub: &HcHub, state: &Mutex<FeedState>) {
         }
         Ok(Err(e)) => {
             st.loaded = true;
-            st.problem = Some(format!("herdr-app's layout couldn't be read: {e}"));
+            st.problem = Some(problem(&e));
         }
-        Err(e) => st.problem = Some(format!("herdr-app's layout couldn't be read: {e}")),
+        Err(e) => st.problem = Some(problem(&e.to_string())),
     }
+}
+
+/// Characters of a problem line shown.
+const MAX_PROBLEM: usize = 300;
+
+/// The problem line for a doc that couldn't be read: hc's own error text is the host's, so it is
+/// cleaned and bounded like everything else from there.
+fn problem(why: &str) -> String {
+    donut_hc::shown(&format!("herdr-app's layout couldn't be read: {why}"), MAX_PROBLEM)
 }
 
 /// Read every connected machine's doc and its nest file, and the host's nest file.
@@ -672,5 +681,15 @@ async fn run(hub: Arc<HcHub>, state: Arc<Mutex<FeedState>>, observer: Arc<dyn He
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn problems_from_the_host_are_cleaned_and_bounded() {
+        let p = super::problem(&format!("bad\u{1b}[2J\u{202e}{}", "x".repeat(10_000)));
+        assert!(p.starts_with("herdr-app's layout couldn't be read: bad[2J"), "{p}");
+        assert_eq!(p.chars().count(), super::MAX_PROBLEM);
     }
 }
