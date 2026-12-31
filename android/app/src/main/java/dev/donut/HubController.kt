@@ -24,6 +24,8 @@ sealed interface HubPhase {
 class HubController(private var host: Host, private val onPin: (String) -> Unit) {
     var phase by mutableStateOf<HubPhase>(HubPhase.Connecting); private set
     var agents by mutableStateOf<List<AgentRow>>(emptyList()); private set
+    /** Bumped on every change of the hub's terminals, even one [agents] doesn't show (a label). */
+    var changes by mutableStateOf(0L); private set
     var problem by mutableStateOf<String?>(null); private set
     private var ssh: SshSession? = null
     private var hub: HcHub? = null
@@ -51,7 +53,7 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
             onConnected?.invoke(s)
             try {
                 hub = s.openHub(object : HubObserver {
-                    override fun onAgentsChanged() { main.post { agents = hub?.agents() ?: emptyList() } }
+                    override fun onAgentsChanged() { main.post { agents = hub?.agents() ?: emptyList(); changes++ } }
                     override fun onHubStatus(problem: String?) { main.post { status(problem) } }
                 })
                 agents = hub?.agents() ?: emptyList()

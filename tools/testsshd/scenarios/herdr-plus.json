@@ -1,0 +1,70 @@
+{
+ "description": "A herdr-app host laid out like main-plus, for the Spaces, Agents, Tabs and Panes modules (#72 #73). The herdr-app doc has three spaces (api with a split server tab and a tests tab, web, docs nested under web by ~/.herdr-nest.json) and another machine, lab, with a gpu space. Agents: t1 working with a helper agent (t7) that started a test run (t8); t3 needs you, with t4 nested under it by hand (nest.parent); t5 is done and pinned; lab/t1 trains. Git: api is on spike, 2 ahead and 1 behind. A tab started from the phone is adopted into the doc, as herdr-app would.",
+ "files": [
+  {"path": "README.md", "text": "# herdr-plus\n"}
+ ],
+ "hc": {
+  "terminals": [
+   {"address": "t1", "agent": true, "status": "working", "status_ms": 1763841000000, "title": "✳ Fix the login flow", "cwd": "/home/fake/src/api/server"},
+   {"address": "t2", "title": "zsh", "cwd": "/home/fake/src/api", "foreground": {"pid": 1101, "argv": ["zsh"], "cwd": "/home/fake/src/api"}},
+   {"address": "t3", "agent": true, "status": {"state": "blocked", "app": "claude", "kind": "permission", "msg": "Allow edits to src/auth.rs?"}, "status_ms": 1763841500000, "title": "✋ Rotate the session keys", "cwd": "/home/fake/src/api"},
+   {"address": "t4", "agent": true, "status": "idle", "status_ms": 1763840000000, "title": "Write the migration", "cwd": "/home/fake/src/api", "labels": {"nest.parent": "t3@1763800000000"}},
+   {"address": "t5", "agent": true, "status": "done", "status_ms": 1763841200000, "title": "Ship the landing page", "cwd": "/home/fake/src/web", "labels": {"herdr.pinned": "1"}},
+   {"address": "t6", "title": "zsh", "cwd": "/home/fake/src/docs", "foreground": {"pid": 1106, "argv": ["zsh"], "cwd": "/home/fake/src/docs"}},
+   {"address": "t7", "agent": true, "status": "working", "status_ms": 1763841100000, "name": "reviewer", "parent": "t1", "cwd": "/home/fake/src/api/server"},
+   {"address": "t8", "name": "test-run", "parent": "t7", "argv": ["cargo", "test"], "cwd": "/home/fake/src/api/server", "foreground": {"pid": 1108, "argv": ["cargo", "test"], "cwd": "/home/fake/src/api/server"}},
+   {"address": "lab/t1", "agent": true, "status": "working", "status_ms": 1763840500000, "title": "Train the ranking model", "cwd": "/srv/gpu"}
+  ],
+  "docs": {
+   "herdr-app": {
+    "spaces": [
+     {"id": "sp-api", "name": "api", "folder": "/home/fake/src/api", "tabs": [
+      {"id": "tb-server", "name": "server", "root": {"type": "row", "id": "tb-server", "children": [
+       {"type": "block", "id": "p-t1", "content": {"terminal": "t1"}},
+       {"type": "column", "id": "c-server", "children": [
+        {"type": "block", "id": "p-t2", "content": {"terminal": "t2"}},
+        {"type": "block", "id": "p-t3", "content": {"terminal": "t3"}}
+       ]}
+      ]}},
+      {"id": "tb-tests", "root": {"type": "row", "id": "tb-tests", "children": [{"type": "block", "id": "p-t4", "content": {"terminal": "t4"}}]}}
+     ]},
+     {"id": "sp-web", "name": "web", "folder": "/home/fake/src/web", "tabs": [
+      {"id": "tb-web", "name": "dev", "root": {"type": "row", "id": "tb-web", "children": [{"type": "block", "id": "p-t5", "content": {"terminal": "t5"}}]}}
+     ]},
+     {"id": "sp-docs", "folder": "/home/fake/src/docs", "tabs": [
+      {"id": "tb-docs", "root": {"type": "row", "id": "tb-docs", "children": [{"type": "block", "id": "p-t6", "content": {"terminal": "t6"}}]}}
+     ]}
+    ]
+   }
+  }
+ },
+ "herdr": {
+  "machines": {
+   "lab": {
+    "spaces": [
+     {"id": "sp-gpu", "name": "gpu", "folder": "/srv/gpu", "tabs": [
+      {"id": "tb-gpu", "name": "train", "root": {"type": "row", "id": "tb-gpu", "children": [{"type": "block", "id": "p-t1", "content": {"terminal": "t1"}}]}}
+     ]}
+    ]
+   }
+  },
+  "git": {
+   "/home/fake/src/api/server": {"repo": "acme-api", "branch": "spike", "ahead": 2, "behind": 1},
+   "/home/fake/src/web": {"repo": "web", "branch": "main"},
+   "lab:/srv/gpu": {"repo": "gpu-lab", "branch": "main"}
+  },
+  "nest": {
+   "": {"spaces": {"sp-docs": "sp-web"}}
+  }
+ },
+ "expect": {
+  "agents": 6,
+  "blocked": 1,
+  "herdr": {
+   "spaces": ["api", "web", "docs", "gpu"],
+   "agents": 4,
+   "need_you": 1,
+   "groups": ["Pinned", "Needs you", "Working"]
+  }
+ }
+}

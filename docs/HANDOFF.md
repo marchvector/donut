@@ -5,6 +5,27 @@ its parent branch; main = the scaffold. Review as a chain, then collapse into on
 slice-15 store listings + screenshots (#57), slice-16 bundle id com.marchvector.donut (#58),
 slice-17 store decisions (#59), slice-18 hosted push relay (#60).
 
+## slice-27-spaces-agents (#72, 2026-12-30)
+
+Spaces and Agents from herdr-app's layout (nest-side); the spec is [HERDR.md](HERDR.md).
+
+- Core: the new `core/donut-herdr` crate (sans IO) parses the `herdr-app` doc (spaces, tabs, the
+  split tree; other machines' docs with `machine/` ids), joins hc's terminals by `herdr.space` /
+  `herdr.tab`, builds helper trees from hc's `parent` and `nest.parent` with status roll-up,
+  sorts by priority or space, reads git info and `~/.herdr-nest.json` (read-only, capped, argv
+  only) and keeps the phone-local prefs (colours, folds, selection). donut-hc parses `parent`.
+  `donut-ffi/src/herdr.rs` runs it as `HcHub.herdr(observer)` → `HerdrFeed` with a docs-only
+  subscription (polled when that goes silent), pins through `terminal.label` and starts labelled
+  tabs with `terminal.run`. No `doc.set` anywhere.
+- testsshd: `fakes/herdr.rs`, the `herdr-plus` and `herdr-broken` scenarios, `expect.herdr`, and
+  `tests/herdr.rs` driving the feed end to end.
+- Apps: `Modules/Spaces/` (`HerdrController`, `SpacesModule`) and `Modules/Agents/` (Android
+  `modules/spaces/`, `modules/agents/`). Agents is the herdr list when the probe saw a herdr-app
+  doc, else the older host screen. The four herdr modules show the module's hint and Set up
+  when the host can't show them (`HerdrNotice(…, ctx)`).
+- Fixed on device: blank Agents rows (ids repeated across groups), a pin that showed only after
+  leaving the screen, and a module setting that showed only after reopening Settings.
+
 ## slice-26-modules (#71, 2026-12-30)
 
 The foundation every later slice plugs into; the full spec is [MODULES.md](MODULES.md).

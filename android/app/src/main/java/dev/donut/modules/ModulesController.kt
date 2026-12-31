@@ -37,6 +37,9 @@ class ModulesController(host: Host, private val store: HostStore) {
     var probing by mutableStateOf(false); private set
     /** Why the last probe failed (the cached facts, if any, still apply). */
     var probeProblem by mutableStateOf<String?>(null); private set
+    /** Bumped on every change of the settings book: a setting's new value changes no status, and
+     *  Compose skips an equal [statuses], so composables reading [value] watch this. */
+    var revision by mutableStateOf(0L); private set
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var ssh: SshSession? = null
@@ -47,7 +50,10 @@ class ModulesController(host: Host, private val store: HostStore) {
     fun status(id: String): ModuleStatus? = statuses.firstOrNull { it.id == id }
     /** On, and the host has what it needs: gate a module's live data on this. */
     fun isAvailable(id: String) = status(id)?.available ?: false
-    fun value(id: String, key: String): String = book.value(id, key) ?: ""
+    fun value(id: String, key: String): String {
+        @Suppress("UNUSED_VARIABLE") val r = revision
+        return book.value(id, key) ?: ""
+    }
 
     fun setEnabled(id: String, on: Boolean) { book.setEnabled(id, on); save() }
 
@@ -97,6 +103,7 @@ class ModulesController(host: Host, private val store: HostStore) {
     private fun save() { store.setModules(hostId, book.settingsJson()); refresh() }
 
     private fun refresh() {
+        revision++
         statuses = book.statuses()
         shell = book.shell()
         facts = book.facts()

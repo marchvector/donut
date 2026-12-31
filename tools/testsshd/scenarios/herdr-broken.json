@@ -1,0 +1,35 @@
+{
+ "description": "A herdr-app host where everything the Spaces and Agents modules read is broken (#72): the host's herdr-app doc has no spaces list, machine lab's doc is a string, machine zoo's is hostile (bidi and escape codes in names, a shell line as a terminal, a path as an id), machine far is listed as connected but unreachable, and the host's ~/.herdr-nest.json is not JSON. The feed must report the problem, keep the usable parts and never fail.",
+ "hc": {
+  "terminals": [
+   {"address": "t1", "agent": true, "status": "blocked", "status_ms": 1763841000000, "title": "Fix the build", "cwd": "/home/fake/src/api"},
+   {"address": "zoo/t1", "agent": true, "status": "working", "status_ms": 1763840000000, "title": "Index the docs", "cwd": "/srv/zoo"}
+  ],
+  "docs": {
+   "herdr-app": {"spaces": "not a list"}
+  }
+ },
+ "herdr": {
+  "machines": {
+   "lab": "not a doc",
+   "zoo": {"spaces": [
+    {"id": "sp-zoo", "name": "zoo\u202eevil\u001b[2J", "folder": "relative/path", "tabs": [
+     {"id": "tb-zoo", "root": {"type": "row", "id": "tb-zoo", "children": [
+      {"type": "block", "id": "p-bad", "content": {"terminal": "t1; rm -rf ~"}},
+      {"type": "block", "id": "p-t1", "content": {"terminal": "t1"}}
+     ]}}
+    ]},
+    {"id": "../etc", "name": "escape", "tabs": []}
+   ]},
+   "far": {"spaces": [{"id": "sp-far", "name": "far", "tabs": []}]}
+  },
+  "away": ["far"],
+  "nest": {
+   "": "{not json"
+  }
+ },
+ "expect": {
+  "agents": 2,
+  "blocked": 1
+ }
+}

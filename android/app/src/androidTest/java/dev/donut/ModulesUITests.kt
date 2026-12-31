@@ -68,14 +68,16 @@ class ModulesUITests : DonutTest() {
         waitTag("module.hint.work-github", 20_000)
         waitTag("module.setup.work-github", 20_000)
         openModulesScreen()
-        val toggle = hasTestTag("modules.toggle.spaces")
+        // Agents has its tab to itself (Spaces shares one with Tabs and Panes).
+        val toggle = hasTestTag("modules.toggle.agents")
         assertTrue(reveal(toggle))
         assertEquals(ToggleableState.On, compose.onNode(toggle).fetchSemanticsNode().config[SemanticsProperties.ToggleableState])
         compose.onNode(toggle).performClick()
         assertEquals(ToggleableState.Off, compose.onNode(toggle).fetchSemanticsNode().config[SemanticsProperties.ToggleableState])
         tapTag("modules.back")
         waitTag("shell.tab.more")
-        assertFalse("Spaces is off: no Spaces tab", exists(hasTestTag("shell.tab.spaces")))
+        assertFalse("Agents is off: no Agents tab", exists(hasTestTag("shell.tab.agents")))
+        assertTrue("the other tabs stay", exists(hasTestTag("shell.tab.spaces")))
         tapTag("shell.tab.more")
         waitTag("more.host")
     }
@@ -118,6 +120,15 @@ class ModulesUITests : DonutTest() {
         assertEquals("Files needs only SFTP", "", settledHint("files", 3_000))
         tapTag("modules.setup.agents")
         waitText("Action: install-hc", 5_000)
+    }
+
+    /** The Spaces module itself says why it is empty on a host without hc, with Set up. */
+    @Test fun testInModulesBareSpacesSaysWhyAndOffersSetUp() {
+        openHost()
+        if (!isWideWindow()) tapTag("shell.tab.spaces")
+        waitTag("module.setup.spaces", 20_000)
+        assertTrue(exists(hasTestTag("module.hint.spaces") and hasText("hc", substring = true)))
+        assertFalse("not an endless Connecting to hc…", exists(hasTestTag("herdr.empty")))
     }
 
     @Test fun testInModulesLockedAsksToUnlockTheKeychain() {

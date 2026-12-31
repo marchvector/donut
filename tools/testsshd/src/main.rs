@@ -577,6 +577,9 @@ fn fake_hc_reply(line: &str, ch: ChannelId, s: &mut Session, srv: &Srv) -> Resul
     let hc = &srv.hc;
     let id = req["id"].clone();
     let method = req["method"].as_str().unwrap_or("").to_owned();
+    if let Some(out) = donut_testsshd::fakes::herdr::handle(&req, ch, &srv.ctx.scenario, hc) {
+        return out.into_iter().try_for_each(|(c, line)| s.data(c, line.into_bytes()));
+    }
     match method.as_str() {
         "hello" => match h.hello(req["params"]["generation"].as_u64()) {
             Hello::Ok(r) => s.data(ch, rpc_reply(&id, r).into_bytes())?,
@@ -854,6 +857,9 @@ impl server::Handler for Srv {
             self.fake_hc.insert(ch, Vec::new());
             self.hc.lock().unwrap().channels.push(ch);
             return Ok(());
+        }
+        if let Some(out) = donut_testsshd::fakes::herdr::exec(&cmd, &self.ctx.scenario) {
+            return answer(ch, s, out);
         }
         if cmd == donut_ffi::probe_command() {
             return answer(ch, s, donut_testsshd::fakes::probe::output(&self.ctx.scenario));

@@ -23,11 +23,22 @@ extension DonutUITests {
     func moduleRow(_ id: String) -> XCUIElement { app.descendants(matching: .any)["modules.row.\(id)"].firstMatch }
     func moduleHint(_ id: String) -> XCUIElement { app.descendants(matching: .any)["modules.hint.\(id)"].firstMatch }
 
+    /// Scrolls the Modules list to a module's row, up first: an earlier check may have left the
+    /// list scrolled past it (reveal swipes down the list first, which never finds a row above).
+    @discardableResult
+    func showModuleRow(_ id: String) -> Bool {
+        let row = moduleRow(id)
+        let list = mainList.exists ? mainList : app!
+        for _ in 0..<6 where !(row.exists && row.isHittable) { list.swipeDown() }
+        for _ in 0..<12 where !(row.exists && row.isHittable) { list.swipeUp() }
+        return row.exists && row.isHittable
+    }
+
     /// The hint under a module, once the probe has decided it (not "Checking…").
     func settledHint(_ id: String, timeout: TimeInterval = 20) -> String {
         let end = Date().addingTimeInterval(timeout)
         while Date() < end {
-            _ = reveal(moduleRow(id), timeout: 2)
+            showModuleRow(id)
             let h = moduleHint(id)
             if h.exists, !h.label.contains("Checking") { return h.label }
             if !h.exists, moduleRow(id).exists { return "" }
@@ -53,14 +64,16 @@ extension DonutUITests {
         XCTAssertTrue(hint.waitForExistence(timeout: 20))
         XCTAssertTrue(app.descendants(matching: .any)["module.setup.work-github"].waitForExistence(timeout: 20), "gh is missing: Set up")
         openModulesScreen()
-        let spaces = app.switches["modules.toggle.spaces"].firstMatch
-        XCTAssertTrue(reveal(spaces))
-        XCTAssertEqual(spaces.value as? String, "1")
-        spaces.switches.firstMatch.exists ? spaces.switches.firstMatch.tap() : spaces.tap()
-        XCTAssertEqual(spaces.value as? String, "0")
+        // Agents has its tab to itself (Spaces shares one with Tabs and Panes).
+        let agents = app.switches["modules.toggle.agents"].firstMatch
+        XCTAssertTrue(reveal(agents))
+        XCTAssertEqual(agents.value as? String, "1")
+        agents.switches.firstMatch.exists ? agents.switches.firstMatch.tap() : agents.tap()
+        XCTAssertEqual(agents.value as? String, "0")
         goBack()
         XCTAssertTrue(app.buttons["shell.tab.more"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["shell.tab.spaces"].exists, "Spaces is off: no Spaces tab")
+        XCTAssertFalse(app.buttons["shell.tab.agents"].exists, "Agents is off: no Agents tab")
+        XCTAssertTrue(app.buttons["shell.tab.spaces"].exists, "the other tabs stay")
         // More keeps the host's own tools.
         XCTAssertTrue(app.descendants(matching: .any)["more.host"].exists)
     }
@@ -81,12 +94,14 @@ extension DonutUITests {
     @objc func testInModulesFullEveryModuleIsReady() {
         openHost()
         openModulesScreen()
-        XCTAssertTrue(app.descendants(matching: .any)["modules.fact.hc"].waitForExistence(timeout: 20))
         for id in ["spaces", "agents", "tabs", "panes", "account", "files", "changes", "work-github", "work-jira", "setup"] {
             XCTAssertTrue(reveal(moduleRow(id)), "no \(id) row")
             XCTAssertEqual(settledHint(id, timeout: 5), "", "\(id) should be ready")
         }
-        XCTAssertTrue(app.staticTexts["hc 0.1.23"].exists, "the probe's hc version")
+        // Below the modules: what the probe found.
+        let hc = app.descendants(matching: .any)["modules.fact.hc"].firstMatch
+        XCTAssertTrue(reveal(hc), "the probe's facts")
+        XCTAssertTrue(hc.label.contains("hc 0.1.23"), "the probe's hc version: \(hc.label)")
     }
 
     @objc func testInModulesBareGreysWhatTheHostLacks() {
@@ -96,8 +111,20 @@ extension DonutUITests {
         XCTAssertTrue(app.buttons["modules.setup.agents"].exists, "and offers Set up")
         XCTAssertTrue(settledHint("work-github").contains("GitHub CLI"))
         XCTAssertEqual(settledHint("files", timeout: 3), "", "Files needs only SFTP")
+        XCTAssertTrue(showModuleRow("agents"))
         app.buttons["modules.setup.agents"].tap()
         XCTAssertTrue(app.staticTexts["Action: install-hc"].waitForExistence(timeout: 5))
+    }
+
+    /// The Spaces module itself says why it is empty on a host without hc, with Set up, instead
+    /// of waiting forever on "Connecting to hc…".
+    @objc func testInModulesBareSpacesSaysWhyAndOffersSetUp() {
+        openHost()
+        let spaces = app.buttons["shell.tab.spaces"]
+        if spaces.waitForExistence(timeout: 10) { spaces.tap() }
+        XCTAssertTrue(app.descendants(matching: .any)["module.setup.spaces"].firstMatch.waitForExistence(timeout: 20), "no hc: Spaces offers Set up")
+        XCTAssertTrue(app.descendants(matching: .any)["module.hint.spaces"].firstMatch.label.contains("hc"))
+        XCTAssertFalse(app.descendants(matching: .any)["herdr.empty"].exists, "not an endless Connecting to hc…")
     }
 
     @objc func testInModulesLockedAsksToUnlockTheKeychain() {

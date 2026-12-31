@@ -18,6 +18,9 @@ final class ModulesController {
     private(set) var probing = false
     /// Why the last probe failed (the cached facts, if any, still apply).
     private(set) var probeProblem: String?
+    /// Bumped on every change of the settings book: a setting's new value changes no status, and
+    /// Observation skips an equal `statuses`, so views reading `value` watch this.
+    private(set) var revision = 0
 
     @ObservationIgnored private let book: HostModules
     @ObservationIgnored private let store: HostStore
@@ -35,7 +38,10 @@ final class ModulesController {
     func status(_ id: String) -> ModuleStatus? { statuses.first { $0.id == id } }
     /// On, and the host has what it needs: gate a module's live data on this.
     func isAvailable(_ id: String) -> Bool { status(id)?.available ?? false }
-    func value(_ id: String, _ key: String) -> String { book.value(id: id, key: key) ?? "" }
+    func value(_ id: String, _ key: String) -> String {
+        _ = revision
+        return book.value(id: id, key: key) ?? ""
+    }
 
     func setEnabled(_ id: String, _ on: Bool) {
         book.setEnabled(id: id, enabled: on)
@@ -101,6 +107,7 @@ final class ModulesController {
     }
 
     private func refresh() {
+        revision += 1
         statuses = book.statuses()
         shell = book.shell()
         facts = book.facts()

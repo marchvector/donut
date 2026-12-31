@@ -1,0 +1,1 @@
+{"seq":100,"terminals":[{"address":"t1","name":"full-lead","labels":{"herdr.space":"spf1","herdr.tab":"tb1"},"cwd":"/home/full/app","status":{"state":"working","app":"claude"},"foreground":{"pid":4000,"name":"2.1.330","argv":["claude"],"cwd":"/home/full/app"},"argv":["zsh"],"state":"live","created_ms":1763800000000,"screen":"exact","cols":120,"rows":40,"pid":1000,"turn":0}]}

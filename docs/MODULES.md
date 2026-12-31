@@ -50,9 +50,14 @@ each column.
   - the right: the Work panel. On iOS it is an inspector; on Android it starts folded when the
     window is under 840 dp.
   The menu holds Host setup, any side module with `side_panel` off, and Modules….
-- **The Agents module is today's host screen** until its own slice replaces it, so Needs you,
-  start agent, layouts, focus, chat, shell, files and forwards are all where they were.
-  Hosts, terminal, files, focus, palette, push and lock are untouched.
+- **Agents** is nest-side's agents list when the host has a herdr-app layout (#72,
+  [HERDR.md](HERDR.md)); without one it is the older host screen, so Needs you, start agent,
+  layouts, focus, chat, shell, files and forwards stay reachable. Either way the list ends with
+  Host tools (the older screen), and More has it too. Hosts, terminal, files, focus, palette, push
+  and lock are untouched.
+- **Spaces, Agents, Tabs and Panes say why** when the host can't show them: the module's hint
+  and its Set up action replace the "Connecting to hc…" line (`HerdrNotice` with the module's
+  context).
 
 Layout structure is read-only from the phone. Selecting, focusing and zooming are phone-local.
 Starting an agent (`terminal.run` with `herdr.space` / `herdr.tab` labels) is allowed. Renaming,
@@ -190,6 +195,9 @@ Each module renders from its own file:
 | `work-github` | `Modules/WorkGithub/WorkGithubModule.swift` | `modules/workgithub/WorkGithubModule.kt` |
 | `work-jira` | `Modules/WorkJira/WorkJiraModule.swift` | `modules/workjira/WorkJiraModule.kt` |
 | `setup` | `Modules/Setup/SetupModule.swift` | `modules/setup/SetupModule.kt` |
+
+Spaces, Agents, Tabs and Panes share one `HerdrController` per host (in the Spaces folder) on
+the core's `HerdrFeed`: docs/HERDR.md.
 
 A slice that builds a module replaces its file and adds anything else it needs (a controller, a
 core module, a testsshd fake) beside it:

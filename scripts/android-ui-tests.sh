@@ -14,7 +14,7 @@
 #                     Every scenario has Android tests: default empty needs-you big-org live
 #                     multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc
 #                     newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout
-#                     modules#full modules#bare modules#locked modules#hostile modules#partial
+#                     modules#full modules#bare modules#locked modules#hostile modules#partial herdr-plus
 #                     (add --fleet for the default scenario's fleet tests).
 #   --fleet           also start tools/testsshd/fleet.sh (its standard servers, or the SPECs that
 #                     follow up to the next flag) and pass its manifest to the tests.

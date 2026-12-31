@@ -47,10 +47,10 @@ iPhone simulator, `mosh-server` and `xcodegen`.
 | Stored state on the Mac (#26) | `scripts/swift-state-tests.sh` | <1 min |
 | App and UI tests type-check | `scripts/ios-typecheck.sh` | ~1 min |
 | UI, `default` scenario with the standard fleet (lifecycle, accessibility, network, push, features) | `scripts/ios-ui-tests.sh UDID --fleet` | ~25 min |
-| UI, every other scenario (each runs only its `testIn<Scenario>…` tests and screenshots) | `DONUT_SCENARIOS="empty big-org needs-you live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout modules#full modules#bare modules#locked modules#hostile modules#partial" scripts/ios-ui-tests.sh UDID` | ~25 min |
+| UI, every other scenario (each runs only its `testIn<Scenario>…` tests and screenshots) | `DONUT_SCENARIOS="empty big-org needs-you live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout modules#full modules#bare modules#locked modules#hostile modules#partial herdr-plus" scripts/ios-ui-tests.sh UDID` | ~25 min |
 | UI on the small and large ends (iPhone SE, iPad; the script creates them when missing and shuts down only what it booted) | `scripts/ios-ui-tests.sh UDID --sizes` | ~60 min |
 | Screenshot goldens (6 scenarios × 8 screens × 4 variants) | `DONUT_SCENARIOS="default empty big-org needs-you hostile multi-host#gamma" scripts/ios-ui-tests.sh UDID --snapshots` (compare), `scripts/update-goldens.sh UDID` (record) | ~60 min |
-| Android UI, every scenario with the fleet (needs a booted emulator; `ANDROID_NDK_HOME` for the core; `soak` runs its 60 s CI-short mode) | `DONUT_SCENARIOS="default empty needs-you big-org live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout modules#full modules#bare modules#locked modules#hostile modules#partial" scripts/android-ui-tests.sh --serial emulator-5554 --fleet` | ~25 min |
+| Android UI, every scenario with the fleet (needs a booted emulator; `ANDROID_NDK_HOME` for the core; `soak` runs its 60 s CI-short mode) | `DONUT_SCENARIOS="default empty needs-you big-org live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout modules#full modules#bare modules#locked modules#hostile modules#partial herdr-plus" scripts/android-ui-tests.sh --serial emulator-5554 --fleet` | ~25 min |
 | Android screenshot goldens (6 scenarios × 8 screens × 4 variants) | `scripts/android-ui-tests.sh --serial emulator-5554 --snapshots` (compare), `scripts/android-update-goldens.sh --serial emulator-5554` (record) | ~60 min |
 | Android snapshot diff and other JVM unit tests (no device) | `(cd android && ./gradlew testDebugUnitTest)` | <1 min |
 | Nightly, short mode | `scripts/soak.sh --core --smoke`, `scripts/ios-ui-tests.sh UDID --nightly --only testNightlyBackgroundTenMinutes` (`TEST_RUNNER_DONUT_NIGHTLY_BACKGROUND_SECONDS=60` shortens it), `scripts/ios-monkey.sh UDID --minutes 2`, `scripts/android-monkey.sh --minutes 2`, `scripts/fuzz.sh --seconds 30` | ~15 min |
@@ -268,8 +268,19 @@ confirm), `user_layouts` (a count, or `"refused"`), `repos` (path → branch, th
 real `GIT_ROOTS_COMMAND`), `dirty` (path → uncommitted files, each diffed with the app's own diff
 command), `blocked_at_ms` (time → blocked addresses on the server) and `gaps_at_ms` (when a
 client notices missed events) and `modules` (#71: `ready` / `unavailable` / `checking` module ids,
-`setup` id → action and `os`, from the fake probe through `donut_modules` with default settings).
+`setup` id → action and `os`, from the fake probe through `donut_modules` with default settings)
+and `herdr` (#72: `spaces` names, `agents` and `need_you` counts and agent `groups` titles, built
+by `donut_herdr` from the scenario's doc, terminals, git and nest file with default settings).
 UI tests may read the same facts.
+
+**`herdr`** (#72 #73, `src/fakes/herdr.rs`) is the herdr-app side of the fake hc; the host's own
+`herdr-app` doc stays in `hc.docs`. `machines` (name → that machine's `herdr-app` doc, listed by
+`machine.list` and read with `doc.get {on}`), `git` (folder, or `machine:/folder`, →
+`{repo, branch, ahead, behind}`, answered for the app's exact git command over SSH and
+`machine.exec`), `nest` (`""` or a machine → `~/.herdr-nest.json`) and `adopt` (default true: a
+`terminal.run` with `herdr.space` / `herdr.tab` labels is added to the doc as a new tab, with a
+`doc` event to docs subscribers, as herdr-app does). `terminal.label` merges labels (an empty
+value removes one) and sends a `labels` event. Nothing else runs on a fake machine.
 
 ### Shipped scenarios
 
@@ -291,6 +302,8 @@ UI tests may read the same facts.
 | `removed` | #22: doomed (t1) removed at 12 s, wrapped-up (t6) finished at 14 s, finished-job (t5) finished already; for fake `hc attach` and Peek of gone terminals |
 | `scale` | #22: 1,000 terminals, 200 agents (20 blocked), and 600 status events at 20 a second from 3 s |
 | `modules` | #71: hosts for the modules and the capability probe. `#full`: hc with a herdr-app layout, gh and twg signed in, cswap, claude, the notifier: every module ready. `#bare`: no hc, no git, nothing but SFTP. `#locked`: a Mac whose keychain is locked (gh can't read its login), twg logged out, no herdr-app layout yet. `#hostile`: the probe answers with escapes, bidi overrides, a NUL, junk values and a line after `end`. `#partial`: the probe times out after git. `tests/modules.rs` probes each through the app's core; `ModulesUITests` (both apps) check the Modules screen |
+| `herdr-plus` | #72 #73: a herdr-app host laid out like main-plus: spaces api (a split server tab, a tests tab), web and docs (nested under web by the nest file), machine lab with a gpu space; helpers via hc's `parent`, an agent nested by `nest.parent`, a pinned agent, git on api. `tests/herdr.rs` drives the app's `HerdrFeed` (pins, a New tab adopted live); `HerdrPlus…UITests` (both apps) check Spaces, Agents, Tabs and Panes |
+| `herdr-broken` | #72: everything the herdr feed reads is broken: a host doc with no spaces list, a machine doc that is a string, a hostile machine doc, a machine listed but unreachable (`herdr.away`), a nest file that isn't JSON. `tests/herdr.rs` checks the feed reports the problem, keeps the usable parts cleaned and the agents list working (Rust only, no UI tests) |
 | `store` | #55: store screenshots. Quillfern, a fictional notes app: 11 agents (6 working, 2 idle, 1 done, 3 blocked with one-tap answers: a Bash and an edit permission, each with a lasting option, and a date-format question), a plain shell, six chat transcripts, three custom layouts (`App board`, `Platform`, `Waiting on me`), fake git branches per project under `/home/dev`, notes in the sandbox and a real `quillfern-web` repo with an uncommitted edit and a new test file |
 
 The mosh `resize_flood` hook is a `WINCH` trap. A shell only runs traps between commands, so a
