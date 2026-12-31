@@ -101,6 +101,23 @@ pub fn diff_command(path: &str) -> Option<String> {
     Some(format!("sh -c {}", q(&script)))
 }
 
+/// Host text made safe to show as code: tabs kept, other control and format characters (escape
+/// sequences, bidi overrides that reorder what a reviewer sees, zero-width) as visible `\u{XXXX}`.
+fn safe(s: &str) -> std::borrow::Cow<'_, str> {
+    if s.chars().all(|c| c == '\t' || donut_hc::printable(c)) {
+        return std::borrow::Cow::Borrowed(s);
+    }
+    let mut out = String::with_capacity(s.len() + 8);
+    for c in s.chars() {
+        if c == '\t' || donut_hc::printable(c) {
+            out.push(c);
+        } else {
+            out.push_str(&format!("\\u{{{:04X}}}", c as u32));
+        }
+    }
+    std::borrow::Cow::Owned(out)
+}
+
 fn clip(s: &str, n: usize) -> String {
     match s.char_indices().nth(n) {
         Some((i, _)) => format!("{}…", &s[..i]),
@@ -159,7 +176,7 @@ pub fn parse(path: &str, output: &str, cut: bool) -> FileDiff {
                 in_hunk = false;
                 continue;
             }
-            d.hunks.push(DiffHunk { header: clip(h, 200), old_start: o, new_start: n, lines: Vec::new() });
+            d.hunks.push(DiffHunk { header: clip(&safe(h), 200), old_start: o, new_start: n, lines: Vec::new() });
             continue;
         }
         if !in_hunk {
@@ -208,7 +225,7 @@ pub fn parse(path: &str, output: &str, cut: bool) -> FileDiff {
             continue; // keep counting +/- for the totals
         }
         kept += 1;
-        let body = clip(body, MAX_LINE_CHARS);
+        let body = clip(&safe(body), MAX_LINE_CHARS);
         let spans = if kind == DiffLineKind::NoNewline { highlight(&body, None) } else { highlight(&body, lang) };
         d.hunks.last_mut().unwrap().lines.push(DiffLine { kind, old_line: o, new_line: n, spans });
     }
@@ -221,7 +238,7 @@ pub fn parse(path: &str, output: &str, cut: bool) -> FileDiff {
             d.status = DiffStatus::Unavailable;
         }
     }
-    let note = notes.iter().map(|s| s.trim()).filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n");
+    let note = notes.iter().map(|s| safe(s.trim())).filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n");
     d.note = (!note.is_empty()).then(|| clip(&note, MAX_NOTE));
     d
 }
@@ -295,6 +312,16 @@ mod tests {
         let text: String = d.hunks[0].lines[0].spans.iter().map(|s| s.text.as_str()).collect();
         assert_eq!(text.chars().count(), MAX_LINE_CHARS + 1);
         assert!(parse("/r/a", "diff --git a/a b/a\n@@ garbage @@\n+x\n", false).hunks.is_empty());
+    }
+
+    #[test]
+    fn control_and_bidi_characters_in_file_text_are_made_visible() {
+        // Trojan Source: a bidi override makes the line read differently from what it is.
+        let d = parse("/r/a.py", "\x1b]0;t\x07warn\ndiff --git a/a.py b/a.py\n@@ -1 +1 @@ x\u{202E}\n+if ok:\u{202E} # \u{2066}\tfoo\x1b[2J\n", false);
+        let text: String = d.hunks[0].lines[0].spans.iter().map(|s| s.text.as_str()).collect();
+        assert_eq!(text, "if ok:\\u{202E} # \\u{2066}\tfoo\\u{001B}[2J", "tabs kept, the rest visible");
+        assert_eq!(d.hunks[0].header, "@@ -1 +1 @@ x\\u{202E}");
+        assert_eq!(parse("/r/a", "\x1b]0;t\x07warn\n", false).note.as_deref(), Some("\\u{001B}]0;t\\u{0007}warn"));
     }
 
     #[test]
