@@ -124,7 +124,7 @@ fun FilesScreen(host: Host, onClose: () -> Unit) {
 /** Plain-text editor; saves atomically and warns if the host changed the file meanwhile. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditorScreen(files: RemoteFiles, entry: FileEntry, onClose: () -> Unit) {
+internal fun EditorScreen(files: RemoteFiles, entry: FileEntry, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var text by remember { mutableStateOf<String?>(null) }

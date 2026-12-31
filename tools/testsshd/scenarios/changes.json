@@ -1,0 +1,67 @@
+{
+ "description": "The Files and Changes modules (#75): a herdr-app layout whose space 'app' works in a real git repo (work/app on main: two commits, then an edited src/app.py, a deleted old.txt and an untracked notes/new.md), a second space 'fresh' in a repo on branch spike (an edited main.rs, an untracked Cargo.toml) and a third, 'notes', in a plain folder. The agent t1 is focused in work/app/src. The app's worktree command (status, diffs and commits) runs the real script against these repos; a commit really commits, so each run starts fresh.",
+ "fresh": true,
+ "files": [
+  {"path": "README.md", "text": "# changes\n"},
+  {"path": "notes/todo.md", "text": "- review the diff\n"}
+ ],
+ "repos": [
+  {
+   "path": "work/app",
+   "branch": "main",
+   "commits": [
+    {"message": "init", "files": {"README.md": "# app\n", "src/app.py": "def main():\n    return 1\n", "old.txt": "remove me\n"}},
+    {"message": "feat: greet", "files": {"src/app.py": "def main():\n    print('hi')\n    return 1\n"}}
+   ],
+   "worktree": {
+    "src/app.py": "def main():\n    print('hello, donut')\n    print('again')\n    return 2\n",
+    "old.txt": null,
+    "notes/new.md": "untracked\n"
+   }
+  },
+  {
+   "path": "work/fresh",
+   "branch": "spike",
+   "commits": [{"message": "start", "files": {"main.rs": "fn main() {}\n"}}],
+   "worktree": {"main.rs": "fn main() {\n    println!(\"hi\");\n}\n", "Cargo.toml": "[package]\nname = \"fresh\"\n"}
+  }
+ ],
+ "hc": {
+  "terminals": [
+   {
+    "address": "t1",
+    "name": "app-agent",
+    "agent": true,
+    "cwd": "${SANDBOX}/work/app/src",
+    "status": "working",
+    "labels": {"herdr.space": "spapp", "herdr.tab": "tbapp"}
+   },
+   {
+    "address": "t2",
+    "name": "fresh-shell",
+    "cwd": "${SANDBOX}/work/fresh",
+    "labels": {"herdr.space": "spfresh", "herdr.tab": "tbfresh"}
+   }
+  ],
+  "docs": {
+   "herdr-app": {
+    "spaces": [
+     {"id": "spapp", "name": "app", "folder": "${SANDBOX}/work/app", "tabs": [{"id": "tbapp", "name": "main", "root": {"terminal": "t1"}}]},
+     {"id": "spfresh", "name": "fresh", "folder": "${SANDBOX}/work/fresh", "tabs": [{"id": "tbfresh", "name": "main", "root": {"terminal": "t2"}}]},
+     {"id": "spnotes", "name": "notes", "folder": "${SANDBOX}/notes", "tabs": []}
+    ]
+   }
+  }
+ },
+ "expect": {
+  "hc": true,
+  "agents": 1,
+  "repos": {"work/app": "main"},
+  "dirty": {"work/app": ["src/app.py", "old.txt", "notes/new.md"]},
+  "worktree": {
+   "work/app": {"branch": "main", "files": {"src/app.py": "M", "old.txt": "D", "notes/new.md": "A"}, "added": 3, "removed": 3},
+   "work/fresh": {"branch": "spike", "files": {"main.rs": "M", "Cargo.toml": "A"}, "added": 3, "removed": 1}
+  },
+  "modules": {"ready": ["agents", "spaces", "tabs", "panes", "files", "changes", "setup"], "unavailable": ["account", "work-github", "work-jira"]}
+ }
+}

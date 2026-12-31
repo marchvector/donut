@@ -40,6 +40,11 @@ mod diff;
 /// The exact diff exec the app sends; tools/testsshd whitelists it for its scenario repos.
 pub use diff::diff_command;
 mod edits;
+/// The Files and Changes modules' git and folders (#75).
+mod folders;
+mod worktree;
+pub use folders::{focus_folder, WorkFolder};
+pub use worktree::{parse_status, worktree_command, ChangeKind, CommitOutcome, HostGit, WorktreeStatus};
 mod syntax;
 pub use hub::{AgentRow, HcHub, HubObserver};
 pub use enrol::{parse_enrolment, Enrolment};

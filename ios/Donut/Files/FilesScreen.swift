@@ -31,6 +31,10 @@ struct FilesRoot: View {
 struct FolderScreen: View {
     let controller: FilesController
     let path: String
+    /// The repository's status, for git marks beside names (the Files module, #75).
+    var git: WorktreeStatus? = nil
+    /// Show names starting with a dot (the Files module's `hidden` setting).
+    var showHidden = true
     @State private var entries: [FileEntry] = []
     @State private var error: String?
     @State private var loading = true
@@ -47,9 +51,9 @@ struct FolderScreen: View {
     var body: some View {
         List {
             if let error { Text(error).foregroundStyle(Theme.danger).font(.footnote) }
-            ForEach(entries) { e in
+            ForEach(shownEntries) { e in
                 if e.isDir {
-                    NavigationLink { FolderScreen(controller: controller, path: e.path) } label: { row(e) }
+                    NavigationLink { FolderScreen(controller: controller, path: e.path, git: git, showHidden: showHidden) } label: { row(e) }
                         .swipeActions { actions(e) }
                 } else {
                     NavigationLink { EditorScreen(controller: controller, entry: e) } label: { row(e) }
@@ -81,6 +85,7 @@ struct FolderScreen: View {
     }
 
     private var title: String { path == "/" ? "/" : (path as NSString).lastPathComponent }
+    private var shownEntries: [FileEntry] { showHidden ? entries : entries.filter { !$0.name.hasPrefix(".") } }
     private var promptTitle: String {
         if case .rename = prompt { return "Rename" }
         return "New folder"
@@ -107,11 +112,17 @@ struct FolderScreen: View {
 
     private func row(_ e: FileEntry) -> some View {
         Label {
-            VStack(alignment: .leading, spacing: 2) {
-                // One line normally; at the accessibility sizes a name wraps instead of losing
-                // its end (".donut-…"), since the end is what tells files apart.
-                Text(Self.shown(e.name)).lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
-                if !e.detail.isEmpty { Text(e.detail).font(.caption).foregroundStyle(Theme.dim) }
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    // One line normally; at the accessibility sizes a name wraps instead of losing
+                    // its end (".donut-…"), since the end is what tells files apart.
+                    Text(Self.shown(e.name)).lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
+                    if !e.detail.isEmpty { Text(e.detail).font(.caption).foregroundStyle(Theme.dim) }
+                }
+                Spacer(minLength: 4)
+                if let git, let m = worktreeMark(status: git, path: e.path, isDir: e.isDir) {
+                    GitMark(mark: m).accessibilityIdentifier("files.mark.\(e.name)")
+                }
             }
         } icon: { Image(systemName: e.icon).foregroundStyle(e.isDir ? Theme.accent : .secondary) }
     }

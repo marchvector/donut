@@ -5,6 +5,22 @@ its parent branch; main = the scaffold. Review as a chain, then collapse into on
 slice-15 store listings + screenshots (#57), slice-16 bundle id com.marchvector.donut (#58),
 slice-17 store decisions (#59), slice-18 hosted push relay (#60).
 
+## slice-30-files-changes (#75, 2026-12-30)
+
+Files and Changes modules, spec in [MODULES.md](MODULES.md#files-and-changes-75).
+
+- Core (`donut-ffi`): `worktree.rs` (`HostGit`: status with numstat, a file's diff, commit; one
+  fixed command, everything variable on stdin; strict bounded parsing; `worktreeMark`) and
+  `folders.rs` (`HcHub.workingFolders()` from the table and the herdr-app doc, `focusFolder`).
+- Apps: both modules replace their placeholders. iOS keeps per-host `WorkingFolder` and
+  `WorktreeController`; `FilesController.git()` and Android `HubController.openGit()` hand out
+  `HostGit`. `DiffView` (iOS) and `DiffScreen` (Android) take any loader now.
+- testsshd: `fakes/worktree.rs` runs the real script against sandbox repos only; the new `changes`
+  scenario and `expect.worktree`.
+- **Not run (no devices in this slice):** `FilesChangesUITests` on both apps only compile.
+  Focus is not wired yet: nothing sets `WorkingFolder.focused` until the Spaces/Panes slices do,
+  so the modules follow the first space's agent.
+
 ## slice-29-account (#74, 2026-12-30)
 
 The Account module, from herdr-app's cswap mod; the spec is in [MODULES.md](MODULES.md#account-74).

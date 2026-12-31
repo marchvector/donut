@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -77,20 +78,25 @@ fun ChangesScreen(hub: HubController, address: String, agentName: String, onBack
     }
 }
 
+@Composable
+private fun DiffScreen(hub: HubController, file: EditedFile, onBack: () -> Unit) =
+    DiffScreen(file.display.substringAfterLast('/'), file.display, key = file.path, fetch = { hub.fileDiff(file.path) }, onBack = onBack)
+
+/** One file's diff, from an agent's edits or the Changes module's folder (#75). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DiffScreen(hub: HubController, file: EditedFile, onBack: () -> Unit) {
-    var diff by remember(file.path) { mutableStateOf<FileDiff?>(null) }
-    var error by remember(file.path) { mutableStateOf<String?>(null) }
+internal fun DiffScreen(title: String, subtitle: String, key: String, fetch: suspend () -> FileDiff, onBack: () -> Unit) {
+    var diff by remember(key) { mutableStateOf<FileDiff?>(null) }
+    var error by remember(key) { mutableStateOf<String?>(null) }
     var reload by remember { mutableStateOf(0) }
     BackHandler(onBack = onBack)
-    LaunchedEffect(file.path, reload) {
-        runCatching { hub.fileDiff(file.path) }.onSuccess { diff = it; error = null }.onError { error = describe(it) }
+    LaunchedEffect(key, reload) {
+        runCatching { fetch() }.onSuccess { diff = it; error = null }.onError { error = describe(it) }
     }
     val hscroll = rememberScrollState()
 
-    Scaffold(topBar = {
-        AdaptiveTopBar(title = file.display.substringAfterLast('/'), navigation = BarAction("Back", onClick = onBack),
+    Scaffold(Modifier.testTag("diff.screen"), topBar = {
+        AdaptiveTopBar(title = title, navigation = BarAction("Back", onClick = onBack),
             actions = listOf(BarAction("Refresh") { reload++ }))
     }) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize()) {
@@ -98,7 +104,7 @@ private fun DiffScreen(hub: HubController, file: EditedFile, onBack: () -> Unit)
             val d = diff
             if (d == null && error == null) item { ListItem(headlineContent = { Text("Running git diff…") }) }
             if (d != null) {
-                item { DiffHeader(file, d) }
+                item { DiffHeader(subtitle, d) }
                 d.hunks.forEachIndexed { hi, h ->
                     item(key = "h$hi") {
                         Text(h.header, Modifier.fillMaxWidth().background(Color(0x1400BCD4)).padding(8.dp, 4.dp),
@@ -112,9 +118,9 @@ private fun DiffScreen(hub: HubController, file: EditedFile, onBack: () -> Unit)
 }
 
 @Composable
-private fun DiffHeader(file: EditedFile, d: FileDiff) {
+private fun DiffHeader(subtitle: String, d: FileDiff) {
     Column(Modifier.padding(12.dp, 8.dp)) {
-        Text(file.display, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+        Text(subtitle, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(statusText(d.status), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
             if (d.added > 0u) Text("+${d.added}", color = Color(0xFF4CAF50), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)

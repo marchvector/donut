@@ -26,9 +26,19 @@ final class FilesController {
         }
     }
 
+    /// git over the same connection (the Files and Changes modules, #75); nil until connected.
+    func git() -> HostGit? {
+        guard let ssh, !ssh.isClosed() else { return nil }
+        if let g = hostGit { return g }
+        let g = HostGit(ssh: ssh)
+        hostGit = g
+        return g
+    }
+    @ObservationIgnored private var hostGit: HostGit?
+
     func stop() async {
         await ssh?.disconnect()
-        ssh = nil; files = nil
+        ssh = nil; files = nil; hostGit = nil
     }
 }
 

@@ -215,6 +215,33 @@ until then Set up opens the Host setup placeholder, naming the action.
 host's `HubController` in `MainActivity`). The hub's `onConnected` hands it each new SSH
 connection to probe.
 
+## Files and Changes (#75)
+
+herdr-app's `files` and `changes` mods on the phone. Both follow **the working folder**: the
+focused terminal's live cwd, else the first space's (`HcHub.workingFolders()` lists every distinct
+folder of this host's terminals and of the herdr-app doc's spaces, spaces first; `focusFolder`
+picks). Focus is phone-local: a module that focuses a pane sets it (iOS
+`WorkingFolder.of(host).focused = address`, Android `WorkingFolder.of(host).focus(address)`), and
+a folder picked from the menu holds until focus moves. With no hc, Files shows the SFTP home.
+
+- **Files**: the folder over SFTP with git marks (A new, M changed, D deleted, U conflict; a folder
+  shows what changed inside it, `worktreeMark`). A file opens the existing editor; the full browser
+  (upload, rename, delete) is still there. `hidden` hides dotfiles.
+- **Changes**: the repository's changed files with line counts, each opening its diff, and a
+  commit box: `git add -A` then `git commit`, after a confirmation that says how many files and on
+  which branch; the result (hash, or git's own message such as a hook's complaint) is shown.
+  Agent edits (the older per-agent transcript view) stays as a second tab when an agent has a
+  Claude transcript. Both refresh every 10 s while shown.
+
+**Security.** All of it is one constant command (`worktree_command()`), `sh -c '<script>'`.
+The operation, folder, file path and commit message go on **stdin**, so nothing typed or read
+from the host is ever parsed by a shell; a folder or path with a newline is refused before it is
+sent, and the message is saved to a temporary file for `git commit -F`. Reads run with optional
+locks, fsmonitor, external diff and textconv off. Output is capped (status 4 MiB and 5,000 files,
+diff 2 MiB, commit 256 KiB) and parsed strictly: NUL-separated records after a header, porcelain
+letters from git's alphabet, numeric counts, and a `display` copy of every path with control, bidi
+and zero-width characters made visible. Commit messages lose control and bidi characters.
+
 ## Adding or building a module
 
 Each module renders from its own file:

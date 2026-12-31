@@ -4,3 +4,4 @@
 pub mod cswap;
 pub mod herdr;
 pub mod probe;
+pub mod worktree;
