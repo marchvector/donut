@@ -147,7 +147,10 @@ private fun SubScreen(s: Sub, host: Host, hub: HubController, modules: ModulesCo
                 Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     if (s is Sub.Setup) {
                         val setup = modules.status("setup") ?: live
-                        SetupModule(ModuleContext(host, setup, modules, hub, Placement.Phone, nav, agents), action = live.setupAction)
+                        // The action it was opened for, not the live one: a finished setup re-checks the
+                        // host, which moves the module on to its next action (install gh, then sign in),
+                        // and the flow must stay to show its result.
+                        SetupModule(ModuleContext(host, setup, modules, hub, Placement.Phone, nav, agents), action = status.setupAction)
                     } else {
                         ModuleView(ModuleContext(host, live, modules, hub, Placement.Phone, nav, agents))
                     }
