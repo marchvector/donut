@@ -246,7 +246,8 @@ pub fn names_locked_keychain(err: &str) -> bool {
 }
 
 /// Test support: run a fixed command's script under `/bin/sh` with a scratch HOME (holding fake
-/// CLIs in `~/.local/bin`), `stdin` on its stdin, and parse the frame it prints.
+/// CLIs in `~/.local/bin`, and files named `~/…`), `stdin` on its stdin, and parse the frame it
+/// prints.
 #[cfg(test)]
 pub(crate) fn run_script_for_test(command: &str, fakes: &[(&str, &str)], stdin: &[u8]) -> (Frame, std::path::PathBuf) {
     use std::io::Write;
@@ -257,6 +258,13 @@ pub(crate) fn run_script_for_test(command: &str, fakes: &[(&str, &str)], stdin: 
     let bin = home.join(".local/bin");
     std::fs::create_dir_all(&bin).unwrap();
     for (name, body) in fakes {
+        // `~/…` is a plain file under the scratch HOME; anything else is a fake CLI.
+        if let Some(rel) = name.strip_prefix("~/") {
+            let p = home.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, body).unwrap();
+            continue;
+        }
         let p = bin.join(name);
         std::fs::write(&p, format!("#!/bin/sh\n{body}\n")).unwrap();
         std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();

@@ -16,11 +16,24 @@ use crate::work::{clean_line, parse_iso_ms, safe_url, Frame, Problem};
 /// The one command the Jira module runs: read twg's argv from stdin (one per line, at most 32),
 /// then exec twg in the login shell (bash/zsh/sh: `"$0" "$@"`; fish: `$argv`), falling back to
 /// `~/.local/bin/twg`. The frame is [`crate::work`]'s.
+///
+/// The Jira login that Host setup writes (`~/.config/donut/jira.env`, see
+/// [`crate::setup::JIRA_ENV_PATH`]) is loaded first. It is read as data, never sourced: only
+/// `TWG_SITE`, `TWG_USER` and `TWG_TOKEN` lines are taken (at most 16 lines), and each value is
+/// exported as it is.
 pub const TWG_COMMAND: &str = r##"sh -c 'set --
 n=0
 while IFS= read -r a; do n=$((n+1)); [ "$n" -le 32 ] || break; set -- "$@" "$a"; done
 PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 export PATH LC_ALL=C NO_COLOR=1
+f="$HOME/.config/donut/jira.env"
+if [ -f "$f" ] && [ -r "$f" ]; then
+  i=0
+  while IFS= read -r l && [ "$i" -lt 16 ]; do
+    i=$((i+1)); k=${l%%=*}; v=${l#*=}
+    case "$k" in TWG_SITE|TWG_USER|TWG_TOKEN) [ "$k" != "$l" ] && export "$k=$v";; esac
+  done < "$f"
+fi
 lsh="${SHELL:-/bin/sh}"
 t=$(mktemp 2>/dev/null) || { printf "donut-work 1\nexit=125\nkeychain=\nerr=mktemp failed\n--\n"; exit 0; }
 trap "rm -f \"\$t\"" EXIT
@@ -603,6 +616,28 @@ mod tests {
             let _ = std::fs::remove_dir_all(&home);
             assert_eq!(parse_page(&f), Err(Problem::Missing));
         }
+    }
+
+    /// Host setup's Jira login file reaches twg as its environment: only the three TWG_ keys,
+    /// read as data (a line that would run something when sourced runs nothing).
+    #[test]
+    fn the_script_loads_the_jira_login_file() {
+        let argv = query_argv("", 1, None, None);
+        let stdin = stdin_for(&argv).unwrap();
+        let fake = r#"printf 'site=%s\nuser=%s\ntoken=%s\nother=%s\n' "$TWG_SITE" "$TWG_USER" "$TWG_TOKEN" "$PWNED""#;
+        let env = "TWG_SITE=example.atlassian.net\nTWG_USER=a@example.com\nTWG_TOKEN=abc=def+/.1\nPWNED=yes\n$(touch pwned)\nTWG_SITE\n";
+        let (f, home) = crate::work::run_script_for_test(TWG_COMMAND, &[("twg", fake), ("~/.config/donut/jira.env", env)], &stdin);
+        let pwned = home.join("pwned").exists();
+        let _ = std::fs::remove_dir_all(&home);
+        assert!(!pwned, "the file is never sourced");
+        assert_eq!(f.exit, 0, "{}", f.err);
+        let out = String::from_utf8_lossy(&f.stdout);
+        assert_eq!(out, "site=example.atlassian.net\nuser=a@example.com\ntoken=abc=def+/.1\nother=\n");
+        // No file: twg runs with its own saved login.
+        let fake = r#"printf 'site=%s\n' "$TWG_SITE""#;
+        let (f, home) = crate::work::run_script_for_test(TWG_COMMAND, &[("twg", fake)], &stdin);
+        let _ = std::fs::remove_dir_all(&home);
+        assert_eq!(String::from_utf8_lossy(&f.stdout), "site=\n");
     }
 
     const PAGE: &str = r#"motd from the login shell

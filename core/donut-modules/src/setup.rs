@@ -32,7 +32,8 @@ pub const DEFAULT_RELAY_URL: Option<&str> = None;
 /// types the repository's https URL meanwhile.
 pub const DEFAULT_NOTIFIER_SOURCE: Option<&str> = None;
 /// The Jira login file the twg-login step writes (dotenv: `TWG_SITE`, `TWG_USER`, `TWG_TOKEN`).
-/// The Jira module loads it (`set -a; . ~/.config/donut/jira.env`) before it runs twg.
+/// The Jira module reads it as data (the three keys only, never sourced) before it runs twg:
+/// see [`crate::jira::TWG_COMMAND`].
 pub const JIRA_ENV_PATH: &str = "~/.config/donut/jira.env";
 
 /// Most output bytes passed on to the app for one step (the rest is read and dropped).

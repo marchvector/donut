@@ -205,8 +205,9 @@ Plans live in Rust (`donut_modules::setup`), so both apps run the same commands:
 | `start-notifier` | relay mode's `~/.config/donut/notifier.toml` (an existing one, relay or direct, is kept), then a launchd agent (macOS, notifier/launchd's plist) or a systemd user unit (Linux), started and checked | relay URL (optional when a config exists) |
 
 Every other action (`install-hc`, `update-hc`, `unlock-keychain`, `install-twg`,
-`install-claude`) says what to do by hand. The Jira module loads `jira.env` (`set -a; .
-~/.config/donut/jira.env`) before it runs twg, and the probe counts the file as a twg login.
+`install-claude`) says what to do by hand. The Jira module reads `jira.env` before it runs twg:
+as data, never sourced, taking only the `TWG_SITE`, `TWG_USER` and `TWG_TOKEN` lines into twg's
+environment. The probe counts the file as a twg login.
 
 The flow:
 

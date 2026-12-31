@@ -27,8 +27,9 @@ Host setup runs the probe's setup actions from the phone; the spec is in
 - **Not run (no devices):** `SetupUITests` on both apps only type-check and compile.
 - **Open:**
   - set `DEFAULT_RELAY_URL` once the relay is deployed, and `DEFAULT_NOTIFIER_SOURCE` once the
-    notifier is published;
-  - the Jira module (its own slice) must load `jira.env`.
+    notifier is published.
+- The Jira module's `TWG_COMMAND` reads `jira.env` as data (the three `TWG_` keys, never
+  sourced), so a login made here reaches twg.
 
 ## slice-32-work-jira (#77, 2026-12-30)
 
