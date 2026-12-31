@@ -31,6 +31,9 @@ final class HerdrController {
     private init(hostId: UUID) {
         self.hostId = hostId
         prefs = HerdrPrefs(json: UserDefaults.standard.string(forKey: Self.key(hostId)))
+        // Zoom is for this visit: a relaunch shouldn't jump straight into a terminal (Android's
+        // zoom never outlives the screen either).
+        prefs.setZoomed(zoomed: false)
     }
 
     private static func key(_ id: UUID) -> String { "herdr.local.\(id.uuidString)" }

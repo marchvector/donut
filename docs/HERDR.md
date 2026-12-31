@@ -32,6 +32,15 @@ host (iOS `Modules/Spaces/HerdrController.swift`, Android `modules/spaces/HerdrC
 | Git (repo, branch, ahead/behind) | `donut_herdr::git` script: over SSH for the host, `machine.exec` (argv) for others; cached 30 s |
 | Nested spaces | `~/.herdr-nest.json` (`spaces: {child: parent}`, `represent`), read-only, 64 KiB cap |
 
+## Tabs and Panes (#73)
+
+Tabs: the selected space's strip (number, label, needs-you / done mark; past six tabs an
+overflow menu), a space picker, New tab (the machine's shell) and New agent (Claude with a
+prompt) into this space, and a pane switcher for a split tab when `split_panes` is on. Panes:
+`single` shows one pane at a time with a switcher and a swipe, `split` stacks every pane of the
+tab; each has a header (name, folder, status, zoom) over a peek of its screen (`terminal.read`,
+capped, control and bidi characters dropped). Zoom opens the pane's terminal full screen.
+
 ## Settings (docs/MODULES.md)
 
 `space_tabs` (click / always / off), `space_marks` (color / letter), `split_panes` (on / off),
