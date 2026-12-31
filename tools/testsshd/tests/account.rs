@@ -84,6 +84,13 @@ async fn no_cswap_and_hostile_output() {
     assert_eq!(claude_account_card(x, "session".into(), None).empty.as_deref(), Some("cswap isn't installed on this host."));
     ssh.disconnect().await;
 
+    // cswap is there but its list is an error, not JSON (a locked keychain); no hc.
+    let (_server, ssh) = connect("account#broken").await;
+    let x = ssh.claude_accounts().await.unwrap();
+    assert!(x.cswap && !x.listed && x.complete && x.accounts.is_empty() && x.sessions.is_empty(), "{x:?}");
+    assert_eq!(claude_account_card(x, "session".into(), None).empty.as_deref(), Some("cswap didn't list any accounts."));
+    ssh.disconnect().await;
+
     let (_server, ssh) = connect("account#hostile").await;
     let x = ssh.claude_accounts().await.unwrap();
     assert_eq!(x.accounts.iter().map(|a| a.number).collect::<Vec<_>>(), [4], "the first list, valid numbers once");

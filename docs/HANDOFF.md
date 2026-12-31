@@ -17,7 +17,7 @@ The Account module, from herdr-app's cswap mod; the spec is in [MODULES.md](MODU
   card (session|local), the accounts with every limit, and Make default behind a confirm. Polled
   every minute while visible. `ModulesController.session` (both apps) exposes the host's SSH
   connection to modules.
-- testsshd: `fakes/cswap.rs` and the `account` scenario (`#ready`, `#none`, `#hostile`,
+- testsshd: `fakes/cswap.rs` and the `account` scenario (`#ready`, `#none`, `#hostile`, `#broken`,
   `#switch-fails`); `expect.accounts` is checked for every scenario; `tests/account.rs` runs the
   real FFI over SSH.
 - **Not run (no devices):** `AccountUITests` on both apps only type-check and compile.

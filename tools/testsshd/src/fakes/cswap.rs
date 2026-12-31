@@ -163,7 +163,7 @@ pub fn answer(sc: &Scenario, cmd: &str) -> Option<(Vec<u8>, u32)> {
 }
 
 /// The scenario's `expect.accounts`, checked through the app's parser:
-/// `{"cswap": false}`, or `{"active": n, "accounts": [n, …], "sessions": {"t1": n}, "pinned": ["t2"]}`.
+/// `{"cswap": false}`, `{"cswap": true, "listed": false}`, or `{"active": n, "accounts": [n, …], "sessions": {"t1": n}, "pinned": ["t2"]}`.
 pub fn check_expect(sc: &Scenario) -> Result<(), String> {
     let Some(want) = sc.expect.get("accounts") else { return Ok(()) };
     let want = want.as_object().ok_or("expect.accounts: an object")?;
@@ -172,6 +172,7 @@ pub fn check_expect(sc: &Scenario) -> Result<(), String> {
     for (k, v) in want {
         let ok = match k.as_str() {
             "cswap" => Some(x.cswap) == v.as_bool(),
+            "listed" => Some(x.listed) == v.as_bool(),
             "active" => x.active.map(u64::from) == v.as_u64(),
             "accounts" => x.accounts.iter().map(|a| u64::from(a.number)).collect::<Vec<_>>() == v.as_array().map(|a| a.iter().filter_map(Value::as_u64).collect::<Vec<_>>()).unwrap_or_default(),
             "sessions" => {
@@ -182,7 +183,7 @@ pub fn check_expect(sc: &Scenario) -> Result<(), String> {
                 let got: Vec<&str> = x.sessions.iter().filter(|s| s.pinned).map(|s| s.address.as_str()).collect();
                 v.as_array().map(|a| a.iter().filter_map(Value::as_str).collect::<Vec<_>>()) == Some(got)
             }
-            other => return Err(format!("expect.accounts.{other}: unknown (cswap, active, accounts, sessions, pinned)")),
+            other => return Err(format!("expect.accounts.{other}: unknown (cswap, listed, active, accounts, sessions, pinned)")),
         };
         if !ok {
             return Err(format!("{name}: accounts {k} is not {v} ({x:?})"));

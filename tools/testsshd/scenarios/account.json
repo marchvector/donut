@@ -1,5 +1,5 @@
 {
- "description": "Hosts for the Account module (#74); start one with --scenario account#ready (or #none, #hostile, #switch-fails). ready: cswap with three accounts (the default #2 near its limits, #1 with room, #3 needing a new sign-in, shown from its last good reading), a Claude session on the default in t1 and one pinned to #1 by cswap run in t2. none: hc but no cswap, so the Account module is unavailable. hostile: the accounts script answers with escapes, bidi overrides, forged sections and junk numbers. switch-fails: as ready, but cswap switch fails.",
+ "description": "Hosts for the Account module (#74); start one with --scenario account#ready (or #none, #hostile, #switch-fails, #broken). ready: cswap with three accounts (the default #2 near its limits, #1 with room, #3 needing a new sign-in, shown from its last good reading), a Claude session on the default in t1 and one pinned to #1 by cswap run in t2. none: hc but no cswap, so the Account module is unavailable. hostile: the accounts script answers with escapes, bidi overrides, forged sections and junk numbers. switch-fails: as ready, but cswap switch fails. broken: cswap is there but its list is an error, not JSON (a locked keychain), and hc is missing: the card says cswap didn't list any accounts.",
  "files": [
   {
    "path": "README.md",
@@ -396,6 +396,21 @@
      "pinned": [
       "t2"
      ]
+    }
+   }
+  },
+  "broken": {
+   "capabilities": {
+    "cswap": true
+   },
+   "cswap": {
+    "raw": "${HEADER}\n@@LIST\nError: the keychain is locked (run security unlock-keychain)\n@@PS\n1 0\n@@TERMS\n@@END\n"
+   },
+   "expect": {
+    "accounts": {
+     "cswap": true,
+     "listed": false,
+     "accounts": []
     }
    }
   }

@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 /**
  * The Account module (#74, ios/DonutUITests/AccountUITests.swift) against testsshd's fake cswap:
  * each test runs only on its host of the account scenario, e.g.
- * `DONUT_SCENARIOS="account#ready account#none account#hostile account#switch-fails" scripts/android-ui-tests.sh`.
+ * `DONUT_SCENARIOS="account#ready account#none account#hostile account#switch-fails account#broken" scripts/android-ui-tests.sh`.
  */
 @RunWith(AndroidJUnit4::class)
 class AccountUITests : DonutTest() {
@@ -79,6 +79,19 @@ class AccountUITests : DonutTest() {
         waitTag("account.unavailable", 20_000)
         waitTag("module.hint.account", 20_000)
         assertFalse(exists(hasTestTag("account.card")))
+    }
+
+    /** cswap is there but its list is an error (a locked keychain): the card says so, no account. */
+    @Test fun testInAccountBrokenSaysCswapListedNothing() {
+        openHost()
+        waitFor("no shell", 20_000) { exists(hasTestTag("shell.tab.more")) || exists(hasTestTag("account.card")) }
+        if (exists(hasTestTag("shell.tab.more"))) {
+            tapTag("shell.tab.more")
+            tapTag("more.account")
+        }
+        waitTag("account.empty", 20_000)
+        assertTrue(text("account.empty"), text("account.empty").contains("didn't list"))
+        assertFalse(exists(hasTestTag("account.label")))
     }
 
     @Test fun testInAccountHostileShowsOnlyCleanText() {

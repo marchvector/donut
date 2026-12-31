@@ -2,7 +2,7 @@ import XCTest
 
 /// The Account module (#74) against testsshd's fake cswap: each test runs only on its host of the
 /// account scenario, e.g.
-/// `DONUT_SCENARIOS="account#ready account#none account#hostile account#switch-fails" scripts/ios-ui-tests.sh`.
+/// `DONUT_SCENARIOS="account#ready account#none account#hostile account#switch-fails account#broken" scripts/ios-ui-tests.sh`.
 extension DonutUITests {
     /// The account card: More → Account on a phone (the card and every account fill the page);
     /// in the iPad's sidebar, opened into the accounts sheet with a tap.
@@ -82,6 +82,20 @@ extension DonutUITests {
         XCTAssertTrue(accountEl("account.unavailable").waitForExistence(timeout: 20), "no cswap: greyed with a hint")
         XCTAssertTrue(accountEl("module.hint.account").waitForExistence(timeout: 20))
         XCTAssertFalse(accountEl("account.card").exists)
+    }
+
+    /// cswap is there but its list is an error (a locked keychain): the card says so, no account.
+    @objc func testInAccountBrokenSaysCswapListedNothing() {
+        openHost()
+        let more = app.buttons["shell.tab.more"]
+        if more.waitForExistence(timeout: 10) {
+            more.tap()
+            tapCell("more.account")
+        }
+        let empty = accountEl("account.empty")
+        XCTAssertTrue(empty.waitForExistence(timeout: 20), "the card says why there's no account")
+        XCTAssertTrue(empty.label.contains("didn't list"), empty.label)
+        XCTAssertFalse(accountEl("account.label").exists)
     }
 
     @objc func testInAccountHostileShowsOnlyCleanText() {
