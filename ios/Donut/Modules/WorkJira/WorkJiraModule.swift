@@ -121,6 +121,9 @@ private struct JiraPanel: View {
                                 Spacer()
                                 Text("\(g.issues.count)").font(.caption.weight(.semibold)).foregroundStyle(Theme.dim)
                             }
+                            // The whole header folds, not only its drawn parts (a plain button
+                            // doesn't hit-test the Spacer).
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("jira.group.\(g.name)")
