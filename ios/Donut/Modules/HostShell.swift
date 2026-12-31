@@ -186,19 +186,31 @@ struct ModuleRow: View {
 
 // MARK: - iPad
 
-/// main-plus's three columns. The Work panel is an inspector (a column on iPad, a sheet when the
-/// window is narrow); Files or Changes open beside the pane from the toolbar.
+/// main-plus's three columns. The Work panel is an inspector column in landscape; in portrait (and
+/// whenever three columns don't fit, core `shellWorkPlacement`) it opens in a sheet from the
+/// toolbar instead, so it never covers the centre column. Files or Changes open beside the pane
+/// from the toolbar.
 struct WideShell: View {
     let host: Host
     let modules: ModulesController
     let hub: HubController
+    /// The Work column is shown (landscape; it starts open).
     @State private var showWork = true
+    /// The Work sheet is up (portrait; it starts closed).
+    @State private var workSheet = false
+    @State private var size: CGSize = .zero
     @State private var side: String?
     @State private var showModules = false
     @State private var setup: ModuleStatus?
 
+    /// Where the Work panel goes at this size (a column until the size is known).
+    private var workPlacement: WorkPlacement {
+        size.width > 0 ? shellWorkPlacement(width: UInt32(size.width), height: UInt32(size.height)) : .column
+    }
+
     var body: some View {
         let plan = modules.shell
+        let asSheet = workPlacement == .sheet
         HStack(spacing: 0) {
             if !plan.left.isEmpty {
                 VStack(spacing: 0) {
@@ -209,6 +221,7 @@ struct WideShell: View {
                     }
                 }
                 .frame(width: 320)
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("shell.column.left")
                 Divider()
             }
@@ -217,24 +230,46 @@ struct WideShell: View {
                     ContentUnavailableView("No pane", systemImage: "rectangle.split.2x1", description: Text("Turn on Tabs or Panes in Modules."))
                 }
                 ForEach(plan.center) { s in
-                    cell(s, .column).frame(maxHeight: s.id == "tabs" ? 120 : .infinity)
+                    // The strip takes the height it needs (its header, chips and pane switcher:
+                    // a fixed 120 pt pushed the header with New out of reach); the pane the rest.
+                    if s.id == "tabs" {
+                        cell(s, .column).fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        cell(s, .column).frame(maxHeight: .infinity)
+                    }
                     Divider()
                 }
             }
             .frame(maxWidth: .infinity)
-            .accessibilityIdentifier("shell.column.center")
+            .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("shell.column.center")
             if let id = side, let s = plan.side.first(where: { $0.id == id }) {
                 Divider()
                 ScrollView { cell(s, .column) }
                     .frame(width: 340)
-                    .accessibilityIdentifier("shell.column.side")
+                    .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("shell.column.side")
             }
         }
-        .inspector(isPresented: Binding(get: { showWork && !plan.right.isEmpty }, set: { showWork = $0 })) {
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+        .inspector(isPresented: Binding(get: { !asSheet && showWork && !plan.right.isEmpty }, set: { if !asSheet { showWork = $0 } })) {
             TabModules(host: host, modules: modules, hub: hub, entries: plan.right, placement: .column)
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("shell.column.right")
                 .inspectorColumnWidth(min: 260, ideal: 320, max: 420)
         }
+        .sheet(isPresented: Binding(get: { asSheet && workSheet && !plan.right.isEmpty }, set: { workSheet = $0 })) {
+            NavigationStack {
+                TabModules(host: host, modules: modules, hub: hub, entries: plan.right, placement: .column)
+                    .navigationTitle("Work")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { workSheet = false } } }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("shell.work.sheet")
+        }
+        // Turning to landscape puts an open sheet's panel back in its column.
+        .onChange(of: asSheet) { _, sheet in if !sheet && workSheet { workSheet = false; showWork = true } }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 ForEach(plan.side) { s in
@@ -242,8 +277,9 @@ struct WideShell: View {
                         .accessibilityIdentifier("shell.side.\(s.id)")
                 }
                 if !plan.right.isEmpty {
-                    Button { showWork.toggle() } label: { Label("Work", systemImage: "briefcase") }
+                    Button { if asSheet { workSheet.toggle() } else { showWork.toggle() } } label: { Label("Work", systemImage: "briefcase") }
                         .accessibilityIdentifier("shell.work")
+                        .accessibilityValue(asSheet ? "sheet" : "column")
                 }
                 Menu {
                     ForEach(plan.menu) { s in

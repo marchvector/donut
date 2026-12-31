@@ -47,9 +47,16 @@ each column.
   - the centre: the tab strip and the pane, with Files or Changes opened beside it from the toolbar
     (a module whose `side_panel` is off opens as a sheet from the menu instead; the core's shell
     plan moves it from `side` to `menu`, so both apps follow);
-  - the right: the Work panel. On iOS it is an inspector; on Android it starts folded when the
-    window is under 840 dp.
+  - the right: the Work panel, a column in landscape (an inspector on iOS). **In portrait** it
+    opens in a sheet from the toolbar's Work button instead (a bottom sheet on Android), so it
+    never covers or squeezes the centre column. The core decides (`shellWorkPlacement(width,
+    height)`: a sheet when the shell is taller than wide or under 700 points/dp wide), so both
+    apps agree.
   The menu holds Host setup, any side module with `side_panel` off, and Modules….
+  In portrait the app's own host list steps aside once a host is open (`shellHostsBesideHost`):
+  the iPad's host sidebar collapses (its button brings it back), and Android shows the host's
+  modules full width instead of beside the hosts pane (Back returns to the list). Landscape keeps
+  both.
 - **Agents** is nest-side's agents list when the host has a herdr-app layout (#72,
   [HERDR.md](HERDR.md)); without one it is the older host screen, so Needs you, start agent,
   layouts, focus, chat, shell, files and forwards stay reachable. Either way the list ends with

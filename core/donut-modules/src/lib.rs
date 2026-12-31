@@ -24,4 +24,4 @@ pub mod work;
 pub use probe::{parse_probe, AuthState, HostFacts, NotAProbe, NotifierState, PROBE_COMMAND};
 pub use registry::{Capability, Column, ModuleId, ModuleSpec, PhoneTab, SettingKind, SettingSpec, REGISTRY};
 pub use settings::HostSettings;
-pub use status::{shell, status, statuses, ModuleState, ModuleStatus, ShellPlan, ShellTab};
+pub use status::{hosts_beside_host, shell, status, statuses, work_placement, ModuleState, ModuleStatus, ShellPlan, ShellTab, WorkPlacement, WORK_COLUMN_MIN_WIDTH};

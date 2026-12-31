@@ -21,8 +21,10 @@ extension DonutUITests {
         any("tabs.tab.Write the migration").tap()
         XCTAssertTrue(herdrGone(any("tabs.panes"), timeout: 5), "one pane: no switcher")
         any("tabs.tab.server").tap()
-        // Panes (split layout): every pane of the server tab, each with a header and zoom.
-        app.segmentedControls["shell.picker"].buttons["Panes"].tap()
+        // Panes (split layout): every pane of the server tab, each with a header and zoom. A
+        // phone switches to it; an iPad shows it under the strip.
+        let panesSeg = app.segmentedControls["shell.picker"].buttons["Panes"]
+        if panesSeg.exists { panesSeg.tap() }
         for label in ["Fix the login flow", "zsh", "Rotate the session keys"] {
             XCTAssertTrue(reveal(any("panes.header.\(label)")), "no header for \(label)")
         }

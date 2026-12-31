@@ -247,14 +247,18 @@ fun ModuleRow(s: ModuleStatus, modifier: Modifier = Modifier) {
 
 /**
  * main-plus's three columns at tablet width: the sidebar (spaces, agents, the account card), the
- * centre (tab strip and pane, with Files or Changes beside it), and the Work panel on the right,
- * folded into a toggle when the window is too narrow for all three.
+ * centre (tab strip and pane, with Files or Changes beside it), and the Work panel on the right.
+ * In portrait, or when three columns don't fit (core `shellWorkPlacement`, as on iPad), Work opens
+ * in a bottom sheet from the toolbar instead, so the centre keeps its width.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun WideHostShell(host: Host, hub: HubController, modules: ModulesController, nav: ModuleNav, widthDp: Int,
+fun WideHostShell(host: Host, hub: HubController, modules: ModulesController, nav: ModuleNav, widthDp: Int, heightDp: Int,
                   agents: @Composable () -> Unit) {
     var side by rememberSaveable(host.id) { mutableStateOf<String?>(null) }
-    var showWork by rememberSaveable(host.id) { mutableStateOf(widthDp >= 840) }
+    val workSheet = uniffi.donut_ffi.shellWorkPlacement(widthDp.toUInt(), heightDp.toUInt()) == uniffi.donut_ffi.WorkPlacement.SHEET
+    // The column starts open; the sheet starts closed.
+    var showWork by rememberSaveable(host.id, workSheet) { mutableStateOf(!workSheet) }
     var sub by remember(host.id) { mutableStateOf<Sub?>(null) }
     var menu by remember { mutableStateOf(false) }
     val subNav = ModuleNav(nav.openTerminal, nav.openFiles) { sub = Sub.Setup(it) }
@@ -276,7 +280,10 @@ fun WideHostShell(host: Host, hub: HubController, modules: ModulesController, na
                     }
                 }
                 if (plan.right.isNotEmpty()) {
-                    IconButton(onClick = { showWork = !showWork }, Modifier.testTag("shell.work")) { Icon(Icons.Default.Work, "Work") }
+                    IconButton(onClick = { showWork = !showWork },
+                        Modifier.testTag("shell.work").semantics { stateDescription = if (workSheet) "sheet" else "column" }) {
+                        Icon(Icons.Default.Work, "Work")
+                    }
                 }
                 Box {
                     IconButton(onClick = { menu = true }, Modifier.testTag("shell.menu")) { Icon(Icons.Default.MoreVert, "Menu") }
@@ -318,11 +325,20 @@ fun WideHostShell(host: Host, hub: HubController, modules: ModulesController, na
                 VerticalDivider()
                 Box(Modifier.width(300.dp).fillMaxHeight().verticalScroll(rememberScrollState()).testTag("shell.column.side")) { ModuleView(ctx(s)) }
             }
-            if (showWork && plan.right.isNotEmpty()) {
+            if (showWork && !workSheet && plan.right.isNotEmpty()) {
                 VerticalDivider()
                 Box(Modifier.width(300.dp).fillMaxHeight().testTag("shell.column.right")) {
                     TabModules(host, hub, modules, subNav, agents, plan.right, Placement.Column, key = "work")
                 }
+            }
+        }
+    }
+    if (showWork && workSheet && plan.right.isNotEmpty()) {
+        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { showWork = false },
+            sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            modifier = Modifier.testTag("shell.work.sheet")) {
+            Box(Modifier.fillMaxWidth().fillMaxHeight(0.9f)) {
+                TabModules(host, hub, modules, subNav, agents, plan.right, Placement.Column, key = "work")
             }
         }
     }

@@ -22,6 +22,7 @@ donut is now a modular herdr remote modelled on herdr-app's `main-plus`
 | `slice-31-work-github` | #76 | GitHub (gh GraphQL on the host) |
 | `slice-32-work-jira` | #77 | Jira (twg on the host, read-only) |
 | `slice-33-guided-setup` | #78 | Host setup from the phone |
+| `slice-34-ipad-portrait` | – | iPad / tablet portrait: Work in a sheet, the host list steps aside |
 
 Every new UI test passed on an iPhone 17 simulator and an Android API 37 emulator in the
 integration run, except the items below. What's left:
@@ -30,9 +31,6 @@ integration run, except the items below. What's left:
   `WorkingFolder.focused` or `AccountController.focused`, so Files and Changes follow the first
   space's agent and the account card's `session` mode only differs from `local` after tapping a
   session in the accounts list. The active pane is `HerdrView.panes.first { active }.terminal`.
-- **iPad portrait:** the Work inspector opens over the centre column (`WideShell.showWork` starts
-  true; Android starts folded under 840 dp) and the app's host sidebar covers the left column;
-  3 of the 4 herdr-plus tests fail on an iPad Pro 11" in portrait. A design decision.
 - **Not run on a device:** the iOS diff-hunk fix (no scenario has a multi-hunk diff), the
   herdr modules' unavailable state (`testInModulesBareSpacesSaysWhyAndOffersSetUp`), and the
   `side_panel` setting (core-tested; both apps open a module from the menu as a sheet).
@@ -42,6 +40,32 @@ integration run, except the items below. What's left:
 - **Store:** copy no longer mentions the company view but doesn't describe modules yet; the
   screenshots listed in `store/README.md` need reshooting. Screenshot goldens need re-recording
   before `--snapshots` passes.
+
+## slice-34-ipad-portrait (2026-12-31)
+
+The owner's call: on an iPad in portrait the Work panel opens in a sheet and never overlays the
+centre column; landscape keeps three columns. Spec in [MODULES.md](MODULES.md#the-shells).
+
+- Core: `donut_modules::{work_placement, hosts_beside_host}`, exported as
+  `shellWorkPlacement(width:height:)` (a sheet when the shell is taller than wide or under 700
+  points/dp) and `shellHostsBesideHost(width:height:)` (false in portrait).
+- iOS: `WideShell` shows Work as an inspector column or, in portrait, a sheet from the toolbar's
+  Work button (`shell.work.sheet`); turning to landscape puts an open sheet back in its column.
+  `HostsScreen` drives the split view's column visibility: in portrait the host list shows while
+  no host is open and collapses once one is (it covered the left column before).
+- iOS fixes found on the iPad: the shell's column identifiers replaced every identifier inside
+  them (`tabs.new`, `tabs.panes` read as `shell.column.center`), so the columns now `contain`
+  their children; the tab strip's cell was a fixed 120 pt, which pushed its header (space picker,
+  New) out of reach, and now takes the height it needs. `testInHerdrPlusTabStripAndPaneSwitcher`
+  taps the Panes segment only where there is one (a phone).
+- Android: in portrait `TwoPanes` gives an open host's modules the whole width (no hosts pane;
+  Back returns to it), and `WideHostShell` opens Work in a `ModalBottomSheet`
+  (`shell.work.sheet`) instead of a column.
+- Tests: `testInHerdrPlusWorkOpensAsSheetInPortraitOnIPad` (iOS, iPad only) and
+  `TabletPortraitUITests` (Android, `wm size` 800x1280 then 1280x800); each fails with the
+  placement forced to a column. `cargo test -p donut-modules work_is_a_sheet…`.
+- Run: herdr-plus on an iPad Pro 11" (M5) in portrait: 5/5 (all 4 herdr-plus tests failed before;
+  the handoff said 3). Android API 37 emulator, herdr-plus: 11/11.
 
 ## slice-33-guided-setup (#78, 2026-12-30)
 
