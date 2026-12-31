@@ -1,0 +1,778 @@
+{
+ "description": "Hosts for the Work modules (#76 GitHub, #77 Jira); start one with --scenario work#ready (or #relocked, #locked, #hostile, #empty). The fake gh answers the app's GitHub command from fictional fixtures (acme-labs/rocket, acme-labs/fuel). ready: gh signed in with PRs and issues, two agents to send to. relocked: the probe saw gh signed in but its keychain has locked since, so the list says to unlock it. locked: the probe saw the locked keychain, so the module is greyed with Unlock. hostile: fixtures full of escapes, bidi overrides, bad links and a huge body. empty: gh signed in, nothing open, no hc.",
+ "files": [
+  {
+   "path": "README.md",
+   "text": "# work\n"
+  }
+ ],
+ "hosts": {
+  "ready": {
+   "hc": {
+    "terminals": [
+     {
+      "address": "t1",
+      "name": "rocket-lead",
+      "agent": true,
+      "cwd": "/home/ready/rocket",
+      "status": "idle"
+     },
+     {
+      "address": "t2",
+      "name": "fuel-dev",
+      "agent": true,
+      "cwd": "/home/ready/fuel",
+      "status": "working"
+     }
+    ]
+   },
+   "capabilities": {
+    "os": "Darwin",
+    "gh": "ok",
+    "twg": "ok"
+   },
+   "work": {
+    "github": {
+     "prs": [
+      {
+       "number": 12,
+       "title": "Add the countdown widget",
+       "url": "https://github.com/acme-labs/rocket/pull/12",
+       "isDraft": false,
+       "state": "OPEN",
+       "updatedAt": "2026-12-29T10:00:00Z",
+       "reviewDecision": "APPROVED",
+       "author": {
+        "login": "ada-l"
+       },
+       "repository": {
+        "nameWithOwner": "acme-labs/rocket"
+       },
+       "headRefName": "feat/countdown",
+       "baseRefName": "main",
+       "additions": 120,
+       "deletions": 7,
+       "commits": {
+        "nodes": [
+         {
+          "commit": {
+           "statusCheckRollup": {
+            "state": "FAILURE"
+           }
+          }
+         }
+        ]
+       },
+       "mine": true,
+       "detail": {
+        "merged": false,
+        "body": "Adds the countdown widget to the launch screen.\n\n- shows T-minus\n- pauses on hold",
+        "createdAt": "2026-12-27T08:00:00Z",
+        "changedFiles": 4,
+        "comments": {
+         "totalCount": 2
+        },
+        "labels": {
+         "nodes": [
+          {
+           "name": "ui",
+           "color": "0e8a16"
+          }
+         ]
+        },
+        "reviewRequests": {
+         "nodes": [
+          {
+           "requestedReviewer": {
+            "login": "cy-m"
+           }
+          },
+          {
+           "requestedReviewer": {
+            "name": "launch-team"
+           }
+          }
+         ]
+        },
+        "latestReviews": {
+         "nodes": [
+          {
+           "author": {
+            "login": "bo-k"
+           },
+           "state": "APPROVED",
+           "submittedAt": "2026-12-28T12:00:00Z"
+          }
+         ]
+        },
+        "checkCommit": {
+         "nodes": [
+          {
+           "commit": {
+            "statusCheckRollup": {
+             "state": "FAILURE",
+             "contexts": {
+              "nodes": [
+               {
+                "name": "build",
+                "status": "COMPLETED",
+                "conclusion": "SUCCESS",
+                "detailsUrl": "https://ci.example.org/runs/1"
+               },
+               {
+                "name": "ui-tests",
+                "status": "COMPLETED",
+                "conclusion": "FAILURE",
+                "detailsUrl": "https://ci.example.org/runs/2"
+               }
+              ]
+             }
+            }
+           }
+          }
+         ]
+        }
+       }
+      },
+      {
+       "number": 15,
+       "title": "Draft: retry the fuel pump",
+       "url": "https://github.com/acme-labs/fuel/pull/15",
+       "isDraft": true,
+       "state": "OPEN",
+       "updatedAt": "2026-12-29T10:00:00Z",
+       "reviewDecision": "REVIEW_REQUIRED",
+       "author": {
+        "login": "cy-m"
+       },
+       "repository": {
+        "nameWithOwner": "acme-labs/fuel"
+       },
+       "headRefName": "fix/pump",
+       "baseRefName": "main",
+       "additions": 10,
+       "deletions": 2,
+       "commits": {
+        "nodes": [
+         {
+          "commit": {
+           "statusCheckRollup": {
+            "state": "PENDING"
+           }
+          }
+         }
+        ]
+       },
+       "mine": true
+      },
+      {
+       "number": 16,
+       "title": "Bump the telemetry schema",
+       "url": "https://github.com/acme-labs/fuel/pull/16",
+       "isDraft": false,
+       "state": "OPEN",
+       "updatedAt": "2026-12-29T10:00:00Z",
+       "reviewDecision": "CHANGES_REQUESTED",
+       "author": {
+        "login": "bo-k"
+       },
+       "repository": {
+        "nameWithOwner": "acme-labs/fuel"
+       },
+       "headRefName": "chore/schema",
+       "baseRefName": "main",
+       "additions": 10,
+       "deletions": 2,
+       "commits": {
+        "nodes": [
+         {
+          "commit": {
+           "statusCheckRollup": {
+            "state": "SUCCESS"
+           }
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "issues": [
+      {
+       "number": 4,
+       "title": "Launch screen freezes on hold",
+       "url": "https://github.com/acme-labs/rocket/issues/4",
+       "state": "OPEN",
+       "stateReason": null,
+       "updatedAt": "2026-12-28T09:00:00Z",
+       "author": {
+        "login": "bo-k"
+       },
+       "repository": {
+        "nameWithOwner": "acme-labs/rocket"
+       },
+       "labels": {
+        "nodes": [
+         {
+          "name": "bug",
+          "color": "d73a4a"
+         }
+        ]
+       },
+       "assignees": {
+        "nodes": [
+         {
+          "login": "ada-l"
+         }
+        ]
+       },
+       "comments": {
+        "totalCount": 3
+       },
+       "mine": true
+      },
+      {
+       "number": 7,
+       "title": "Document the pump states",
+       "url": "https://github.com/acme-labs/fuel/issues/7",
+       "state": "OPEN",
+       "stateReason": null,
+       "updatedAt": "2026-12-28T09:00:00Z",
+       "author": {
+        "login": "bo-k"
+       },
+       "repository": {
+        "nameWithOwner": "acme-labs/fuel"
+       },
+       "labels": {
+        "nodes": [
+         {
+          "name": "docs",
+          "color": "0075ca"
+         }
+        ]
+       },
+       "assignees": {
+        "nodes": [
+         {
+          "login": "ada-l"
+         }
+        ]
+       },
+       "comments": {
+        "totalCount": 3
+       }
+      }
+     ]
+    }
+   },
+   "expect": {
+    "agents": 2,
+    "modules": {
+     "ready": [
+      "agents",
+      "files",
+      "changes",
+      "setup",
+      "work-github",
+      "work-jira"
+     ],
+     "unavailable": [
+      "spaces",
+      "tabs",
+      "panes",
+      "account"
+     ]
+    }
+   }
+  },
+  "relocked": {
+   "hc": {
+    "terminals": [
+     {
+      "address": "t1",
+      "name": "relocked-dev",
+      "agent": true,
+      "cwd": "/home/relocked/app",
+      "status": "idle"
+     }
+    ]
+   },
+   "capabilities": {
+    "os": "Darwin",
+    "gh": "ok"
+   },
+   "work": {
+    "github": {
+     "prs": [
+      {
+       "number": 12,
+       "title": "Add the countdown widget",
+       "url": "https://github.com/acme-labs/rocket/pull/12",
+       "isDraft": false,
+       "state": "OPEN",
+       "updatedAt": "2026-12-29T10:00:00Z",
+       "reviewDecision": "APPROVED",
+       "author": {
+        "login": "ada-l"
+       },
+       "repository": {
+        "nameWithOwner": "acme-labs/rocket"
+       },
+       "headRefName": "feat/countdown",
+       "baseRefName": "main",
+       "additions": 120,
+       "deletions": 7,
+       "commits": {
+        "nodes": [
+         {
+          "commit": {
+           "statusCheckRollup": {
+            "state": "FAILURE"
+           }
+          }
+         }
+        ]
+       },
+       "mine": true,
+       "detail": {
+        "merged": false,
+        "body": "Adds the countdown widget to the launch screen.\n\n- shows T-minus\n- pauses on hold",
+        "createdAt": "2026-12-27T08:00:00Z",
+        "changedFiles": 4,
+        "comments": {
+         "totalCount": 2
+        },
+        "labels": {
+         "nodes": [
+          {
+           "name": "ui",
+           "color": "0e8a16"
+          }
+         ]
+        },
+        "reviewRequests": {
+         "nodes": [
+          {
+           "requestedReviewer": {
+            "login": "cy-m"
+           }
+          },
+          {
+           "requestedReviewer": {
+            "name": "launch-team"
+           }
+          }
+         ]
+        },
+        "latestReviews": {
+         "nodes": [
+          {
+           "author": {
+            "login": "bo-k"
+           },
+           "state": "APPROVED",
+           "submittedAt": "2026-12-28T12:00:00Z"
+          }
+         ]
+        },
+        "checkCommit": {
+         "nodes": [
+          {
+           "commit": {
+            "statusCheckRollup": {
+             "state": "FAILURE",
+             "contexts": {
+              "nodes": [
+               {
+                "name": "build",
+                "status": "COMPLETED",
+                "conclusion": "SUCCESS",
+                "detailsUrl": "https://ci.example.org/runs/1"
+               },
+               {
+                "name": "ui-tests",
+                "status": "COMPLETED",
+                "conclusion": "FAILURE",
+                "detailsUrl": "https://ci.example.org/runs/2"
+               }
+              ]
+             }
+            }
+           }
+          }
+         ]
+        }
+       }
+      },
+      {
+       "number": 15,
+       "title": "Draft: retry the fuel pump",
+       "url": "https://github.com/acme-labs/fuel/pull/15",
+       "isDraft": true,
+       "state": "OPEN",
+       "updatedAt": "2026-12-29T10:00:00Z",
+       "reviewDecision": "REVIEW_REQUIRED",
+       "author": {
+        "login": "cy-m"
+       },
+       "repository": {
+        "nameWithOwner": "acme-labs/fuel"
+       },
+       "headRefName": "fix/pump",
+       "baseRefName": "main",
+       "additions": 10,
+       "deletions": 2,
+       "commits": {
+        "nodes": [
+         {
+          "commit": {
+           "statusCheckRollup": {
+            "state": "PENDING"
+           }
+          }
+         }
+        ]
+       },
+       "mine": true
+      },
+      {
+       "number": 16,
+       "title": "Bump the telemetry schema",
+       "url": "https://github.com/acme-labs/fuel/pull/16",
+       "isDraft": false,
+       "state": "OPEN",
+       "updatedAt": "2026-12-29T10:00:00Z",
+       "reviewDecision": "CHANGES_REQUESTED",
+       "author": {
+        "login": "bo-k"
+       },
+       "repository": {
+        "nameWithOwner": "acme-labs/fuel"
+       },
+       "headRefName": "chore/schema",
+       "baseRefName": "main",
+       "additions": 10,
+       "deletions": 2,
+       "commits": {
+        "nodes": [
+         {
+          "commit": {
+           "statusCheckRollup": {
+            "state": "SUCCESS"
+           }
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "issues": [
+      {
+       "number": 4,
+       "title": "Launch screen freezes on hold",
+       "url": "https://github.com/acme-labs/rocket/issues/4",
+       "state": "OPEN",
+       "stateReason": null,
+       "updatedAt": "2026-12-28T09:00:00Z",
+       "author": {
+        "login": "bo-k"
+       },
+       "repository": {
+        "nameWithOwner": "acme-labs/rocket"
+       },
+       "labels": {
+        "nodes": [
+         {
+          "name": "bug",
+          "color": "d73a4a"
+         }
+        ]
+       },
+       "assignees": {
+        "nodes": [
+         {
+          "login": "ada-l"
+         }
+        ]
+       },
+       "comments": {
+        "totalCount": 3
+       },
+       "mine": true
+      },
+      {
+       "number": 7,
+       "title": "Document the pump states",
+       "url": "https://github.com/acme-labs/fuel/issues/7",
+       "state": "OPEN",
+       "stateReason": null,
+       "updatedAt": "2026-12-28T09:00:00Z",
+       "author": {
+        "login": "bo-k"
+       },
+       "repository": {
+        "nameWithOwner": "acme-labs/fuel"
+       },
+       "labels": {
+        "nodes": [
+         {
+          "name": "docs",
+          "color": "0075ca"
+         }
+        ]
+       },
+       "assignees": {
+        "nodes": [
+         {
+          "login": "ada-l"
+         }
+        ]
+       },
+       "comments": {
+        "totalCount": 3
+       }
+      }
+     ],
+     "state": "locked"
+    }
+   },
+   "expect": {
+    "agents": 1,
+    "modules": {
+     "ready": [
+      "agents",
+      "files",
+      "changes",
+      "setup",
+      "work-github"
+     ],
+     "unavailable": [
+      "spaces",
+      "tabs",
+      "panes",
+      "account",
+      "work-jira"
+     ]
+    }
+   }
+  },
+  "locked": {
+   "hc": {
+    "terminals": [
+     {
+      "address": "t1",
+      "name": "locked-dev",
+      "agent": true,
+      "cwd": "/home/locked/app",
+      "status": "idle"
+     }
+    ]
+   },
+   "capabilities": {
+    "os": "Darwin",
+    "gh": "locked"
+   },
+   "expect": {
+    "agents": 1,
+    "modules": {
+     "ready": [
+      "agents",
+      "files",
+      "changes",
+      "setup"
+     ],
+     "unavailable": [
+      "spaces",
+      "tabs",
+      "panes",
+      "account",
+      "work-github",
+      "work-jira"
+     ],
+     "setup": {
+      "work-github": "unlock-keychain",
+      "work-jira": "install-twg"
+     }
+    }
+   }
+  },
+  "hostile": {
+   "hc": {
+    "terminals": [
+     {
+      "address": "t1",
+      "name": "hostile-dev",
+      "agent": true,
+      "cwd": "/home/hostile/app",
+      "status": "idle"
+     }
+    ]
+   },
+   "capabilities": {
+    "gh": "ok"
+   },
+   "work": {
+    "github": {
+     "prs": [
+      {
+       "number": 66,
+       "title": "Fix \u001b[31mred\u001b[0m and \u202egnp.exe\u202c \u200bzero",
+       "url": "https://github.com/acme-labs/rocket/pull/66",
+       "isDraft": false,
+       "state": "OPEN",
+       "updatedAt": "2026-12-29T10:00:00Z",
+       "reviewDecision": "REVIEW_REQUIRED",
+       "author": {
+        "login": "ev\u0007il"
+       },
+       "repository": {
+        "nameWithOwner": "acme-labs/rocket"
+       },
+       "headRefName": "x\u001b]0;pwn\u0007y",
+       "baseRefName": "main",
+       "additions": 10,
+       "deletions": 2,
+       "commits": {
+        "nodes": [
+         {
+          "commit": {
+           "statusCheckRollup": {
+            "state": "SUCCESS"
+           }
+          }
+         }
+        ]
+       },
+       "mine": true,
+       "detail": {
+        "body": "Click \u001b]8;;https://evil.example\u0007here\u001b]8;;\u0007\nlong line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line long line ",
+        "merged": false
+       }
+      },
+      {
+       "number": 67,
+       "title": "Bad link",
+       "url": "javascript:alert(1)",
+       "isDraft": false,
+       "state": "OPEN",
+       "updatedAt": "2026-12-29T10:00:00Z",
+       "reviewDecision": "REVIEW_REQUIRED",
+       "author": {
+        "login": "ada-l"
+       },
+       "repository": {
+        "nameWithOwner": "acme-labs/rocket"
+       },
+       "headRefName": "feat/x",
+       "baseRefName": "main",
+       "additions": 10,
+       "deletions": 2,
+       "commits": {
+        "nodes": [
+         {
+          "commit": {
+           "statusCheckRollup": {
+            "state": "SUCCESS"
+           }
+          }
+         }
+        ]
+       },
+       "mine": true
+      },
+      {
+       "number": 68,
+       "title": "Bad repo",
+       "state": "OPEN",
+       "repository": {
+        "nameWithOwner": "../../etc"
+       },
+       "mine": true
+      }
+     ],
+     "issues": [
+      {
+       "number": 69,
+       "title": "Label \u202eevil",
+       "url": "https://github.com/acme-labs/rocket/issues/69",
+       "state": "OPEN",
+       "stateReason": null,
+       "updatedAt": "2026-12-28T09:00:00Z",
+       "author": {
+        "login": "bo-k"
+       },
+       "repository": {
+        "nameWithOwner": "acme-labs/rocket"
+       },
+       "labels": {
+        "nodes": [
+         {
+          "name": "x\u001b[2J",
+          "color": "zzzzzz"
+         }
+        ]
+       },
+       "assignees": {
+        "nodes": [
+         {
+          "login": "ada-l"
+         }
+        ]
+       },
+       "comments": {
+        "totalCount": 3
+       },
+       "mine": true
+      }
+     ]
+    }
+   },
+   "expect": {
+    "agents": 1,
+    "modules": {
+     "ready": [
+      "agents",
+      "files",
+      "changes",
+      "setup",
+      "work-github"
+     ],
+     "unavailable": [
+      "spaces",
+      "tabs",
+      "panes",
+      "account",
+      "work-jira"
+     ]
+    }
+   }
+  },
+  "empty": {
+   "capabilities": {
+    "gh": "ok"
+   },
+   "work": {
+    "github": {}
+   },
+   "expect": {
+    "hc": false,
+    "modules": {
+     "ready": [
+      "files",
+      "work-github",
+      "setup",
+      "changes"
+     ],
+     "unavailable": [
+      "spaces",
+      "agents",
+      "tabs",
+      "panes",
+      "account",
+      "work-jira"
+     ]
+    }
+   }
+  }
+ }
+}

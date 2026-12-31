@@ -19,6 +19,8 @@ pub use herdr::{herdr_age, HerdrAgent, HerdrAgentGroup, HerdrEntryKind, HerdrFee
 mod hub;
 mod layouts;
 mod modules;
+mod work;
+pub use work::{GhKind, GhSearchRequest, GhView, WorkProblem};
 pub use modules::{probe_command, AuthState, HostFacts, HostModules, ModuleShell, ModuleSpec, ModuleState, ModuleStatus};
 pub use files::{FileEntry, RemoteFiles};
 mod palette;

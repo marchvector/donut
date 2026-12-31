@@ -5,6 +5,31 @@ its parent branch; main = the scaffold. Review as a chain, then collapse into on
 slice-15 store listings + screenshots (#57), slice-16 bundle id com.marchvector.donut (#58),
 slice-17 store decisions (#59), slice-18 hosted push relay (#60).
 
+## slice-31-work-github (#76, 2026-12-30)
+
+The GitHub module, from herdr-app's github mod. The spec is in [MODULES.md](MODULES.md#the-work-modules).
+
+- Core:
+  - `donut_modules::{work, github}` hold the fixed `GH_COMMAND` (`gh api graphql --input -`, with
+    the request on stdin), the frame parser and the cleaning, the search strings (Mine, Watched,
+    text, a repo, `repo#12`), strict parsing of PRs, issues and a PR's details, and the agent lines.
+  - A new **list** setting kind: GitHub's `watch` (repos).
+  - `donut-ffi/src/work.rs`: `SshSession.githubSearch` and `githubPr`. Setup trouble comes back as
+    `WorkProblem` (missing, signed out, keychain locked, no repos, failed).
+- testsshd:
+  - `fakes/github.rs` answers `GH_COMMAND` from a scenario's new `work.github` fixtures. It reads
+    stdin through the new `fakes::stdin_fake` hook.
+  - The new `work` scenario has `#ready`, `#relocked`, `#locked`, `#hostile` and `#empty`.
+  - `tests/work.rs` runs the app's core over SSH against it.
+- Apps: the GitHub module (`Modules/WorkGithub/` on iOS, `modules/workgithub/` on Android) and
+  the shared Work pieces (`Modules/Work/`, `modules/work/`): Send to agent, problem views, colours.
+  Settings → Modules edits list settings.
+- Shared files touched: the registry, settings, the FFI `SettingKind`, each app's
+  `ModulesController` (a `session` accessor) and `ModulesScreen` (the list field), testsshd's
+  `main.rs` (the stdin-fake hook), `scenario.rs` (the `work` field) and `fakes/mod.rs`. In
+  `ModulesUITests`, the default host's Work check now looks for `work.unavailable.work-github`.
+- **Not run (no devices):** `WorkUITests` on both apps only type-check and compile.
+
 ## slice-30-files-changes (#75, 2026-12-30)
 
 Files and Changes modules, spec in [MODULES.md](MODULES.md#files-and-changes-75).

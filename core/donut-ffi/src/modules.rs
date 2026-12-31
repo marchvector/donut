@@ -57,6 +57,8 @@ impl From<m::Column> for ShellColumn {
 pub enum SettingKind {
     Choice,
     Switch,
+    /// Names separated by commas (`defaultValue` "" is none): repos as owner/name, project keys.
+    List,
 }
 
 #[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
@@ -107,6 +109,7 @@ fn spec_record(s: &m::ModuleSpec) -> ModuleSpec {
                 kind: match x.kind {
                     m::SettingKind::Choice => SettingKind::Choice,
                     m::SettingKind::Switch => SettingKind::Switch,
+                    m::SettingKind::List(_) => SettingKind::List,
                 },
                 choices: x.choices.iter().map(|c| SettingChoice { value: c.value.into(), label: c.label.into() }).collect(),
                 default_value: x.default.into(),
