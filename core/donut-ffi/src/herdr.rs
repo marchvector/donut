@@ -606,11 +606,15 @@ async fn subscribe(session: &Session) -> Result<LineChannel, DonutError> {
     }
 }
 
-/// Wait for a doc event on the subscription: true when one came, false when the channel died.
-async fn doc_event(ch: &mut LineChannel) -> bool {
+/// Wait for a doc event on the subscription: true when one came, false when the channel died
+/// (closed, or nothing at all, not even a heartbeat, since `heard` + [`DEAD_AFTER`]). `heard`
+/// lives across calls: the run loop's tick cancels this wait, and a fresh timer each time would
+/// never see a silent channel.
+async fn doc_event(ch: &mut LineChannel, heard: &mut tokio::time::Instant) -> bool {
     loop {
-        match tokio::time::timeout(DEAD_AFTER, ch.next_line()).await {
+        match tokio::time::timeout_at(*heard + DEAD_AFTER, ch.next_line()).await {
             Ok(Some(line)) => {
+                *heard = tokio::time::Instant::now();
                 if let Ok(donut_hc::Message::Event { kind, .. }) = donut_hc::parse_line(&line) {
                     if kind == "doc" {
                         return true;
@@ -624,6 +628,7 @@ async fn doc_event(ch: &mut LineChannel) -> bool {
 
 async fn run(hub: Arc<HcHub>, state: Arc<Mutex<FeedState>>, observer: Arc<dyn HerdrObserver>, mut stop: tokio::sync::watch::Receiver<bool>, wake: Arc<tokio::sync::Notify>) {
     let mut sub: Option<LineChannel> = None;
+    let mut heard = tokio::time::Instant::now();
     let mut tried_sub = false;
     let mut next_full = Instant::now();
     loop {
@@ -642,6 +647,7 @@ async fn run(hub: Arc<HcHub>, state: Arc<Mutex<FeedState>>, observer: Arc<dyn He
         if sub.is_none() && (!tried_sub || hub.session.is_closed()) {
             tried_sub = true;
             sub = subscribe(&hub.session).await.ok();
+            heard = tokio::time::Instant::now();
         }
         if hub.session.is_closed() {
             return;
@@ -653,7 +659,7 @@ async fn run(hub: Arc<HcHub>, state: Arc<Mutex<FeedState>>, observer: Arc<dyn He
             _ = tick => {}
             alive = async {
                 match sub.as_mut() {
-                    Some(ch) => doc_event(ch).await,
+                    Some(ch) => doc_event(ch, &mut heard).await,
                     None => std::future::pending().await,
                 }
             } => {
