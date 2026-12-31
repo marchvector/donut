@@ -162,12 +162,18 @@ struct HerdrStatusDot: View {
 }
 
 /// The problem, still-loading or empty line the modules show above (or instead of) their rows.
+/// With the module's context it also says why the host can't show it (greyed hint and Set up),
+/// in place of a "Connecting to hc…" that would never end.
 struct HerdrNotice: View {
     let view: HerdrView?
     let controller: HerdrController
+    var ctx: ModuleContext? = nil
 
     var body: some View {
-        if let why = Herdr.empty(view) {
+        if let ctx {
+            ModuleAvailability(ctx: ctx)
+        }
+        if ctx?.status.state != .unavailable, let why = Herdr.empty(view) {
             Label(why, systemImage: view?.loaded == true ? "square.stack" : "hourglass")
                 .font(.subheadline).foregroundStyle(Theme.dim)
                 .accessibilityIdentifier("herdr.empty")

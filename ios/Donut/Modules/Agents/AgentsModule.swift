@@ -29,7 +29,7 @@ private struct HerdrAgentsList: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 header(v)
-                HerdrNotice(view: v, controller: c).padding(.horizontal)
+                HerdrNotice(view: v, controller: c, ctx: ctx).padding(.horizontal)
                 ForEach(v?.groups ?? [], id: \.id) { g in
                     Text(g.count == UInt32(g.entries.count) ? g.title : "\(g.title) · \(g.count)")
                         .font(.footnote.weight(.semibold)).foregroundStyle(g.state == .blocked ? AnyShapeStyle(.orange) : AnyShapeStyle(Theme.dim))

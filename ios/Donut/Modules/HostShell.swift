@@ -9,8 +9,8 @@ import SwiftUI
 ///   card), the centre (tab strip and terminal pane, with Files or Changes beside it), and the
 ///   Work panel on the right.
 ///
-/// The Agents module is today's host screen, so everything it reached (shell, files, forwards,
-/// layouts, focus, chat, start agent) is still one tap away.
+/// The older host screen stays one tap away (Agents' Host tools, More → Host tools), so everything
+/// it reached (shell, files, forwards, layouts, focus, chat, start agent) still is.
 struct HostShell: View {
     @Environment(HostStore.self) private var store
     @Environment(HostConnections.self) private var connections

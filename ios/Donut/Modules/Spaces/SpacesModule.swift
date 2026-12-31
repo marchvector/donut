@@ -14,7 +14,7 @@ struct SpacesModule: View {
         let letters = ctx.setting("space_marks") == "letter"
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 2) {
-                HerdrNotice(view: v, controller: c).padding(.horizontal)
+                HerdrNotice(view: v, controller: c, ctx: ctx).padding(.horizontal)
                 ForEach(v?.spaces ?? [], id: \.id) { s in
                     SpaceRow(space: s, letters: letters, clickTabs: ctx.setting("space_tabs") == "click", controller: c)
                 }

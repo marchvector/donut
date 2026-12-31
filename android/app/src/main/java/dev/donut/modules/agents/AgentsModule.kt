@@ -88,7 +88,7 @@ private fun HerdrAgentsList(ctx: ModuleContext, openHostTools: () -> Unit) {
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp).testTag("agents.header"),
             )
         }
-        Box(Modifier.padding(horizontal = 16.dp)) { HerdrNotice(v, c) }
+        Box(Modifier.padding(horizontal = 16.dp)) { HerdrNotice(v, c, ctx) }
         v?.groups?.forEach { g ->
             Text(
                 if (g.count.toInt() == g.entries.size) g.title else "${g.title} · ${g.count}",

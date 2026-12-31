@@ -116,6 +116,17 @@ extension DonutUITests {
         XCTAssertTrue(app.staticTexts["Action: install-hc"].waitForExistence(timeout: 5))
     }
 
+    /// The Spaces module itself says why it is empty on a host without hc, with Set up, instead
+    /// of waiting forever on "Connecting to hc…".
+    @objc func testInModulesBareSpacesSaysWhyAndOffersSetUp() {
+        openHost()
+        let spaces = app.buttons["shell.tab.spaces"]
+        if spaces.waitForExistence(timeout: 10) { spaces.tap() }
+        XCTAssertTrue(app.descendants(matching: .any)["module.setup.spaces"].firstMatch.waitForExistence(timeout: 20), "no hc: Spaces offers Set up")
+        XCTAssertTrue(app.descendants(matching: .any)["module.hint.spaces"].firstMatch.label.contains("hc"))
+        XCTAssertFalse(app.descendants(matching: .any)["herdr.empty"].exists, "not an endless Connecting to hc…")
+    }
+
     @objc func testInModulesLockedAsksToUnlockTheKeychain() {
         openHost()
         openModulesScreen()

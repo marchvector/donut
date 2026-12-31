@@ -122,6 +122,15 @@ class ModulesUITests : DonutTest() {
         waitText("Action: install-hc", 5_000)
     }
 
+    /** The Spaces module itself says why it is empty on a host without hc, with Set up. */
+    @Test fun testInModulesBareSpacesSaysWhyAndOffersSetUp() {
+        openHost()
+        if (!isWideWindow()) tapTag("shell.tab.spaces")
+        waitTag("module.setup.spaces", 20_000)
+        assertTrue(exists(hasTestTag("module.hint.spaces") and hasText("hc", substring = true)))
+        assertFalse("not an endless Connecting to hc…", exists(hasTestTag("herdr.empty")))
+    }
+
     @Test fun testInModulesLockedAsksToUnlockTheKeychain() {
         openHost()
         openModulesScreen()

@@ -51,7 +51,7 @@ fun SpacesModule(ctx: ModuleContext) {
     val letters = ctx.setting("space_marks") == "letter"
     val click = ctx.setting("space_tabs") == "click"
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("spaces.list")) {
-        Box(Modifier.padding(horizontal = 16.dp)) { HerdrNotice(v, c) }
+        Box(Modifier.padding(horizontal = 16.dp)) { HerdrNotice(v, c, ctx) }
         v?.spaces?.forEach { s -> SpaceRow(s, letters, click, c) }
         v?.skipped?.takeIf { it > 0u }?.let {
             Text("$it unreadable entries skipped", style = MaterialTheme.typography.labelSmall,

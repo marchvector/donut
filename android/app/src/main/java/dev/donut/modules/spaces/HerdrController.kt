@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.donut.describe
+import dev.donut.modules.ModuleAvailability
 import dev.donut.modules.ModuleContext
 import dev.donut.modules.ModulesController
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +38,7 @@ import uniffi.donut_ffi.HerdrPrefs
 import uniffi.donut_ffi.HerdrSettings
 import uniffi.donut_ffi.HerdrStatus
 import uniffi.donut_ffi.HerdrView
+import uniffi.donut_ffi.ModuleState
 import uniffi.donut_ffi.herdrAge
 
 /**
@@ -179,13 +181,18 @@ fun HerdrStatusDot(status: HerdrStatus?) {
     Icon(icon, contentDescription = Herdr.word(status), tint = tint, modifier = Modifier.size(14.dp))
 }
 
-/** The problem, still-loading or empty line the modules show above (or instead of) their rows. */
+/**
+ * The problem, still-loading or empty line the modules show above (or instead of) their rows.
+ * With the module's context it also says why the host can't show it (greyed hint and Set up), in
+ * place of a "Connecting to hc…" that would never end.
+ */
 @Composable
-fun HerdrNotice(view: HerdrView?, c: HerdrController) {
+fun HerdrNotice(view: HerdrView?, c: HerdrController, ctx: ModuleContext? = null) {
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
     val warn = Color(0xFFFFA726)
     Column {
-        Herdr.empty(view)?.let { Text(it, color = dim, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("herdr.empty")) }
+        if (ctx != null) ModuleAvailability(ctx)
+        Herdr.empty(view)?.takeIf { ctx?.status?.state != ModuleState.UNAVAILABLE }?.let { Text(it, color = dim, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("herdr.empty")) }
         view?.problem?.let { Text(it, color = warn, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("herdr.problem")) }
         c.actionProblem?.let { Text(it, color = warn, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("herdr.actionProblem")) }
     }
