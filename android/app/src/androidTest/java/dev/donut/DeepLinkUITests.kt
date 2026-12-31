@@ -86,7 +86,8 @@ class DeepLinkUITests : DonutTest() {
         assertEquals(DeepLink(hostId, DeepLink.Dest.Agent("t3")), p("$base/agent/t3"))
         assertEquals(DeepLink(hostId, DeepLink.Dest.Agent("lab-box/t9")), p("$base/agent/lab-box/t9"))
         assertEquals(DeepLink(hostId, DeepLink.Dest.Files), p("$base/files"))
-        assertEquals(DeepLink(hostId, DeepLink.Dest.Company), p("$base/company"))
+        // The company view is gone (#70): its old link is the host itself, as on iOS.
+        assertEquals(DeepLink(hostId, DeepLink.Dest.Host), p("$base/company"))
         assertEquals(DeepLink(hostId, DeepLink.Dest.Forwards), p("$base/forwards"))
         assertEquals(DeepLink(hostId, DeepLink.Dest.Focus), p("$base/focus"))
         assertEquals(DeepLink(hostId, DeepLink.Dest.Chat("t1")), p("$base/chat/t1"))
@@ -96,7 +97,7 @@ class DeepLinkUITests : DonutTest() {
         assertEquals(DeepLink(hostId, DeepLink.Dest.Host), p("$base/settings"))
         // Every route survives its own form (kept across a recreate).
         for (d in listOf(DeepLink.Dest.Host, DeepLink.Dest.Shell, DeepLink.Dest.Agent("lab-box/t9"), DeepLink.Dest.Files,
-            DeepLink.Dest.Company, DeepLink.Dest.Forwards, DeepLink.Dest.Focus, DeepLink.Dest.Chat("t1"))) {
+            DeepLink.Dest.Forwards, DeepLink.Dest.Focus, DeepLink.Dest.Chat("t1"))) {
             assertEquals(DeepLink(hostId, d), p(DeepLink(hostId, d).toUri()))
         }
         val refused = listOf(
@@ -131,8 +132,8 @@ class DeepLinkUITests : DonutTest() {
     }
 
     @Test fun testDeepLinkHostIdIsCaseInsensitive() {
-        open("donut://host/${hostId.uppercase()}/company")
-        waitText("Acme Robotics")
+        open("donut://host/${hostId.uppercase()}/forwards")
+        waitTag("forward.port")
     }
 
     @Test fun testDeepLinkOpensAShell() {
@@ -153,11 +154,6 @@ class DeepLinkUITests : DonutTest() {
     @Test fun testDeepLinkOpensFiles() {
         open("$base/files")
         waitText("notes.txt")
-    }
-
-    @Test fun testDeepLinkOpensCompany() {
-        open("$base/company")
-        waitText("Acme Robotics")
     }
 
     @Test fun testDeepLinkOpensForwards() {
@@ -185,8 +181,8 @@ class DeepLinkUITests : DonutTest() {
     @Test fun testDeepLinkToTheRunningAppReplacesTheOpenScreen() {
         launch(hosts())
         openShell()
-        send("$base/company")
-        waitText("Acme Robotics")
+        send("$base/forwards")
+        waitTag("forward.port")
         assertNull("the shell is still on screen", terminalText())
     }
 
@@ -208,13 +204,13 @@ class DeepLinkUITests : DonutTest() {
             var senderTask = -1
             sender.onActivity { a ->
                 senderTask = a.taskId
-                val view = Intent(Intent.ACTION_VIEW, Uri.parse("$base/company"))
+                val view = Intent(Intent.ACTION_VIEW, Uri.parse("$base/forwards"))
                     .addCategory(Intent.CATEGORY_BROWSABLE).setPackage(a.packageName)
                 assertEquals("the sender's intent asks for a new task", 0, view.flags and Intent.FLAG_ACTIVITY_NEW_TASK)
                 a.startActivity(view)
             }
             assertTrue("the sender shares donut's task", senderTask != running!!.taskId)
-            waitText("Acme Robotics")
+            waitTag("forward.port")
             val all = mainActivities()
             assertEquals("a second MainActivity started: $all", listOf(running), all)
             assertTrue("the link opened outside donut's task", all.single().taskId != senderTask)
@@ -246,17 +242,17 @@ class DeepLinkUITests : DonutTest() {
     @Test fun testDeepLinkRefusedOpensNothing() {
         for (link in listOf(
             "donut://host/$unpinnedId/shell",
-            "donut://host/99999999-2222-3333-4444-555555555555/company",
+            "donut://host/99999999-2222-3333-4444-555555555555/forwards",
             "$base/agent/t1;reboot",
             "$base/chat/-x",
-            "donut://evil/$hostId/company",
+            "donut://evil/$hostId/forwards",
         )) {
             open(link)
             waitText(unpinnedName, 10_000) // the host list
             neverShows(2_000,
                 hasText("Connecting…") to "$link connected",
                 hasText("First connection to", substring = true) to "$link asked to trust a key",
-                hasText("Acme Robotics") to "$link opened Company",
+                hasTestTag("forward.port") to "$link opened Forwards",
                 hasText("Needs you") to "$link opened a host")
             assertNull("$link opened a terminal", terminalText())
         }
@@ -265,12 +261,12 @@ class DeepLinkUITests : DonutTest() {
     // ---- the lock
 
     @Test fun testDeepLinkAtLaunchWaitsForUnlock() {
-        open("$base/company", mapOf(TestHooks.MANUAL_LOCK to "1"))
+        open("$base/forwards", mapOf(TestHooks.MANUAL_LOCK to "1"))
         waitFor("not locked", 10_000) { exists(locked) }
-        neverShows(3_000, hasText("Acme Robotics") to "Company opened behind the lock",
+        neverShows(3_000, hasTestTag("forward.port") to "Forwards opened behind the lock",
             hasText(unpinnedName) to "the host list showed behind the lock")
         compose.onNode(locked).performClick()
-        waitText("Acme Robotics")
+        waitTag("forward.port")
     }
 
     @Test fun testDeepLinkToTheLockedRunningAppWaitsForUnlock() {
@@ -287,14 +283,14 @@ class DeepLinkUITests : DonutTest() {
 
     /** A link held behind the lock outlives a recreate, and opens once (not again on the next). */
     @Test fun testDeepLinkHeldAcrossARecreate() {
-        open("$base/company", mapOf(TestHooks.MANUAL_LOCK to "1"))
+        open("$base/forwards", mapOf(TestHooks.MANUAL_LOCK to "1"))
         waitFor("not locked", 10_000) { exists(locked) }
         activity!!.recreate()
         compose.waitForIdle()
         waitFor("not locked after the recreate", 10_000) { exists(locked) }
-        assertFalse("Company opened behind the lock", exists(hasText("Acme Robotics")))
+        assertFalse("Forwards opened behind the lock", exists(hasTestTag("forward.port")))
         compose.onNode(locked).performClick()
-        waitText("Acme Robotics")
+        waitTag("forward.port")
         // Opened: a second recreate must not replay the launch link (its intent is still the
         // activity's intent, and nothing is held any more).
         activity!!.recreate()
@@ -302,6 +298,6 @@ class DeepLinkUITests : DonutTest() {
         waitFor("locked again after the second recreate", 10_000) { exists(locked) }
         compose.onNode(locked).performClick()
         waitText(hostName, 10_000)
-        neverShows(3_000, hasText("Acme Robotics") to "the link opened a second time")
+        neverShows(3_000, hasTestTag("forward.port") to "the link opened a second time")
     }
 }

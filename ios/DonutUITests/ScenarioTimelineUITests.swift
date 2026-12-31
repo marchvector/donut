@@ -84,15 +84,16 @@ extension DonutUITests {
         XCTAssertTrue(app.staticTexts["alpha.txt"].waitForExistence(timeout: 15), "alpha's files aren't listed")
     }
 
-    /// multi-host#beta: its blocked permission and its own teams.json (Beta Corp).
-    @objc func testInMultiHostBetaShowsItsAgentsAndItsCompany() {
+    /// multi-host#beta: its blocked permission, and only its own agents and files.
+    @objc func testInMultiHostBetaShowsItsAgentsAndFiles() {
         openHost()
         XCTAssertTrue(app.staticTexts["Needs you"].waitForExistence(timeout: 15))
         XCTAssertTrue(agentRow("beta-builder").label.contains("blocked · permission"), agentRow("beta-builder").label)
         XCTAssertTrue(agentRow("beta-tester").exists)
         XCTAssertFalse(agentRow("alpha-lead").exists, "another host's agent on beta")
-        tapCell("Company")
-        XCTAssertTrue(labelled("Beta Corp").waitForExistence(timeout: 15), "beta's company isn't shown")
+        tapCell("Files")
+        XCTAssertTrue(app.staticTexts["README.md"].waitForExistence(timeout: 15), "beta's files aren't listed")
+        XCTAssertFalse(app.staticTexts["alpha.txt"].exists, "alpha's file on beta")
     }
 
     // MARK: hc version skew

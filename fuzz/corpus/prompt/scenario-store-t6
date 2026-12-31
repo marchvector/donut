@@ -1,0 +1,10 @@
+⏺ Sync v2 is live for 10% of accounts. Error rate is flat.
+
+⏺ Bash(./scripts/rollout.sh status)
+  ⎿  sync-v2  10%  errors 0.02%  p95 180 ms
+
+⏺ Next step is 25% once Kit's merge fix lands.
+
+✻ Watching the dashboards… (esc to interrupt)
+
+> 

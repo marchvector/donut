@@ -3,7 +3,7 @@
 //! and the driver list are kept in step.
 //!
 //! `DONUT_WRITE_SEEDS=1 cargo test -p donut-fuzz --test corpus` (re)writes the seeds into
-//! `fuzz/corpus/<target>/`. Some seeds depend on the day (`$gen spend` around today), so the
+//! `fuzz/corpus/<target>/`. Some seeds depend on the clock (`$gen now_ms`), so the
 //! check below is by name, not by bytes.
 
 mod seeds;

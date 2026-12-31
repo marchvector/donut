@@ -43,7 +43,7 @@ class WindowModel(private val saved: SavedStateHandle, val sessions: SessionStor
      * open still starts it afresh, its Changes or Voice closed.
      */
     var chatTap by saved("chatTap", 0)
-    /** A screen under the host that a link asked for (Company, Forwards, Focus); HostScreen opens it and clears it. */
+    /** A screen under the host that a link asked for (Forwards, Focus); HostScreen opens it and clears it. */
     var hostEntry by mutableStateOf<DeepLink.Dest?>(null)
 
     private fun <T> saved(key: String, initial: T) = object : ReadWriteProperty<Any?, T> {
@@ -84,7 +84,7 @@ class WindowModel(private val saved: SavedStateHandle, val sessions: SessionStor
             is DeepLink.Dest.Agent -> { openHost(h.id); openTerminal(h, uniffi.donut_ffi.attachCommand(to.address)) }
             else -> {
                 openHost(h.id)
-                hostEntry = to.takeIf { it is DeepLink.Dest.Company || it is DeepLink.Dest.Forwards || it is DeepLink.Dest.Focus }
+                hostEntry = to.takeIf { it is DeepLink.Dest.Forwards || it is DeepLink.Dest.Focus }
             }
         }
     }

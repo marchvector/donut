@@ -74,7 +74,7 @@ class PushUITests : DonutTest() {
     @Test fun testNotificationTapOverAnOpenHostOpensTheChat() {
         openHost()
         assertHubLive()
-        tapCell("Spend")
+        tapCell("Layouts")
         tapNotification(message())
         waitTag("chat.screen", 20_000)
         waitText(transcriptLine, 20_000)

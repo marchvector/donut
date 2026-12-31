@@ -1,0 +1,2 @@
+e whole. I'll merge field by field instead, so a title edit on one phone and a body edit on the other both survive."}, {"type": "tool_use", "name": "Grep", "input": {"pattern": "fn newest", "path": "src/sync"}}]}, "timestamp": "2026-12-04T09:51:30Z"}
+{"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Edit", "input": {"file_path": "/home/dev/sync-api/src/sync/merge.rs", "old_string": "let winner = newest(a, b);", "new_string": "let winner = merge_fields(a, b);"}}]}, "timestamp": "2026-12-04T09:52:10Z"}

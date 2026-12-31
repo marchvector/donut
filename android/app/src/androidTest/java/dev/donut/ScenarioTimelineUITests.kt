@@ -84,15 +84,16 @@ class ScenarioTimelineUITests : DonutTest() {
         waitText("alpha.txt", 15_000)
     }
 
-    /** multi-host#beta: its blocked permission and its own teams.json (Beta Corp). */
-    @Test fun testInMultiHostBetaShowsItsAgentsAndItsCompany() {
+    /** multi-host#beta: its blocked permission, and only its own agents and files. */
+    @Test fun testInMultiHostBetaShowsItsAgentsAndFiles() {
         openHost()
         waitText("Needs you", 15_000)
         waitRow("beta-builder", "beta-builder isn't blocked on a permission", 10_000) { "blocked · permission" in it }
         assertTrue(reveal(agentRow("beta-tester"), 10_000))
         assertFalse("another host's agent on beta", exists(hasText("alpha-lead")))
-        tapCell("Company")
-        waitText("Beta Corp", 15_000, substring = true)
+        tapCell("Files")
+        waitText("README.md", 15_000)
+        assertFalse("alpha's file on beta", exists(hasText("alpha.txt")))
     }
 
     /**

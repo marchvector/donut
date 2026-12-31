@@ -18,7 +18,6 @@ use donut_hc::{focus, run, HcTerminal, Message, Table};
 use donut_layout::{Context, GroupBy, LayoutSpec};
 use donut_mosh::crypto::Session;
 use donut_mosh::wire::{self, Assembler, HostEvent, Instruction};
-use donut_org::{SpendDoc, TeamsDoc, Window};
 use serde_json::{json, Value};
 
 /// Bigger inputs are cut here: every parser has its own (smaller) cap or is linear.
@@ -32,7 +31,6 @@ pub const TARGETS: &[(&str, Driver)] = &[
     ("layout_spec", layout_spec),
     ("prompt", prompt),
     ("transcript", transcript),
-    ("teams_spend", teams_spend),
     ("mosh_frames", mosh_frames),
     ("hc_lines", hc_lines),
     ("enrol_qr", enrol_qr),
@@ -88,7 +86,6 @@ fn layout_table() -> &'static (Vec<HcTerminal>, Context) {
                 ctx.repos.insert(c.clone(), c.rsplit_once('/').map(|(r, _)| r.to_owned()).unwrap_or_else(|| c.clone()));
                 ctx.branches.insert(c.clone(), "main".into());
             }
-            ctx.teams.insert(t.address.clone(), t.labels.get("team").cloned().unwrap_or_default());
         }
         (terms, ctx)
     })
@@ -208,64 +205,6 @@ pub fn transcript(data: &[u8]) {
         assert!(!b.text.trim().is_empty(), "empty bubble");
         let max = if b.kind == donut_ffi::BubbleKind::Tool { 121 } else { 4001 };
         assert!(b.text.chars().count() <= max, "{:?} bubble of {} chars", b.kind, b.text.chars().count());
-    }
-}
-
-// ---------------------------------------------------------------- herdr-teams teams.json + spend.json
-
-/// `teams.json` and `spend.json` from the host, split at the first NUL byte. Every org query the
-/// Company and Spend screens make runs over the parsed doc, so a cycle or a deep chain shows up
-/// as a hang or a stack overflow.
-pub fn teams_spend(data: &[u8]) {
-    let data = cut(data);
-    let (teams_b, spend_b) = match data.iter().position(|&b| b == 0) {
-        Some(i) => (&data[..i], &data[i + 1..]),
-        None => (data, data),
-    };
-    let teams = TeamsDoc::parse(&String::from_utf8_lossy(teams_b));
-    let spend = SpendDoc::parse(&String::from_utf8_lossy(spend_b));
-    // The clock comes from the input too: the day arithmetic must not overflow anywhere.
-    let mut clock = [0u8; 12];
-    for (i, b) in data.iter().rev().take(12).enumerate() {
-        clock[i] = *b;
-    }
-    let now = i64::from_le_bytes(clock[..8].try_into().unwrap());
-    let offset = i32::from_le_bytes(clock[8..].try_into().unwrap());
-    let w = Window::at(now, offset);
-    assert_eq!(w.today.len(), w.week[0].len());
-    assert_eq!(w.today, w.week[0]);
-    let _ = donut_org::short_tokens(now as f64);
-    let Some(doc) = teams else { return };
-    let team_ids: Vec<&str> = doc.teams.iter().map(|t| t.id.as_str()).collect();
-    // Each query is a linear walk with linear lookups; the first and last 32 teams keep a
-    // deep chain from turning one input into minutes.
-    let probe: Vec<&str> = if team_ids.len() <= 64 { team_ids.clone() } else { [&team_ids[..32], &team_ids[team_ids.len() - 32..]].concat() };
-    for t in &probe {
-        let anc = doc.ancestors(t);
-        assert!(!anc.contains(t), "{t} is its own ancestor");
-        assert_eq!(anc.iter().collect::<HashSet<_>>().len(), anc.len(), "ancestors repeat");
-        let sub = doc.subtree_of(t);
-        assert_eq!(sub.first(), Some(t));
-        assert_eq!(sub.iter().collect::<HashSet<_>>().len(), sub.len(), "subtree repeats");
-        assert!(doc.top_of(t).is_some());
-        let _ = (doc.effective_lead(t), doc.children(t), doc.company_of_team(t), doc.department_of_team(t), doc.members_of(t, None));
-    }
-    for m in &doc.members {
-        let _ = (doc.member_of(&m.id), doc.team_of(&m.id), doc.company_of_member(&m.id), donut_org::machine_of(m), m.display_name());
-    }
-    let roots = doc.roots();
-    assert!(roots.iter().all(|r| team_ids.contains(r)));
-    for c in doc.companies() {
-        let _ = (doc.ceo_of(&c.id), doc.departments_of(&c.id), doc.partners_of(&c.id));
-    }
-    let _ = doc.unassigned();
-    if let Some(spend) = &spend {
-        let t = doc.tokens(&team_ids, spend, &w);
-        assert!(t.today <= t.week, "org today {} over the week {}", t.today, t.week);
-        for m in &doc.members {
-            let mt = spend.member_tokens(&m.id, &w);
-            assert!(mt.today <= mt.week, "today {} over the week {}", mt.today, mt.week);
-        }
     }
 }
 

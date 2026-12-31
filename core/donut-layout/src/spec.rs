@@ -80,8 +80,6 @@ pub enum GroupBy {
     Label(String),
     /// The hc machine: the address prefix (`lab-box/t9`), or this host.
     Machine,
-    /// The herdr-teams team of the member sitting in the terminal (needs the org).
-    Team,
     /// The git repository root containing the terminal's cwd (needs a cwd → repo map).
     Repo,
 }
@@ -265,19 +263,18 @@ pub fn parse_spec(v: &Value, path: &str) -> Result<LayoutSpec, SpecError> {
     Ok(LayoutSpec { id: raw.id, name, description, style, filter, group_by, sort, card, tail_lines, empty_groups: raw.empty_groups.unwrap_or(false) })
 }
 
-/// `none | status | lane | label:<key> | machine | team | repo`.
+/// `none | status | lane | label:<key> | machine | repo`.
 pub fn parse_group_by(s: &str) -> Result<GroupBy, String> {
     Ok(match s {
         "none" => GroupBy::None,
         "status" => GroupBy::Status,
         "lane" => GroupBy::Lane,
         "machine" => GroupBy::Machine,
-        "team" => GroupBy::Team,
         "repo" => GroupBy::Repo,
         _ => match s.strip_prefix("label:") {
             Some(k) if is_label_key(k) => GroupBy::Label(k.to_owned()),
             Some(_) => return Err("label key must be 1-64 printable characters".into()),
-            None => return Err(format!("unknown group_by {:?} (none, status, lane, label:<key>, machine, team, repo)", clip(s))),
+            None => return Err(format!("unknown group_by {:?} (none, status, lane, label:<key>, machine, repo)", clip(s))),
         },
     })
 }
@@ -405,7 +402,6 @@ impl GroupBy {
             GroupBy::Lane => "lane".into(),
             GroupBy::Label(k) => format!("label:{k}"),
             GroupBy::Machine => "machine".into(),
-            GroupBy::Team => "team".into(),
             GroupBy::Repo => "repo".into(),
         }
     }

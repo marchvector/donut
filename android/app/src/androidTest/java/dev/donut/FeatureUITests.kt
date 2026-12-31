@@ -10,8 +10,7 @@ import org.junit.runner.RunWith
 /**
  * The agent-view features against testsshd's fake hc (ios/DonutUITests/FeatureUITests.swift and
  * StartAgentUITests.swift): t1 (acme-eng-lead) turns blocked on an AskUserQuestion list,
- * lab-box/t9 (rory) is blocked on a Bash permission, and the SFTP sandbox holds teams.json and a
- * spend.json with tokens around today.
+ * and lab-box/t9 (rory) is blocked on a Bash permission.
  */
 @RunWith(AndroidJUnit4::class)
 class FeatureUITests : DonutTest() {
@@ -108,16 +107,6 @@ class FeatureUITests : DonutTest() {
             .firstOrNull { exists(hasTestTag(it.first)) } ?: error("no plain answer in the focus panel: ${screen()}")
         compose.onAllNodes(hasTestTag(plain.first))[0].performClick()
         assertTrue("the focus answer wasn't sent", reveal(hasText("Sent \"${plain.second}", substring = true), 10_000))
-    }
-
-    @Test fun testSpendView() {
-        openHost()
-        tapCell("Spend")
-        assertTrue("no agent spend rows", reveal(hasText("Ada Ceo"), 15_000))
-        // Ada Ceo spent 1,500 tokens today (the figure is formatted for the phone's locale).
-        assertTrue("no 1,500 tokens today: ${screen()}", reveal(hasContentDescription("1,500 tokens today", substring = true) or
-            hasContentDescription("1500 tokens today", substring = true), 5_000))
-        assertFalse("spend.json not read", exists(hasText("hasn't recorded any spend", substring = true)))
     }
 
     @Test fun testFleetCombinesNeedsYou() {

@@ -20,15 +20,16 @@ extension DonutUITests {
         }
     }
 
-    @objc func testInBigOrgShowsEveryCompany() {
-        openHost()
-        tapCell("Company")
-        // One company at a time; the others are segments of the picker above it.
-        for company in ["Acme Robotics", "Globex Labs", "Initech"] {
-            let segment = app.buttons[company].firstMatch
-            XCTAssertTrue(segment.waitForExistence(timeout: 15), "no \(company) in the company picker")
-            segment.tap()
-            XCTAssertTrue(app.staticTexts[company].waitForExistence(timeout: 5), "\(company) didn't open")
+    /// big-org's 60 agents through one of its own label layouts (team.company is just an hc label
+    /// now: the org view and its By team layout are gone, #70).
+    @objc func testInBigOrgGroupsByALabelLayout() {
+        openLayout("By company")
+        for group in ["acme", "globex", "initech"] {
+            XCTAssertTrue(reveal(app.staticTexts[group].firstMatch, timeout: 15), "no \(group) group")
         }
+        let picker = app.buttons["layout-picker"]
+        picker.tap()
+        XCTAssertTrue(app.buttons["Kanban"].firstMatch.waitForExistence(timeout: 5), "the picker didn't open")
+        XCTAssertFalse(app.buttons["By team"].firstMatch.exists, "the org's By team layout is still offered")
     }
 }

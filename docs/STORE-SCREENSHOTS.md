@@ -25,7 +25,6 @@ store/.venv/bin/python -I scripts/store-frame.py [--check] [--only ios|android/t
 | `04-wall` | `testStore04Wall` | `testStore04Wall` | host → Layouts → Wall |
 | `05-chat` | `testStore05Chat` | `testStore05Chat` | `…/chat/<agent>`: a chat transcript |
 | `06-files` | `testStore06Files` | `testStore06Files` | `…/files`: the SFTP browser, opened into the `quillfern-web` repo (the home folder also lists testsshd's bookkeeping files) |
-| `07-company` | `testStore07Company` | `testStore07Company` | `…/company`: the company / org view |
 | `08-ipad-split` | `testStore08IPadSplit` (iPad only, landscape) | – | the hosts sidebar beside the dashboard |
 
 Android tablets show two panes on every screen (medium width and up), so they have no separate

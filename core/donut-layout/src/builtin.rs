@@ -20,9 +20,7 @@ const BUILTIN: &str = r#"{"version": 1, "layouts": [
   {"id": "fleet", "name": "Fleet", "description": "Every terminal on every machine",
    "group_by": "machine", "card": "metrics", "sort": "name"},
   {"id": "focus", "name": "Focus", "description": "Only what needs you, with the conversation",
-   "style": "focus", "filter": {"status": ["blocked"]}, "card": "chat"},
-  {"id": "teams", "name": "By team", "description": "Agents grouped by their herdr-teams team",
-   "filter": {"agents": true}, "group_by": "team"}
+   "style": "focus", "filter": {"status": ["blocked"]}, "card": "chat"}
 ]}"#;
 
 static SPECS: LazyLock<Vec<LayoutSpec>> = LazyLock::new(|| parse_doc(BUILTIN).expect("built-in layouts parse"));

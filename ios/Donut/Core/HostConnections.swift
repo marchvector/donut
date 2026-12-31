@@ -3,7 +3,7 @@ import Observation
 
 /// Per-host connections (the hc dashboard feed and the SFTP session) shared by every screen of
 /// a host. They live while the host is in the navigation path and close when you leave it — not
-/// when a child screen is pushed (that used to close them under the chat, company and editor
+/// when a child screen is pushed (that used to close them under the chat and editor
 /// screens, so a file Save silently did nothing).
 @MainActor @Observable
 final class HostConnections {

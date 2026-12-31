@@ -1,7 +1,7 @@
 {
- "description": "The historical fixture host: acme-eng-lead (t1) turns blocked on an AskUserQuestion list 300 ms after subscribe, lab-box/t9 (rory) is blocked on a Bash permission; teams.json, a spend.json around today, one Claude transcript and a few files to edit. The existing UI tests run against it.",
+ "description": "The historical fixture host: acme-eng-lead (t1) turns blocked on an AskUserQuestion list 300 ms after subscribe, lab-box/t9 (rory) is blocked on a Bash permission; one Claude transcript and a few files to edit. The existing UI tests run against it.",
  "fresh": false,
- "expect": {"hc": true, "agents": 2, "blocked": 1, "blocked_at_ms": {"299": ["lab-box/t9"], "301": ["t1", "lab-box/t9"]}, "one_tap": ["lab-box/t9"], "lasting": {"lab-box/t9": 2}, "teams": true, "spend": true, "gaps_at_ms": []},
+ "expect": {"hc": true, "agents": 2, "blocked": 1, "blocked_at_ms": {"299": ["lab-box/t9"], "301": ["t1", "lab-box/t9"]}, "one_tap": ["lab-box/t9"], "lasting": {"lab-box/t9": 2}, "gaps_at_ms": []},
  "hc": {
   "seq": 100,
   "terminals": [
@@ -194,23 +194,6 @@
    "path": ".claude/projects/-home-fake-acme/00000000-0000-4000-8000-000000000001.jsonl",
    "text": "{\"type\":\"user\",\"message\":{\"content\":\"Can you make the login page load faster?\"},\"timestamp\":\"2026-12-02T10:00:00Z\"}\n{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Sure. Profiling first.\"},{\"type\":\"tool_use\",\"name\":\"Bash\",\"input\":{\"description\":\"Profile the login route\",\"command\":\"npm run profile -- /login\"}}]}}\n{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"The bundle pulls in all of moment.js. Swapping it for date-fns cuts 240 KB. Want me to make the change?\"}]}}\n",
    "keep": true
-  },
-  {
-   "path": ".config/herdr-app/teams/teams.json",
-   "text": {
-    "$file": "../../../core/donut-org/tests/fixtures/teams.json"
-   },
-   "keep": true
-  },
-  {
-   "path": ".config/herdr-app/teams/spend.json",
-   "json": {
-    "$gen": "spend",
-    "members": {
-     "m-ceo": 1500,
-     "m-w0": 2000
-    }
-   }
   },
   {
    "path": "README.md",

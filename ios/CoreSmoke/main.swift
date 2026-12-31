@@ -136,8 +136,7 @@ Task {
         precondition(line == ">", "the last non-blank screen line: \(line)")
         let acme = try await hub.render(layoutId: "acme")
         precondition(acme.card == .tail && acme.tailLines == 3 && acme.groups.flatMap(\.items).map(\.address) == ["t1"], "\(acme)")
-        let teams = try await hub.render(layoutId: "teams")
-        precondition(teams.problem == nil && teams.groups.contains { $0.title == "acme-eng" }, "\(teams.groups.map(\.title)) \(teams.problem ?? "")")
+        precondition(!cat.layouts.contains { $0.id == "teams" }, "the org's By team layout is gone (#70)")
         let repo = try await hub.render(layoutId: "repo")
         // testsshd's fake git: /home/fake/acme is a repo on main; lab-box/t9 is remote, so Other.
         precondition(repo.problem == nil && repo.groups.map(\.title) == ["acme", "Other"], "repo: \(repo.groups.map(\.title)) \(repo.problem ?? "")")
@@ -157,10 +156,6 @@ Task {
         precondition(!w3.fresh && (w3.retryAfterMs ?? 0) > 0, "a change inside 2 s is held back: \(w3)")
         do { _ = try await hub.wallTail(address: "-rf", lines: 8); fatalError("bad address read") } catch DonutError.Network {}
         do { _ = try await hub.render(layoutId: "nope"); fatalError("unknown layout rendered") } catch DonutError.Network {}
-        // spend leg (#15): testsshd writes a spend.json with tokens around today.
-        let spend = try await hub.spend(nowMs: Int64(Date().timeIntervalSince1970 * 1000), utcOffsetMinutes: Int32(TimeZone.current.secondsFromGMT() / 60))
-        precondition(spend.found && spend.total.today == 3500, "spend: \(spend.total)")
-        precondition(spend.agents.contains { $0.name == "Ada Ceo" && $0.today == 1500 && $0.known }, "\(spend.agents.map { ($0.name, $0.today) })")
         // fleet leg (#6): this hub alongside a host that refuses connections and one still connecting.
         var downWhy = ""
         do { _ = try await SshSession.connect(target: HostTarget(host: "127.0.0.1", port: 1, user: "smoke", hostKeyPin: pin), signer: key) }

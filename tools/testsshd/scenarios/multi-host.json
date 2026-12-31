@@ -1,5 +1,5 @@
 {
- "description": "Pieces for three hosts; start one testsshd per host with --scenario multi-host#alpha (and #beta, #gamma), e.g. through tools/testsshd/fleet.sh. alpha: three agents, one blocked on a question. beta: two agents, one blocked on a permission, with its own teams.json. gamma: no hc at all (a plain SSH box).",
+ "description": "Pieces for three hosts; start one testsshd per host with --scenario multi-host#alpha (and #beta, #gamma), e.g. through tools/testsshd/fleet.sh. alpha: three agents, one blocked on a question. beta: two agents, one blocked on a permission,. gamma: no hc at all (a plain SSH box).",
  "files": [
   {
    "path": "README.md",
@@ -89,50 +89,12 @@
     {
      "path": "README.md",
      "text": "# beta\n"
-    },
-    {
-     "path": ".config/herdr-app/teams/teams.json",
-     "json": {
-      "version": 3,
-      "teams": {
-       "beta-hq": {
-        "parent": null,
-        "lead": "m-bb",
-        "deputy": null,
-        "about": "Beta HQ"
-       }
-      },
-      "members": {
-       "m-bb": {
-        "kind": "agent",
-        "name": "Bea Builder",
-        "team": "beta-hq",
-        "state": "active",
-        "hcName": "beta-builder"
-       },
-       "m-bt": {
-        "kind": "agent",
-        "name": "Ben Tester",
-        "team": "beta-hq",
-        "state": "active",
-        "hcName": "beta-tester"
-       }
-      },
-      "companies": {
-       "beta": {
-        "name": "Beta Corp",
-        "root": "beta-hq",
-        "partners": []
-       }
-      }
-     }
     }
    ],
    "expect": {
     "agents": 2,
     "blocked": 1,
-    "host": "beta",
-    "teams": true
+    "host": "beta"
    }
   },
   "gamma": {

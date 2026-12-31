@@ -863,7 +863,6 @@ dependencies = [
  "donut-hc",
  "donut-layout",
  "donut-mosh",
- "donut-org",
  "donut-sftp",
  "donut-ssh",
  "donut-term",
@@ -882,7 +881,6 @@ dependencies = [
  "donut-hc",
  "donut-layout",
  "donut-mosh",
- "donut-org",
  "donut-testsshd",
  "proptest",
  "serde_json",
@@ -937,14 +935,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "donut-org"
-version = "0.1.0"
-dependencies = [
- "donut-hc",
- "serde_json",
-]
-
-[[package]]
 name = "donut-sftp"
 version = "0.1.0"
 dependencies = [
@@ -994,7 +984,6 @@ dependencies = [
  "donut-hc",
  "donut-layout",
  "donut-mosh",
- "donut-org",
  "donut-sftp",
  "donut-ssh",
  "donut-term",

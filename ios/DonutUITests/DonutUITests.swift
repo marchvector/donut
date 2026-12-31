@@ -32,7 +32,7 @@ final class DonutUITests: XCTestCase {
     }
 
     /// The scenarios screenshot goldens (#27) are taken in: one of each kind of screen content
-    /// (the fixture host, nothing, a big org, every prompt kind, hostile text, a host without hc).
+    /// (the fixture host, nothing, a crowded host, every prompt kind, hostile text, a host without hc).
     /// Every scenario would be ~5 hours a run; these six cover the same screens in about one.
     /// Keep scripts/update-goldens.sh's list in step.
     static let snapshotScenarios: Set<String> = ["default", "empty", "big-org", "needs-you", "hostile", "multi-host#gamma"]
@@ -187,15 +187,6 @@ final class DonutUITests: XCTestCase {
         XCTAssertTrue(app.textViews["editor"].waitForExistence(timeout: 10))
         let reread = NSPredicate { _, _ in ((self.app.textViews["editor"].value as? String) ?? "").contains(stamp) }
         XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: reread, evaluatedWith: nil)], timeout: 10), .completed)
-    }
-
-    func testCompanyView() {
-        openHost()
-        tapCell("Company")
-        XCTAssertTrue(app.staticTexts["Acme Robotics"].waitForExistence(timeout: 15))
-        tapCell("acme-web")
-        XCTAssertTrue(app.staticTexts["Members"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Wim One"].waitForExistence(timeout: 5))
     }
 
     func testChatBubbles() {

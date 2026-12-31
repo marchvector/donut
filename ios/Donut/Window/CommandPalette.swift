@@ -74,7 +74,6 @@ struct CommandPalette: View {
             out.append(Item(id: "f:\(id)", title: "Files on \(h.name)", subtitle: h.subtitle, icon: "folder") { [window] in window.go([.host(id), .files(id)]) })
             out.append(Item(id: "p:\(id)", title: "Port forwards on \(h.name)", subtitle: h.subtitle, icon: "point.3.connected.trianglepath.dotted") { [window] in window.go([.host(id), .forwards(id)]) })
             if let hub = window.connections.existingHub(id), hub.phase == .live {
-                out.append(Item(id: "c:\(id)", title: "Company on \(h.name)", subtitle: h.subtitle, icon: "building.2") { [window] in window.go([.host(id), .company(id)]) })
                 for a in hub.agents where isValidAddress(address: a.address) {
                     let address = a.address
                     let name = String(a.name.prefix(80))

@@ -46,7 +46,7 @@ Keep the host up for the whole review window and for later updates.
 > donut is an SSH and mosh terminal for the user's own servers, with a dashboard for herdr
 > agents running on them. It has no account and no server of its own.
 >
-> To test it we run a demo server with sample data (a fictional company's agents):
+> To test it we run a demo server with sample data (a fictional team's agents):
 >
 > 1. Open donut and allow Face ID or use the passcode when asked ("Lock with Face ID" can be turned
 >    off in the app's settings on the host list).
@@ -58,7 +58,7 @@ Keep the host up for the whole review window and for later updates.
 > 4. The host screen lists the agents. **Needs you** shows three blocked agents; tap an answer
 >    button to answer one. Tap an agent for its chat, or **Shell** for a terminal.
 > 5. **Files** browses and edits files in the demo user's home folder. **Layouts** shows Kanban,
->    Wall and the other views. **Company** shows the org chart and token spend.
+>    Wall and the other views.
 >
 > The demo server is a sandbox: its terminal shows sample output and echoes what you type, but
 > runs no commands, and it is reset every night. If the network blocks UDP, turn off **Use mosh**

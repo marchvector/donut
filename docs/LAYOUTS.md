@@ -9,14 +9,14 @@ and a generic grouped renderer that draws any layout; `board` layouts get a colu
 ```
 hc table ──► filter ──► sort ──► group ──► View { groups: [ { title, items: [...] } ] }
                                    ▲
-              Context: cwd → git root + branch (repo), terminal → team (team)
+              Context: cwd → git root + branch (repo)
 ```
 
 ## Where layouts come from
 
 | Source | What |
 |---|---|
-| Built-in | `agents` (default), `kanban`, `wall`, `repo`, `fleet`, `focus`, `teams`, in `core/donut-layout/src/builtin.rs` |
+| Built-in | `agents` (default), `kanban`, `wall`, `repo`, `fleet`, `focus`, in `core/donut-layout/src/builtin.rs` |
 | Your host | the hc doc **`donut.layouts`**, read with `doc.get` every time the picker opens |
 
 Write your own with hc's `doc.set` method on the host (over `hc connect`), giving the doc as
@@ -76,7 +76,7 @@ error refuses the whole doc**; the picker then shows the built-ins and says why,
 | `description` | none | 1-200 printable characters |
 | `style` | `list` | `list`, `board` (groups as columns), `grid` (cards in a grid), `focus` (one at a time, see [Focus](#focus-one-pinned-agent)). A hint: renderers without that style draw a grouped list |
 | `filter` | everything live | see below |
-| `group_by` | `none` | `none`, `status`, `lane`, `label:<key>`, `machine`, `team`, `repo` |
+| `group_by` | `none` | `none`, `status`, `lane`, `label:<key>`, `machine`, `repo` |
 | `sort` | `status` | `status` (blocked first, then most recent), `recent`, `name`, `address` |
 | `card` | `status` | `status`, `tail`, `chat`, `metrics` |
 | `tail_lines` | `5` | 1-50; lines a `tail` card shows |
@@ -105,13 +105,12 @@ Every field that is set must match (AND).
 | `lane` | Kanban lane: `Blocked`, `Working`, `Idle / Done` (idle, done, finished), `Error` (error, lost) | that order | `Other` (a status word donut doesn't know), last |
 | `label:<key>` | the label's value | by title | `No <key>`, last |
 | `machine` | hc machine | this host first, then by name | |
-| `team` | herdr-teams team of the member in the terminal (read from `teams.json` over SFTP) | by title | `No team`, last |
 | `repo` | git root of the cwd, on this host (see [Repo lookups](#repo-lookups)) | by title | `Other`, last: not in a repo, a remote terminal, or not resolved yet |
 
 A group carries `attention: true` when it needs the user (the `blocked` status group or the
 `Blocked` lane); renderers set it apart.
 
-If the team org or the repositories can't be read, the view still renders (everything in the
+If the repositories can't be read, the view still renders (everything in the
 catch-all) and carries a `problem` the app shows.
 
 ### Cards
@@ -162,7 +161,7 @@ let spec = donut_layout::find("acme", &user).unwrap();        // built-ins first
 let cwds = donut_layout::cwds(spec, table.terminals.values()); // local cwds to resolve for `repo`
 // run GIT_ROOTS_COMMAND on the host with git_roots_input(&dirs) on stdin, then:
 let facts = donut_layout::parse_git_roots(&dirs, &stdout);     // (index, Option<RepoFact { root, branch }>)
-let view = donut_layout::evaluate_table(spec, &table, &Context { repos, branches, teams });
+let view = donut_layout::evaluate_table(spec, &table, &Context { repos, branches });
 ```
 
 FFI (`core/donut-ffi/src/layouts.rs`):

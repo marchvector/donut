@@ -9,7 +9,7 @@ extension DonutUITests {
     /// every screen, must pass.
     ///
     /// A second, narrower one: "text clipped" on the title of a List row. The audit (iOS 26/27)
-    /// flags every SwiftUI `Label` in a List row (Fleet, Company, Spend, Layouts, Start agent)
+    /// flags every SwiftUI `Label` in a List row (Fleet, Layouts, Start agent)
     /// at the default size, yet at AccessibilityXXXL those rows grow and wrap (checked by eye and
     /// by `testLargestDynamicType`, which walks the same screens at that size). Clipping anywhere
     /// else (buttons, toolbars, fixed-size views) still fails.
@@ -79,7 +79,7 @@ extension DonutUITests {
         waitUntilStill()
         // A Dynamic Type issue ("text clipped", "unsupported") with no element can't be told
         // apart from a row the list recycled while the audit ran: it reports them on Files rows
-        // that, on screen, wrap at AX5, and on Spend rows that scale. Those are attached to the
+        // that, on screen, wrap at AX5. Those are attached to the
         // run (screenshot + list) for a person to look at. Every other issue fails, named or not
         // (an unnamed "hit area too small" was the 16 pt "Type an answer in the terminal" link).
         var found: [String] = []
@@ -145,13 +145,13 @@ extension DonutUITests {
 
     /// What the default-size audit checks: everything but the two Dynamic Type checks, which at
     /// this size are guesses about larger sizes ("may be clipped at larger sizes", "partially
-    /// unsupported") that disagree with what those sizes show (a Company row it calls unsupported
+    /// unsupported") that disagree with what those sizes show (a Layouts row it calls unsupported
     /// grows like its neighbours) and name no element for half of what they report.
     /// `testLargestDynamicType` runs both checks for real at AccessibilityXXXL on the same screens.
     static let defaultSizeAudit = XCUIAccessibilityAuditType.all.subtracting([.textClipped, .dynamicType])
 
     /// The audit on every main screen: hosts, a host's dashboard, the terminal with its key bar,
-    /// Files, Company, Spend.
+    /// Files.
     @objc func testAccessibilityAudit() {
         XCTAssertTrue(app.staticTexts["testsshd (dev)"].waitForExistence(timeout: 10))
         audit("Hosts", Self.defaultSizeAudit)
@@ -167,15 +167,6 @@ extension DonutUITests {
         tapCell("Files")
         XCTAssertTrue(reveal(app.staticTexts["notes.txt"], timeout: 15))
         audit("Files", Self.defaultSizeAudit)
-        goBack()
-        tapCell("Company")
-        XCTAssertTrue(app.staticTexts["Acme Robotics"].waitForExistence(timeout: 15))
-        audit("Company", Self.defaultSizeAudit)
-        goBack()
-        tapCell("Spend")
-        XCTAssertTrue(reveal(app.staticTexts["Ada Ceo"], timeout: 15))
-        scrollToTop()
-        audit("Spend", Self.defaultSizeAudit)
     }
 
     /// VoiceOver through the key bar: every key says a word, not a glyph, and the sticky
@@ -254,17 +245,6 @@ extension DonutUITests {
         tapCell("Files", timeout: 30)
         XCTAssertTrue(reveal(app.staticTexts["notes.txt"], timeout: 15))
         audit("Files at AX5", [.textClipped, .dynamicType])
-        goBack()
-        scrollToTop() // at AX5 the host screen is many screens long; Company is at the top
-        tapCell("Company", timeout: 30)
-        XCTAssertTrue(reveal(app.staticTexts["Acme Robotics"], timeout: 15))
-        audit("Company at AX5", [.textClipped, .dynamicType])
-        goBack()
-        scrollToTop()
-        tapCell("Spend", timeout: 30)
-        XCTAssertTrue(reveal(app.staticTexts["Ada Ceo"], timeout: 15))
-        scrollToTop()
-        audit("Spend at AX5", [.textClipped, .dynamicType])
     }
 
     // MARK: right to left
@@ -273,7 +253,7 @@ extension DonutUITests {
                               "-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES"]
 
     /// An Arabic, right-to-left phone: the chrome mirrors (Back sits on the right), names and
-    /// terminal text stay in their own order, and the locale's number format doesn't break Spend.
+    /// terminal text stay in their own order, and Files still lists the sandbox.
     @objc func testRightToLeftLocale() {
         relaunch(arguments: Self.rightToLeft)
         openHost()
@@ -304,8 +284,7 @@ extension DonutUITests {
         XCTAssertGreaterThan(left, max(right * 3, 0.002), "the terminal's text isn't on the left (mirrored?): ink left \(left), right \(right)")
         goBack()
 
-        tapCell("Spend")
-        XCTAssertTrue(reveal(app.staticTexts["Ada Ceo"], timeout: 15), "no spend rows in Arabic")
-        XCTAssertFalse(labelled("hasn't recorded any spend").exists, "spend.json not read")
+        tapCell("Files")
+        XCTAssertTrue(reveal(app.staticTexts["notes.txt"], timeout: 15), "no file rows in Arabic")
     }
 }

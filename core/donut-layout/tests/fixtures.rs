@@ -95,7 +95,7 @@ fn focus_shows_only_blocked() {
 }
 
 #[test]
-fn repo_and_team_groups_use_the_context() {
+fn repo_groups_use_the_context() {
     let table = recorded_table();
     let spec = builtin("repo");
     let cwds = cwds(spec, table.terminals.values());
@@ -117,12 +117,6 @@ fn repo_and_team_groups_use_the_context() {
     // Branches show on cards whatever the grouping.
     let by_status = evaluate_table(builtin("agents"), &table, &ctx);
     assert_eq!(by_status.groups.iter().flat_map(|g| &g.items).filter(|i| i.branch.is_some()).count(), 7);
-
-    let mut ctx = Context::default();
-    ctx.teams.insert("t10p".into(), "acme-web".into());
-    ctx.teams.insert("t63".into(), "acme-eng".into());
-    let v = evaluate_table(builtin("teams"), &table, &ctx);
-    assert_eq!(titles(&v), ["acme-eng", "acme-web", "No team"]);
 }
 
 #[test]
@@ -231,7 +225,7 @@ fn refused(doc: Value) -> SpecError {
 #[test]
 fn builtins_are_valid_and_unique() {
     let ids: Vec<&str> = builtins().iter().map(|s| s.id.as_str()).collect();
-    assert_eq!(ids, ["agents", "kanban", "wall", "repo", "fleet", "focus", "teams"]);
+    assert_eq!(ids, ["agents", "kanban", "wall", "repo", "fleet", "focus"]);
     assert_eq!(builtin("wall").tail_lines, donut_layout::wall::WALL_LINES);
     assert!(user_layouts(&Value::Null).unwrap().is_empty());
 }
@@ -250,6 +244,10 @@ fn strict_fields_and_values() {
     assert!(refused(with("filter", json!({"agent": true}))).why.contains("unknown field"), "typo in a filter key");
     assert_eq!(refused(with("group_by", json!("label:"))).path, "layouts[0].group_by");
     assert_eq!(refused(with("group_by", json!("cwd"))).path, "layouts[0].group_by");
+    // The herdr-teams org went with the company view (#70): grouping by team is no longer a thing.
+    let team = refused(with("group_by", json!("team")));
+    assert_eq!(team.path, "layouts[0].group_by");
+    assert!(team.why.contains("unknown group_by") && !team.why.contains("team,"), "{}", team.why);
     assert_eq!(refused(with("card", json!("video"))).path, "layouts[0].card");
     assert_eq!(refused(with("tail_lines", json!(0))).path, "layouts[0].tail_lines");
     assert_eq!(refused(with("tail_lines", json!(51))).path, "layouts[0].tail_lines");

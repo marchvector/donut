@@ -43,13 +43,6 @@ doc = false
 bench = false
 
 [[bin]]
-name = "teams_spend"
-path = "fuzz_targets/teams_spend.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
 name = "mosh_frames"
 path = "fuzz_targets/mosh_frames.rs"
 test = false

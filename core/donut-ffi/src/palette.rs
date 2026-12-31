@@ -122,7 +122,7 @@ mod tests {
             e("New shell", "mini"),
             e("Files", "mini"),
             e("Switch to reviewer", "mini · t3"),
-            e("Company", "studio"),
+            e("Forwards", "studio"),
             e("New shell", "studio"),
             e("Open mini", "host"),
         ]

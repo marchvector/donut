@@ -96,7 +96,7 @@ class AccessibilityUITests : DonutTest() {
 
     // ---- the audit
 
-    /** Hosts, a host's dashboard, the terminal with its key bar, Files, Company, Spend. */
+    /** Hosts, a host's dashboard, the terminal with its key bar, Files. */
     @Test fun testAccessibilityAudit() {
         relaunchForAudit()
         waitText(hostName, 10_000)
@@ -113,15 +113,6 @@ class AccessibilityUITests : DonutTest() {
         waitTag("files.screen", 15_000)
         waitFor("Files never listed the sandbox", 15_000) { exists(hasText("notes.txt", substring = true)) || exists(hasText("bytes", substring = true)) }
         audit("files")
-        pressBack()
-        assertHubLive()
-        tapCell("Company")
-        waitFor("Company is still loading", 15_000) { !exists(hasText("Loading org…")) }
-        audit("company")
-        back()
-        tapCell("Spend")
-        waitFor("Spend is still loading", 15_000) { !exists(hasText("Loading spend…")) }
-        audit("spend")
     }
 
     // ---- what TalkBack hears

@@ -52,7 +52,7 @@ donut/
 | 1 | `donut-ssh` + `donut-term` + native terminal view, key bar (esc/ctrl/tab/arrows/sticky mods), host list, key gen, host-key pin, QR enrolment | interactive shell on a Mac over Tailscale on both platforms |
 | 2 | **Mosh spike → `donut-mosh`**: SSP, roaming, local echo prediction, resume after sleep | session survives Wi-Fi↔cell + 10 min background |
 | 3 | `donut-hc` dashboard: Sessions list + status, Needs you (blocked agents), tap → opens mosh/SSH PTY running `hc attach <id>`; read-only Peek via `terminal.read` | tap blocked agent → in its terminal in <2 s |
-| 4 | Port herdr-mobile niceties: Company view (OrgKit rules over `teams.json`), transcript bubbles, Face ID/biometric lock | parity checklist vs herdr-mobile tabs |
+| 4 | Port herdr-mobile niceties: Company view (OrgKit rules over `teams.json`; removed again in #70), transcript bubbles, Face ID/biometric lock | parity checklist vs herdr-mobile tabs |
 | 5 | Files: `donut-sftp` + iOS File Provider ext + Android DocumentsProvider; open/edit/save round-trip | edit a remote file from Files app / Android picker |
 | 6 | Push: `notifier` daemon (launchd/systemd), `relay` worker, APNs + FCM, payload = counts + fixed text (no screen content), deep link to the agent | phone buzzes when an agent goes `blocked` |
 | 7 | Voice dictation into the terminal (native speech APIs → paste), snippets, gestures (scroll, select, paste) | dictate a prompt into Claude |
@@ -60,7 +60,6 @@ donut/
 
 ## Reuse
 - Wire format and models: `herdr-mobile-land/Packages/HerdrKit/Sources/HcKit/{RPC,HcClient,EventSequencer}.swift`, `JSONCore` (key order matters)
-- Org rules: `OrgKit` + `tools/golden.mjs` parity file (reuse it as the test oracle for the Rust/native port)
 - Enrolment: `EnrolCore` / `herdr-mobile-enrol` as-is; server install pattern: `gate/install.sh`
 - herdr-mobile `docs/DESIGN.md` §6 (UX) and §6.7 (push design) as the spec for slices 4 and 6
 

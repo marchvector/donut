@@ -14,7 +14,6 @@ data class DeepLink(val hostId: String, val to: Dest) {
         Dest.Shell -> "/shell"
         is Dest.Agent -> "/agent/${to.address}"
         Dest.Files -> "/files"
-        Dest.Company -> "/company"
         Dest.Forwards -> "/forwards"
         Dest.Focus -> "/focus"
         is Dest.Chat -> "/chat/${to.address}"
@@ -26,7 +25,6 @@ data class DeepLink(val hostId: String, val to: Dest) {
         /** The agent's terminal (`hc attach <address>`). */
         data class Agent(val address: String) : Dest
         data object Files : Dest
-        data object Company : Dest
         data object Forwards : Dest
         data object Focus : Dest
         /** The agent's conversation (the peek sheet on its chat). */
@@ -39,7 +37,7 @@ private val UUID_FORM = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-
 
 /**
  * `donut://host/<uuid>` opens a host; `…/agent/<address>` that agent's terminal; `…/shell` a
- * shell; `…/files`, `…/company`, `…/forwards`, `…/focus`; `…/chat/<address>` the agent's chat.
+ * shell; `…/files`, `…/forwards`, `…/focus`; `…/chat/<address>` the agent's chat.
  * Nothing connects without a saved, pinned host: a link can never start a first connection (and
  * so never asks the user to trust a key it chose). An agent address must pass the core's
  * `isValidAddress` (shell-safe, bounded) before it gets near a command. Anything else: null.
@@ -55,7 +53,6 @@ fun parseRoute(uri: Uri, hosts: List<Host>): DeepLink? {
         "agent" -> if (parts.size >= 3) DeepLink.Dest.Agent(address() ?: return null) else DeepLink.Dest.Host
         "shell" -> DeepLink.Dest.Shell
         "files" -> DeepLink.Dest.Files
-        "company" -> DeepLink.Dest.Company
         "forwards" -> DeepLink.Dest.Forwards
         "focus" -> DeepLink.Dest.Focus
         "chat" -> if (parts.size >= 3) DeepLink.Dest.Chat(address() ?: return null) else DeepLink.Dest.Host

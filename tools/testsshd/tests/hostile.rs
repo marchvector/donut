@@ -1,5 +1,5 @@
 //! The hostile scenario (#20) through the app's own core: every reader, parser and evaluator the
-//! apps call (`donut_ffi`'s hub, layouts, org, spend, transcript, prompt answers, changes/diff,
+//! apps call (`donut_ffi`'s hub, layouts, transcript, prompt answers, changes/diff,
 //! files, the VT emulator) against a real testsshd serving `--scenario hostile`, each asserting
 //! the specific safe outcome: refused, capped, or shown inert. Nothing here may hang or panic.
 
@@ -181,9 +181,6 @@ async fn dashboard_rows_and_layouts_show_hostile_names_inert() {
                 assert!(inert(&i.name) && i.name.chars().count() <= 200, "{}: item {:?}", l.id, i.name);
             }
         }
-        if l.group_by == "team" {
-            assert!(view.problem.is_none(), "a 20 000-deep org still groups by team: {:?}", view.problem);
-        }
     }
     assert!(within(5, "render", hub.render("../../etc".into())).await.is_err(), "a bad layout id is refused");
 }
@@ -258,19 +255,6 @@ async fn fake_approve_links_in_a_transcript_are_plain_text() {
     // Changes lists the edit from the same transcript and nothing runs.
     let ch = within(10, "changes", hub.changes("t9".into())).await.unwrap();
     assert_eq!(ch.files.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), ["/home/fake/acme/build.sh"]);
-}
-
-#[tokio::test]
-async fn deep_org_and_malformed_spend() {
-    let s = hostile("org");
-    let (_ssh, hub) = s.hub().await;
-    let t = Instant::now();
-    let org = within(60, "org", hub.org()).await.expect("a 20 000-deep org still opens");
-    assert_eq!(org.teams.len(), 20_000);
-    assert_eq!(org.teams.iter().map(|t| t.depth).max(), Some(19_999));
-    assert!(t.elapsed() < Duration::from_secs(20), "the org view took {:?}", t.elapsed());
-    let e = within(60, "spend", hub.spend(1_795_377_600_000, 0)).await.expect_err("a malformed spend.json was summed");
-    assert_eq!(message(e), "spend.json isn't in the expected shape");
 }
 
 #[tokio::test]

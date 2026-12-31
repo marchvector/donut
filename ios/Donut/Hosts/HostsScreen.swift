@@ -5,7 +5,6 @@ enum Route: Hashable {
     case host(UUID)
     case terminal(UUID, command: String?)
     case files(UUID)
-    case company(UUID)
     case chat(UUID, address: String)
     case forwards(UUID)
     /// An already-open session by its id (keyboard shortcuts, the sessions sheet).
@@ -29,7 +28,6 @@ func parseRoute(_ url: URL, hosts: [Host]) -> [Route]? {
         return [.host(id), .terminal(id, command: attachCommand(address: address))]
     case "shell": return [.host(id), .terminal(id, command: nil)]
     case "files": return [.host(id), .files(id)]
-    case "company": return [.host(id), .company(id)]
     case "forwards": return [.host(id), .forwards(id)]
     case "focus": return [.host(id), .focus(id)]
     case "chat" where parts.count >= 3:
@@ -239,8 +237,6 @@ struct HostsScreen: View {
             }
         case .files(let id):
             if let h = store.hosts.first(where: { $0.id == id }) { FilesRoot(host: h) }
-        case .company(let id):
-            if let h = store.hosts.first(where: { $0.id == id }) { CompanyRoot(host: h) }
         case .forwards(let id):
             if let h = store.hosts.first(where: { $0.id == id }) { ForwardsScreen(host: h) }
         case .chat(let id, let address):

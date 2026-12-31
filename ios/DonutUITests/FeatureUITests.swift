@@ -1,8 +1,7 @@
 import XCTest
 
 /// The agent-view features (#3 #4 #6 #7 #8 #15) against testsshd's fake hc: t1 (acme-eng-lead)
-/// turns blocked on an AskUserQuestion list, lab-box/t9 (rory) is blocked on a Bash permission,
-/// and the SFTP sandbox holds teams.json and a spend.json with tokens around today.
+/// turns blocked on an AskUserQuestion list and lab-box/t9 (rory) is blocked on a Bash permission.
 extension DonutUITests {
     func any(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
@@ -84,17 +83,6 @@ extension DonutUITests {
         let (id, label) = try XCTUnwrap(plain, "no plain answer in the focus panel")
         app.buttons[id].firstMatch.tap()
         XCTAssertTrue(reveal(labelled("Sent \"\(label)"), timeout: 10), "the focus answer wasn't sent")
-    }
-
-    @objc func testSpendView() {
-        openHost()
-        tapCell("Spend")
-        XCTAssertTrue(app.navigationBars["Spend"].waitForExistence(timeout: 10))
-        XCTAssertTrue(reveal(app.staticTexts["Ada Ceo"], timeout: 15), "no agent spend rows")
-        // Ada Ceo spent 1,500 tokens today (the figure is formatted for the phone's locale).
-        let ada = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH '1500 tokens today' OR label BEGINSWITH '1,500 tokens today'")).firstMatch
-        XCTAssertTrue(ada.waitForExistence(timeout: 5))
-        XCTAssertFalse(labelled("hasn't recorded any spend").exists, "spend.json not read")
     }
 
     @objc func testFleetCombinesNeedsYou() {

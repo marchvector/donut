@@ -11,7 +11,7 @@ import java.net.URL
 
 /**
  * The default scenario's core flows (ios/DonutUITests/DonutUITests.swift): the dashboard, a mosh
- * shell, compose, files, the company view, chat, tabs and a port forward.
+ * shell, compose, files, chat, tabs and a port forward.
  */
 @RunWith(AndroidJUnit4::class)
 class DonutUITests : DonutTest() {
@@ -72,14 +72,6 @@ class DonutUITests : DonutTest() {
         tapCell("notes.txt")
         waitTag("editor", 10_000)
         waitFor("the reopened file doesn't have the edit", 10_000) { textsOf(hasTestTag("editor")).any { stamp in it } }
-    }
-
-    @Test fun testCompanyView() {
-        openHost()
-        tapCell("Company")
-        waitText("Acme Robotics")
-        tapCell("acme-web")
-        waitText("Wim One", 10_000)
     }
 
     @Test fun testChatBubbles() {
