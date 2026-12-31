@@ -178,7 +178,7 @@ struct ListSettingField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            TextField(label, text: Binding(get: { text ?? value }, set: { text = $0; refused = false }), axis: .vertical)
+            TextField(label, text: Binding(get: { text ?? value }, set: { text = $0; refused = false }))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .onSubmit { commit() }

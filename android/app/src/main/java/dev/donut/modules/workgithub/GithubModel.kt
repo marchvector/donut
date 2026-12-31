@@ -30,30 +30,38 @@ class GithubModel {
     var loading by mutableStateOf(false); private set
     var loadedAt by mutableStateOf<Long?>(null); private set
     private var seq = 0
+    /** The request the shown list answers: a failed refresh keeps the list only for the same one. */
+    private var shownFor: String? = null
 
     /** Fetch the list for the current view, kind and search. Only the newest request may fill it. */
     suspend fun load(ssh: SshSession?, watched: List<String>) {
         if (ssh == null) return
         val mine = ++seq
         loading = true
+        val asked = "$view|$kind|$query|$watched"
         try {
             val r = ssh.githubSearch(GhSearchRequest(view, kind, query, watched))
             if (mine != seq) return
             loadedAt = System.currentTimeMillis()
             val p = r.problem
             if (p != null) {
-                val shown = if (kind == GhKind.PR) prs.isNotEmpty() else issues.isNotEmpty()
+                val shown = shownFor == asked && (if (kind == GhKind.PR) prs.isNotEmpty() else issues.isNotEmpty())
                 if (p is WorkProblem.Failed && shown) { warning = p.detail; return }
-                problem = p; prs = emptyList(); issues = emptyList(); total = 0u
+                problem = p; warning = null; shownFor = null; prs = emptyList(); issues = emptyList(); total = 0u
                 return
             }
-            problem = null; warning = null
+            problem = null; warning = null; shownFor = asked
             prs = r.prs; issues = r.issues; total = r.total
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
             if (mine != seq) return
-            if (prs.isEmpty() && issues.isEmpty()) problem = WorkProblem.Failed(describe(e)) else warning = describe(e)
+            if (shownFor == asked && (prs.isNotEmpty() || issues.isNotEmpty())) {
+                warning = describe(e)
+            } else {
+                problem = WorkProblem.Failed(describe(e)); warning = null; shownFor = null
+                prs = emptyList(); issues = emptyList(); total = 0u
+            }
         } finally {
             if (mine == seq) loading = false
         }

@@ -27,6 +27,9 @@ final class GithubModel {
     private(set) var loading = false
     private(set) var loadedAt: Date?
     private var seq = 0
+    /// The request the shown list answers: a failed refresh keeps the list only for the same one,
+    /// never under another view, kind or search.
+    private var shownFor: String?
 
     /// Fetch the list for the current view, kind and search. Only the newest request may fill it.
     func load(_ ssh: SshSession?, watched: [String]) async {
@@ -36,23 +39,29 @@ final class GithubModel {
         loading = true
         defer { if mine == seq { loading = false } }
         let request = GhSearchRequest(view: view, kind: kind, query: query, watched: watched)
+        let asked = "\(view)|\(kind)|\(query)|\(watched)"
         do {
             let r = try await ssh.githubSearch(request: request)
             guard mine == seq else { return }
             loadedAt = Date()
             if let p = r.problem {
-                let shown = kind == .pr ? !prs.isEmpty : !issues.isEmpty
+                let shown = shownFor == asked && (kind == .pr ? !prs.isEmpty : !issues.isEmpty)
                 if case .failed(let d) = p, shown { warning = d; return }
-                problem = p
+                problem = p; warning = nil; shownFor = nil
                 prs = []; issues = []; total = 0
                 return
             }
-            problem = nil; warning = nil
+            problem = nil; warning = nil; shownFor = asked
             prs = r.prs; issues = r.issues; total = r.total
         } catch {
             guard mine == seq else { return }
             let why = TerminalController.describe(error)
-            if prs.isEmpty && issues.isEmpty { problem = .failed(detail: why) } else { warning = why }
+            if shownFor == asked && !(prs.isEmpty && issues.isEmpty) {
+                warning = why
+            } else {
+                problem = .failed(detail: why); warning = nil; shownFor = nil
+                prs = []; issues = []; total = 0
+            }
         }
     }
 

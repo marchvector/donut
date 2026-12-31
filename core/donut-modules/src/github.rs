@@ -278,14 +278,15 @@ pub fn problem(f: &Frame) -> Option<Problem> {
     if f.exit == 127 || f.err.contains("command not found") {
         return Some(Problem::Missing);
     }
-    if f.keychain_locked == Some(true) || names_locked_keychain(&f.err) {
+    let e = f.err.to_ascii_lowercase();
+    let auth = e.contains("gh auth login") || e.contains("not logged in") || e.contains("http 401") || e.contains("bad credentials") || f.exit == 4;
+    // A locked keychain is the cause only when gh failed to authenticate: over SSH the login
+    // keychain is often locked while gh works from its own hosts.yml token, and then a GraphQL
+    // error must show as itself.
+    if names_locked_keychain(&f.err) || (auth && f.keychain_locked == Some(true)) {
         return Some(Problem::KeychainLocked);
     }
-    let e = f.err.to_ascii_lowercase();
-    if e.contains("gh auth login") || e.contains("not logged in") || e.contains("http 401") || e.contains("bad credentials") || f.exit == 4 {
-        return Some(Problem::LoggedOut);
-    }
-    None
+    auth.then_some(Problem::LoggedOut)
 }
 
 /// The `data` object of gh's answer, or the problem.
@@ -436,15 +437,24 @@ fn search_nodes(f: &Frame) -> Result<(u32, Vec<Value>), Problem> {
 /// A PR search's answer.
 pub fn parse_prs(f: &Frame) -> Result<Found<Pr>, Problem> {
     let (total, nodes) = search_nodes(f)?;
-    let items: Vec<Pr> = nodes.iter().filter_map(pr_of).collect();
+    let mut items: Vec<Pr> = nodes.iter().filter_map(pr_of).collect();
+    dedupe(&mut items, |p| (p.repo.to_ascii_lowercase(), p.number));
     Ok(Found { total: total.max(items.len() as u32), items })
 }
 
 /// An issue search's answer.
 pub fn parse_issues(f: &Frame) -> Result<Found<Issue>, Problem> {
     let (total, nodes) = search_nodes(f)?;
-    let items: Vec<Issue> = nodes.iter().filter_map(issue_of).collect();
+    let mut items: Vec<Issue> = nodes.iter().filter_map(issue_of).collect();
+    dedupe(&mut items, |i| (i.repo.to_ascii_lowercase(), i.number));
     Ok(Found { total: total.max(items.len() as u32), items })
+}
+
+/// Keep the first of each repo#number: the apps key their rows by it (a repeated key crashes
+/// Compose's LazyColumn), and GitHub's search can repeat a node.
+fn dedupe<T>(items: &mut Vec<T>, key: impl Fn(&T) -> (String, u32)) {
+    let mut seen = std::collections::HashSet::new();
+    items.retain(|x| seen.insert(key(x)));
 }
 
 /// One PR's details. Err(Failed) when GitHub has no such PR.
@@ -669,6 +679,9 @@ mod tests {
         let f = parse_prs(&frame(0, "", "", PRS)).unwrap();
         assert_eq!(f.total, 3);
         assert_eq!(f.items.len(), 2, "an empty node and a bad repo are dropped");
+        let twice = PRS.replacen("{},", r#"{"number":12,"title":"again","state":"OPEN","repository":{"nameWithOwner":"ACME/rocket"}},"#, 1);
+        let t = parse_prs(&frame(0, "", "", &twice)).unwrap();
+        assert_eq!((t.items.len(), t.items[0].title.as_str()), (2, "Add the widget"), "a repeated repo#number is kept once");
         let p = &f.items[0];
         assert_eq!((p.repo.as_str(), p.number, p.title.as_str()), ("acme/rocket", 12, "Add the widget"));
         assert_eq!((p.state, p.review, p.checks), (PrState::Open, Some(Review::Approved), Some(Checks::Failing)));
@@ -702,6 +715,11 @@ mod tests {
         assert_eq!(
             parse_prs(&frame(1, "", "gh: oops", r#"{"errors":[{"message":"Could not resolve to a Repository\u202e"}]}"#)),
             Err(Problem::Failed("Could not resolve to a Repository".into()))
+        );
+        assert_eq!(
+            parse_prs(&frame(1, "locked", "gh: oops", r#"{"errors":[{"message":"Could not resolve to a Repository"}]}"#)),
+            Err(Problem::Failed("Could not resolve to a Repository".into())),
+            "a locked keychain doesn't hide an error that isn't about signing in"
         );
         assert_eq!(parse_prs(&frame(0, "", "", "not json")), Err(Problem::Failed("gh didn't answer.".into())));
         let mut cut = frame(0, "", "", "{\"data\":");
