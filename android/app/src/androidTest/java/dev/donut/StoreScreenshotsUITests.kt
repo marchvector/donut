@@ -204,13 +204,4 @@ class StoreScreenshotsUITests : DonutTest() {
             Thread.sleep(1_500)
         }
     }
-
-    @Test fun testStore07Company() = storeShot("07-company") { look ->
-        storeLaunch(look, "company")
-        ok {
-            Thread.sleep(1_000) // past the host screen (its "Company" row) to the org's own screen
-            waitFor("the org never loaded", 30_000) { exists(hasText("Company")) && !exists(hasText("Loading org…")) }
-            Thread.sleep(2_000)
-        }
-    }
 }

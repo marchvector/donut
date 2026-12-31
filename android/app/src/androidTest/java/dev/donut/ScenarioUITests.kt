@@ -31,20 +31,6 @@ class ScenarioUITests : DonutTest() {
         waitTerminal("donut mosh ok")
     }
 
-    @Test fun testInEmptyHostSpendAndCompanyAreEmptyStates() {
-        openHost()
-        tapCell("Spend")
-        // No teams.json: a clear message, not a spinner forever or an error's debug text.
-        waitFor("Spend is still loading", 15_000) { !exists(hasText("Loading spend…")) }
-        waitText("teams.json not found", 5_000, substring = true)
-        assertFalse(exists(hasText("detail=", substring = true)))
-        back()
-        tapCell("Company")
-        waitFor("Company is still loading", 15_000) { !exists(hasText("Loading org…")) }
-        waitText("teams.json not found", 5_000, substring = true)
-        assertFalse(exists(hasText("detail=", substring = true)))
-    }
-
     @Test fun testInNeedsYouListsEveryBlockedKind() {
         openHost()
         waitText("Needs you")
@@ -53,15 +39,27 @@ class ScenarioUITests : DonutTest() {
         }
     }
 
-    @Test fun testInBigOrgShowsEveryCompany() {
+    /**
+     * big-org's 60 agents through one of its own label layouts (team.company is just an hc label
+     * now: the org view and its By team layout are gone, #70).
+     */
+    @Test fun testInBigOrgGroupsByALabelLayout() {
         openHost()
-        tapCell("Company")
-        // One company at a time; the others are chips above it.
-        for (company in listOf("Acme Robotics", "Globex Labs", "Initech")) {
-            tap(hasText(company) and hasClickAction(), "$company in the company picker", 15_000)
-            waitFor("$company didn't open", 5_000) {
-                compose.onAllNodes(hasText(company)).fetchSemanticsNodes().size >= 2 // its chip and its heading
+        waitText("Needs you")
+        tapCell("Layouts")
+        waitTag("layout-picker", 10_000)
+        val mine = hasText("By company") and hasClickAction()
+        waitFor("no By company in the layout menu", 15_000) {
+            if (!exists(mine)) {
+                compose.onNodeWithTag("layout-picker").performClick()
+                compose.waitForIdle()
             }
+            exists(mine)
+        }
+        assertFalse("the org's By team layout is still offered", exists(hasText("By team") and hasClickAction()))
+        compose.onAllNodes(mine)[0].performClick()
+        for (group in listOf("acme", "globex", "initech")) {
+            assertTrue("no $group group: ${screen()}", reveal(hasText(group), 15_000))
         }
     }
 }

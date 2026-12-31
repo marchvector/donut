@@ -15,7 +15,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- donut://host/<id>[/shell|/agent/<addr>|/files|/company|/chat/<addr>|/forwards|/focus]
+            <!-- donut://host/<id>[/shell|/agent/<addr>|/files|/chat/<addr>|/forwards|/focus]
                  (DeepLink.kt parseRoute: saved, pinned hosts and valid addresses only; opened
                  after unlock). singleTask: a link always reaches the one MainActivity in donut's
                  own task (onNewIntent when it runs), never a second copy in the sending app's task

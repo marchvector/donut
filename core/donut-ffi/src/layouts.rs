@@ -1,8 +1,7 @@
 //! Layouts over FFI: `HcHub.layouts()` lists built-in and user layouts (the user's come from hc
 //! doc `donut.layouts`), `HcHub.render(id)` evaluates one against the live table. The app calls
 //! `render` again on `HubObserver.on_agents_changed`, so views follow hub events. The engine
-//! itself is `donut-layout`; this file only fetches the facts it needs (the doc, teams.json, git
-//! roots) and maps the result to UniFFI records.
+//! itself is `donut-layout`; this file only fetches the facts it needs (the doc, git roots) and maps the result to UniFFI records.
 
 use std::collections::BTreeMap;
 use std::sync::atomic::Ordering;
@@ -42,7 +41,7 @@ pub struct LayoutInfo {
     pub description: Option<String>,
     pub style: LayoutStyle,
     pub card: LayoutCard,
-    /// `none`, `status`, `lane`, `label:<key>`, `machine`, `team` or `repo`.
+    /// `none`, `status`, `lane`, `label:<key>`, `machine` or `repo`.
     pub group_by: String,
     pub builtin: bool,
 }
@@ -97,7 +96,7 @@ pub struct LayoutView {
     /// Terminals that matched (the view carries at most 500).
     pub total: u32,
     pub truncated: bool,
-    /// A fact the layout needed couldn't be read (no herdr-teams org …); grouping fell back.
+    /// A fact the layout needed couldn't be read (git isn't installed …); grouping fell back.
     pub problem: Option<String>,
 }
 
@@ -193,17 +192,6 @@ pub(crate) fn user_from_doc_result(result: &serde_json::Value) -> Result<Vec<Lay
     donut_layout::user_layouts(value).map_err(|e| format!("{DOC_NAME} refused: {e}"))
 }
 
-/// terminal address → team id, for the terminals of members on a team.
-pub(crate) fn team_map(doc: &donut_org::TeamsDoc, terms: &[donut_hc::HcTerminal]) -> BTreeMap<String, String> {
-    terms
-        .iter()
-        .filter_map(|t| {
-            let m = doc.member_of_terminal(&t.address, terms)?;
-            Some((t.address.clone(), doc.team_of(m)?.to_owned()))
-        })
-        .collect()
-}
-
 impl HcHub {
     /// One request on the shared requests channel (reopened if it died).
     pub(crate) async fn hc_request(&self, method: &'static str, params: serde_json::Value) -> Result<serde_json::Value, DonutError> {
@@ -260,18 +248,6 @@ impl HcHub {
         Ok(repos.context(&cwds))
     }
 
-    async fn team_context(&self, terms: Vec<donut_hc::HcTerminal>) -> Result<BTreeMap<String, String>, DonutError> {
-        let session = self.session.clone();
-        on_runtime(async move {
-            let sftp = donut_sftp::Sftp::over_ssh(&session).await?;
-            let bytes = sftp.read(crate::hub::TEAMS_JSON, 16 * 1024 * 1024).await.map_err(|_| DonutError::Network { detail: "No herdr-teams org on this host (teams.json not found)".into(),
-            })?;
-            let doc = donut_org::TeamsDoc::parse(&String::from_utf8_lossy(&bytes))
-                .ok_or_else(|| DonutError::Network { detail: "teams.json isn't in the expected shape".into() })?;
-            Ok(team_map(&doc, &terms))
-        })
-        .await
-    }
 }
 
 #[uniffi::export]
@@ -299,16 +275,11 @@ impl HcHub {
         let terms: Vec<donut_hc::HcTerminal> = self.table.lock().unwrap().terminals.values().cloned().collect();
         let mut ctx = Context::default();
         let mut problem = None;
-        match spec.group_by {
-            GroupBy::Repo => match self.repo_context(donut_layout::cwds(&spec, &terms)).await {
+        if spec.group_by == GroupBy::Repo {
+            match self.repo_context(donut_layout::cwds(&spec, &terms)).await {
                 Ok((repos, branches)) => (ctx.repos, ctx.branches) = (repos, branches),
                 Err(e) => problem = Some(format!("couldn't find repositories: {e}")),
-            },
-            GroupBy::Team => match self.team_context(terms.clone()).await {
-                Ok(t) => ctx.teams = t,
-                Err(e) => problem = Some(e.to_string()),
-            },
-            _ => {}
+            }
         }
         Ok(view_record(donut_layout::evaluate(&spec, &terms, &ctx), problem))
     }
@@ -317,21 +288,6 @@ impl HcHub {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn team_map_from_org_fixture() {
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../donut-org/tests/fixtures");
-        let doc = donut_org::TeamsDoc::parse(&std::fs::read_to_string(format!("{dir}/teams.json")).unwrap()).unwrap();
-        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{dir}/terminals.json")).unwrap()).unwrap();
-        let terms: Vec<_> = v.as_array().unwrap().iter().filter_map(donut_hc::HcTerminal::from_value).collect();
-        let m = team_map(&doc, &terms);
-        assert_eq!(m.get("t1").map(String::as_str), Some("acme-eng"), "m-vpe's labelled terminal");
-        assert!(!m.contains_key("t6"), "a plain shell has no team");
-        let spec = donut_layout::builtins().iter().find(|s| s.id == "teams").unwrap();
-        let view = view_record(donut_layout::evaluate(spec, &terms, &Context { teams: m, ..Default::default() }), None);
-        assert!(view.groups.iter().any(|g| g.title == "acme-eng" && g.items.iter().any(|i| i.address == "t1")));
-        assert_eq!(view.style, LayoutStyle::List);
-    }
 
     #[test]
     fn doc_results() {

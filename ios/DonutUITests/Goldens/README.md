@@ -7,7 +7,7 @@ per screen × scenario × appearance × text size:
 <screen>.<scenario>.<dark|light>-<small|large>.png      e.g. dashboard.needs-you.dark-large.png
 ```
 
-| Screens | hosts, dashboard, terminal, files, company, spend, forwards, fleet, kanban, wall |
+| Screens | hosts, dashboard, terminal, files, forwards, fleet, kanban, wall |
 |---|---|
 | Scenarios | `DonutUITests.snapshotScenarios`: default, empty, big-org, needs-you, hostile, multi-host#gamma (no hc); `#` becomes `-` in the file name |
 | Text | small = `XS`, large = `AccessibilityXXXL` |

@@ -213,15 +213,6 @@ extension DonutUITests {
         }
     }
 
-    @objc func testStore07Company() {
-        storeShot("07-company") { a in
-            storeLaunch(a, route: "company")
-            guard app.navigationBars["Company"].waitForExistence(timeout: 20) else { return false }
-            idle(2.5)
-            return true
-        }
-    }
-
     /// iPad only: landscape, the hosts sidebar beside the host's dashboard.
     @objc func testStore08IPadSplit() throws {
         try XCTSkipUnless(isPad, "iPad only")

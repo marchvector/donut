@@ -37,12 +37,6 @@ struct HostScreen: View {
                         Label(p, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
                     }
                     Section {
-                        NavigationLink { CompanyScreen(hub: hub, host: current) } label: {
-                            Label("Company", systemImage: "building.2")
-                        }
-                        NavigationLink { SpendScreen(hub: hub) } label: {
-                            Label("Spend", systemImage: "chart.bar")
-                        }
                         NavigationLink { LayoutsScreen(hub: hub, host: current) } label: {
                             Label("Layouts", systemImage: "square.grid.2x2")
                         }

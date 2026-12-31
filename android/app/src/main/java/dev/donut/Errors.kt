@@ -19,14 +19,14 @@ fun describe(e: Throwable): String = when (e) {
     is EnrolException.Invalid -> "Not an enrolment code: ${e.reason}"
     is EnrolException.TooNew -> "This code is newer than the app (v${e.version}); update donut."
     // Anything else (an IllegalStateException, an I/O error): its own message, never describe(e)
-    // again (that recursed into a StackOverflowError and crashed the app, e.g. opening Company).
+    // again (that recursed into a StackOverflowError and crashed the app).
     else -> e.message?.takeIf { it.isNotBlank() } ?: e.toString()
 }
 
 /**
  * onFailure for work a LaunchedEffect restarts: a cancelled run (its key changed, the screen
  * left) is not an error to show, so its CancellationException goes on up instead of reaching
- * [block]. Company's org reload is cancelled every time an agent changes, and was shown as one.
+ * [block]. A reload keyed on the agents is cancelled every time an agent changes.
  */
 inline fun <T> Result<T>.onError(block: (Throwable) -> Unit): Result<T> {
     exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it else block(it) }

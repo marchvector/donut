@@ -32,10 +32,9 @@ extension DonutUITests {
 
     var snapshotRecording: Bool { env["DONUT_SNAPSHOT_MODE"] == "record" }
 
-    /// (screen, scenario) pairs that legitimately have no screen: gamma has no hc, so no Company,
-    /// Spend or layouts.
+    /// (screen, scenario) pairs that legitimately have no screen: gamma has no hc, so no layouts.
     static let snapshotExpectedAbsent: Set<String> = [
-        "company.multi-host#gamma", "spend.multi-host#gamma", "kanban.multi-host#gamma", "wall.multi-host#gamma",
+        "kanban.multi-host#gamma", "wall.multi-host#gamma",
     ]
 
     var goldensRoot: URL {
@@ -81,7 +80,7 @@ extension DonutUITests {
             XCUIDevice.shared.appearance = v.dark ? .dark : .light
             relaunch(arguments: v.arguments)
             guard open() else {
-                // Not every scenario has every screen (no hc, no teams), but only the pairs named
+                // Not every scenario has every screen (no hc), but only the pairs named
                 // in snapshotExpectedAbsent may be missing; any other unreachable screen fails,
                 // with a golden or without one (which would otherwise never be recorded).
                 if fm.fileExists(atPath: golden.path) { problems.append("\(name): screen not reachable, but it has a golden") }
@@ -272,14 +271,6 @@ extension DonutUITests {
             idle(1)
             return true
         }
-    }
-
-    @objc func testSnapshotCompany() throws {
-        try snapshot("company") { openFromHost("Company", until: app.navigationBars["Company"]) && { idle(2); return true }() }
-    }
-
-    @objc func testSnapshotSpend() throws {
-        try snapshot("spend") { openFromHost("Spend", until: app.navigationBars["Spend"]) && { idle(2); return true }() }
     }
 
     @objc func testSnapshotForwards() throws {

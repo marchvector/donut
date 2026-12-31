@@ -17,8 +17,6 @@
  "expect": {
   "hc": true,
   "agents": 7,
-  "blocked": 0,
-  "teams": false,
-  "spend": false
+  "blocked": 0
  }
 }

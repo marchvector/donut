@@ -46,7 +46,7 @@ class SnapshotUITests : DonutTest() {
     companion object {
         val snapshotScenarios = setOf("default", "empty", "big-org", "needs-you", "hostile", "multi-host#gamma")
         /** (screen, scenario) pairs that legitimately have no screen: gamma has no hc. */
-        val expectedAbsent = setOf("company.multi-host#gamma", "spend.multi-host#gamma", "kanban.multi-host#gamma", "wall.multi-host#gamma")
+        val expectedAbsent = setOf("kanban.multi-host#gamma", "wall.multi-host#gamma")
         /** Where results survive the app's uninstall (the shell user copies them there). */
         const val DEVICE_OUT = "/data/local/tmp/donut-snapshots"
         private val volatileText = Regex("""(?s).*(\bago\b|\bbytes\b|10\.0\.2\.2:[0-9]+|127\.0\.0\.1:[0-9]+|localhost:[0-9]+).*""")
@@ -272,14 +272,6 @@ class SnapshotUITests : DonutTest() {
 
     @Test fun testSnapshotFiles() = snapshot("files") {
         fromHost("Files") { exists(hasTestTag("files.screen")) } && run { Thread.sleep(1_500); true }
-    }
-
-    @Test fun testSnapshotCompany() = snapshot("company") {
-        fromHost("Company") { !exists(hasText("Loading org…")) }
-    }
-
-    @Test fun testSnapshotSpend() = snapshot("spend") {
-        fromHost("Spend") { !exists(hasText("Loading spend…")) }
     }
 
     @Test fun testSnapshotForwards() = snapshot("forwards") {

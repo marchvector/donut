@@ -5,6 +5,28 @@ its parent branch; main = the scaffold. Review as a chain, then collapse into on
 slice-15 store listings + screenshots (#57), slice-16 bundle id com.marchvector.donut (#58),
 slice-17 store decisions (#59), slice-18 hosted push relay (#60).
 
+## slice-25-remove-company (#70, 2026-12-30)
+
+donut is becoming a modular herdr remote app modelled on herdr-app's `main-plus` layout; the
+company / org view is not part of it, so this slice removes it everywhere:
+
+- Core: the `donut-org` crate, `HcHub.org()` / `HcHub.spend()` and their records, the `teams`
+  built-in layout and `group_by: team` (a user layout asking for it is now refused as an unknown
+  `group_by`; `label:<key>` grouping still works on herdr-teams labels such as `team.company`).
+- Apps: iOS `Company/` (CompanyScreen, SpendScreen, CompanyRoot), Android `CompanyScreen.kt` /
+  `SpendScreen.kt`, the host screen's Company and Spend rows, the `company` route (an old
+  `donut://host/<id>/company` link now opens the host on both), the iOS palette entry.
+- Tests: the teams.json / spend.json files, the `spend` and `deep-org` generators and the
+  `teams` / `spend` / `members` / `companies` / `max_depth` / `teams_depth` expect keys; the
+  `teams_spend` fuzz target and corpus; company and spend UI tests, snapshot tests and their 80
+  goldens; the store `07-company` shot. Tests that only used Company as "some other screen" now
+  use Files, Forwards or Layouts.
+- Kept: every layout (Kanban, Wall, Repo, Fleet, Focus and user layouts; none needed the org),
+  the `big-org` scenario under its old name (60 agents and its label layouts feed the
+  dashboard, Kanban and Wall goldens) and its `team.*` hc labels.
+- Store: copy no longer mentions the company view; the committed screenshots were not reshot,
+  see `store/README.md` for the stale ones.
+
 ## Where things are
 - slice-11-features: issues #2-#8, #11-#13, #15, #16.
 - slice-12-testing: testing issues #17-#28 (scenarios, fleet mocks, udp-chaos, golden replays, skew,

@@ -15,7 +15,7 @@ pub const MAX_GROUPS: usize = 100;
 const MAX_TEXT: usize = 200;
 
 /// Facts the table alone doesn't have. All maps are optional: missing entries group as
-/// "Other" (repo) / "No team".
+/// "Other" (repo).
 #[derive(Debug, Clone, Default)]
 pub struct Context {
     /// cwd → root of the git repository containing it. Only consulted for terminals on this
@@ -24,8 +24,6 @@ pub struct Context {
     /// cwd → the branch checked out there (or a short hash when detached). This host only, like
     /// `repos`; shown on every card whose cwd has one, whatever the grouping.
     pub branches: BTreeMap<String, String>,
-    /// terminal address → team name.
-    pub teams: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -208,10 +206,6 @@ fn group_of(by: &GroupBy, t: &HcTerminal, ctx: &Context) -> (String, String) {
             Some(m) => (format!("machine:{m}"), clean(m)),
             None => ("machine:".into(), "This host".into()),
         },
-        GroupBy::Team => match ctx.teams.get(&t.address) {
-            Some(team) => (format!("team:{team}"), clean(team)),
-            None => ("team:".into(), "No team".into()),
-        },
         // Not in a repo (or remote, or unresolved) shares the overflow group: one "Other".
         GroupBy::Repo => match local_fact(t, &ctx.repos) {
             Some(root) => {
@@ -248,7 +242,7 @@ fn group_rank(by: &GroupBy, g: &Group) -> u8 {
         }
         GroupBy::Lane => Lane::from_key(&g.key).map_or(10, |l| l as u8),
         GroupBy::Machine if g.key == "machine:" => 0, // this host first
-        _ if g.key.ends_with(':') => 200,            // No <label>, No team
+        _ if g.key.ends_with(':') => 200,            // No <label>
         _ => 100,
     }
 }

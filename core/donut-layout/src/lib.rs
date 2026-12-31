@@ -8,7 +8,7 @@
 //! Specs come from [`builtins`] and from the user's hc doc `donut.layouts`
 //! ([`user_layouts`]), which is untrusted and parsed strictly. The schema is in `docs/LAYOUTS.md`.
 //!
-//! The crate is sans IO: grouping by repo or team needs facts the table lacks, which the caller
+//! The crate is sans IO: grouping by repo needs facts the table lacks, which the caller
 //! resolves and passes in a [`Context`] (see [`cwds`] for the cwds worth resolving, and
 //! [`GIT_ROOTS_COMMAND`] for resolving them on the host in one exec).
 //!

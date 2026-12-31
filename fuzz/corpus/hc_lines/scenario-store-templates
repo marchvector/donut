@@ -1,0 +1,1 @@
+{"id":3,"result":{"templates":[{"name":"reviewer","description":"Reviews the current diff and leaves comments","command":"claude --model opus"},{"name":"fixer","description":"Fixes failing tests, one at a time","command":"claude"},{"name":"writer","description":"Drafts docs and release notes","command":"claude"}]}}

@@ -1,0 +1,11 @@
+⏺ Update(src/sync/merge.rs)
+ Edit file
+ src/sync/merge.rs
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+  48 -    let winner = newest(a, b);
+  48 +    let winner = merge_fields(a, b);
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to make this edit to merge.rs?
+ ❯ 1. Yes
+   2. Yes, allow all edits during this session (shift+tab)
+   3. No, and tell the agent what to do differently (esc)

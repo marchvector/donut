@@ -1,5 +1,5 @@
 //! The seed corpora, built from the repo's own fixtures: the shipped testsshd scenarios (loaded
-//! by testsshd's own loader, so `$file`/`$gen` directives are expanded), the hc/org/prompt test
+//! by testsshd's own loader, so `$file`/`$gen` directives are expanded), the hc/prompt test
 //! fixtures, docs/LAYOUTS.md's examples, and hand-built mosh datagrams. `fuzz/corpus/<target>/`
 //! holds them; `DONUT_WRITE_SEEDS=1 cargo test -p donut-fuzz --test corpus` rewrites them.
 
@@ -111,7 +111,7 @@ pub fn seeds() -> Vec<Seed> {
     // Only `${SANDBOX}` strings use it; nothing is created there.
     let tmp = Path::new("/home/fake/sandbox");
 
-    // Scenarios: layouts docs, screens, teams/spend, transcripts, snapshots.
+    // Scenarios: layouts docs, screens, transcripts, snapshots.
     for name in scenario::builtin_names() {
         let raw: Value = serde_json::from_slice(&read(&format!("tools/testsshd/scenarios/{name}.json"))).unwrap();
         let specs: Vec<String> = match raw.get("hosts").and_then(Value::as_object) {
@@ -146,12 +146,6 @@ pub fn seeds() -> Vec<Seed> {
                     s.add("hc_lines", &format!("scenario-{tag}-templates"), format!("{}\n", json!({"id": 3, "result": hc.templates})));
                 }
             }
-            let file = |suffix: &str| sc.files.iter().find(|f| f.path.ends_with(suffix)).and_then(|f| f.json.as_ref().map(Value::to_string).or(f.text.clone()));
-            match (file("teams/teams.json"), file("teams/spend.json")) {
-                (Some(t), Some(sp)) => s.add("teams_spend", &format!("scenario-{tag}"), [t.as_bytes(), b"\0", sp.as_bytes()].concat()),
-                (Some(t), None) => s.add("teams_spend", &format!("scenario-{tag}"), t),
-                _ => {}
-            }
             for f in sc.files.iter().filter(|f| f.path.ends_with(".jsonl")) {
                 if let Some(t) = &f.text {
                     s.add("transcript", &format!("scenario-{tag}"), [&[0u8, 50][..], t.as_bytes()].concat());
@@ -174,7 +168,7 @@ pub fn seeds() -> Vec<Seed> {
         {"id": "by-label", "name": "By team", "style": "board", "group_by": "label:team", "sort": "name", "card": "tail", "tail_lines": 12, "empty_groups": true,
          "filter": {"agents": true, "status": ["blocked", "working"], "labels": {"lane": "blocked"}, "has_labels": ["team"]}},
         {"id": "repos", "name": "Repos", "style": "grid", "group_by": "repo", "sort": "recent", "card": "chat"},
-        {"id": "teams", "name": "Teams", "style": "focus", "group_by": "team", "sort": "address", "card": "metrics", "filter": {"states": ["live", "finished"]}},
+        {"id": "flat", "name": "Flat", "style": "focus", "group_by": "none", "sort": "address", "card": "metrics", "filter": {"states": ["live", "finished"]}},
         {"id": "lanes", "name": "Lanes", "group_by": "lane", "empty_groups": true},
         {"id": "machines", "name": "Machines", "group_by": "machine"},
         {"id": "status", "name": "Status", "group_by": "status", "empty_groups": true}]});
@@ -189,17 +183,6 @@ pub fn seeds() -> Vec<Seed> {
     let edits = read("core/donut-ffi/tests/fixtures/edits.jsonl");
     s.add("transcript", "edits", [&[0u8, 50][..], &edits].concat());
     s.add("transcript", "edits-tail", [&[1u8, 2][..], &edits[edits.len() / 2..]].concat());
-
-    // Teams + spend: the OrgKit golden fixtures, and a 300-deep chain and a cycle.
-    let org = |f: &str| read(&format!("core/donut-org/tests/fixtures/{f}"));
-    s.add("teams_spend", "org-fixtures", [org("teams.json"), b"\0".to_vec(), org("spend.json")].concat());
-    let mut teams = serde_json::Map::new();
-    for i in 0..300 {
-        teams.insert(format!("t{i}"), if i == 0 { json!({}) } else { json!({"parent": format!("t{}", i - 1)}) });
-    }
-    teams.insert("loop-a".into(), json!({"parent": "loop-b"}));
-    teams.insert("loop-b".into(), json!({"parent": "loop-a", "lead": "m1"}));
-    s.add("teams_spend", "deep-and-cycle", json!({"members": {"m1": {"team": "loop-a", "state": "active"}}, "teams": teams}).to_string());
 
     // hc: the recorded connect/event fixtures, whole and line by line.
     for (name, b) in files_in("core/donut-hc/tests/fixtures") {

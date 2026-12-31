@@ -22,7 +22,6 @@ mod repos;
 mod share;
 pub use share::share_file_name;
 mod start;
-mod spend;
 /// Public for tools/fuzz (an untrusted-input parser); the app uses it through `HcHub`.
 #[doc(hidden)]
 pub mod transcript;

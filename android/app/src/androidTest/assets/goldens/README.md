@@ -8,7 +8,7 @@ appearance × text size, named as on iOS:
 <screen>.<scenario>.<dark|light>-<small|large>.png      e.g. dashboard.needs-you.dark-large.png
 ```
 
-| Screens | hosts, dashboard, terminal, files, company, spend, forwards, fleet, kanban, wall |
+| Screens | hosts, dashboard, terminal, files, forwards, fleet, kanban, wall |
 |---|---|
 | Scenarios | `SnapshotUITests.snapshotScenarios`: default, empty, big-org, needs-you, hostile, multi-host#gamma (no hc); `#` becomes `-` in the file name |
 | Text | small = font scale 0.85, large = 2.0 (the largest the system settings offer) |

@@ -25,12 +25,10 @@ import uniffi.donut_ffi.AgentRow
 fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: (command: String?) -> Unit, onFiles: () -> Unit,
                onChat: (address: String) -> Unit = {}, onBack: () -> Unit,
                entry: DeepLink.Dest? = null, onEntryTaken: () -> Unit = {}) {
-    var showCompany by remember { mutableStateOf(false) }
     var showForwards by remember { mutableStateOf(false) }
     var showLayouts by remember { mutableStateOf(false) }
     var showFocus by remember { mutableStateOf(FocusPins.takeOpenFocus(host.id)) }
     var showStart by remember { mutableStateOf(false) }
-    var showSpend by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var peeking by remember { mutableStateOf<AgentRow?>(null) }
     var voicing by remember { mutableStateOf<AgentRow?>(null) }
@@ -39,10 +37,9 @@ fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: 
     // (A link's chat is MainActivity's full-screen chat, as a push's tap is.)
     LaunchedEffect(entry) {
         val e = entry ?: return@LaunchedEffect
-        showCompany = false; showForwards = false; showLayouts = false; showFocus = false
-        showStart = false; showSpend = false; peeking = null; voicing = null; changesOf = null
+        showForwards = false; showLayouts = false; showFocus = false
+        showStart = false; peeking = null; voicing = null; changesOf = null
         when (e) {
-            DeepLink.Dest.Company -> showCompany = true
             DeepLink.Dest.Forwards -> showForwards = true
             DeepLink.Dest.Focus -> showFocus = true
             else -> {}
@@ -50,14 +47,7 @@ fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: 
         onEntryTaken()
     }
     if (showForwards) { ForwardsScreen(host) { showForwards = false }; return }
-    // Once live, as iOS's CompanyRoot: a link can ask for Company while the hub is still
-    // connecting, and the org read then failed with "not connected" until the agents changed.
-    if (showCompany && hub.phase == HubPhase.Live) {
-        CompanyScreen(hub, onAttach = { onOpen(hub.attachCommand(it)) }, onBack = { showCompany = false })
-        return
-    }
     changesOf?.let { a -> ChangesScreen(hub, a.address, a.name, onBack = { changesOf = null }); return }
-    if (showSpend) { SpendScreen(hub, onBack = { showSpend = false }); return }
     if (showLayouts) {
         LayoutsScreen(hub, onAttach = { onOpen(hub.attachCommand(it)) }, onBack = { showLayouts = false }, hostId = host.id)
         return
@@ -88,8 +78,6 @@ fun HostScreen(host: Host, hub: HubController, onPin: (String) -> Unit, onOpen: 
                 is HubPhase.NoHc -> item { ListItem(headlineContent = { Text("No herdr on this host (${p.why}). The shell still works.") }) }
                 HubPhase.Live -> {
                     hub.problem?.let { pr -> item { ListItem(headlineContent = { Text(pr, color = Color(0xFFFFA500)) }) } }
-                    item { ListItem(headlineContent = { Text("Company") }, modifier = Modifier.combinedClickable(onClick = { showCompany = true })) }
-                    item { ListItem(headlineContent = { Text("Spend") }, modifier = Modifier.combinedClickable(onClick = { showSpend = true })) }
                     item { ListItem(headlineContent = { Text("Layouts") }, modifier = Modifier.combinedClickable(onClick = { showLayouts = true })) }
                     FocusPins.pin?.takeIf { it.hostId == host.id }?.let { p -> item {
                         ListItem(headlineContent = { Text("Focus · ${p.name}") }, modifier = Modifier.combinedClickable(onClick = { showFocus = true }))

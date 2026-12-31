@@ -103,11 +103,6 @@ fn transcript() {
 }
 
 #[test]
-fn teams_spend() {
-    run_target("teams_spend");
-}
-
-#[test]
 fn mosh_frames() {
     run_target("mosh_frames");
 }

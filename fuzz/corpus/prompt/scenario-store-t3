@@ -1,0 +1,11 @@
+⏺ Running the sync tests before I push.
+
+ Bash command
+
+   swift test --filter SyncTests
+   Run the sync test suite
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and don't ask again for swift test commands in /home/dev/quillfern-ios
+   3. No, and tell the agent what to do differently (esc)

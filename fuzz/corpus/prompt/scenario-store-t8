@@ -1,0 +1,11 @@
+⏺ Backups now run at 02:00 and keep 30 days.
+
+⏺ Update(backups/schedule.yml)
+  ⎿  Updated with 6 additions and 2 removals
+
+⏺ Bash(./backups/restore-check.sh --latest)
+  ⎿  restore ok  4.1 GB  2m 12s
+
+✻ Adding an alert for a missed run… (esc to interrupt)
+
+> 

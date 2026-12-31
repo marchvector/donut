@@ -13,7 +13,6 @@ name = "donut_fuzz"
 donut-hc = { path = "../../core/donut-hc" }
 donut-layout = { path = "../../core/donut-layout" }
 donut-mosh = { path = "../../core/donut-mosh", features = ["test-util"] }
-donut-org = { path = "../../core/donut-org" }
 donut-ffi = { path = "../../core/donut-ffi" }
 serde_json.workspace = true
 

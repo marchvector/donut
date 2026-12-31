@@ -41,126 +41,6 @@ pub struct AgentRow {
     pub has_transcript: bool,
 }
 
-#[derive(uniffi::Record, Clone)]
-pub struct OrgCompany {
-    pub id: String,
-    pub name: String,
-    pub root: String,
-    pub ceo: Option<String>,
-}
-
-/// A team, flattened: `depth` 0 is a company root (or an unassigned top team). Counts cover the
-/// team and everything below it, so a department shows what its subtree needs.
-#[derive(uniffi::Record, Clone)]
-pub struct OrgTeam {
-    pub id: String,
-    pub about: Option<String>,
-    pub parent: Option<String>,
-    pub company: Option<String>,
-    pub depth: u32,
-    pub lead: Option<String>,
-    pub seats: u32,
-    pub working: u32,
-    pub blocked: u32,
-    pub idle: u32,
-    /// leave + starting + offline + failed + staged
-    pub other: u32,
-}
-
-#[derive(uniffi::Record, Clone)]
-pub struct OrgMember {
-    pub id: String,
-    pub name: String,
-    pub team: String,
-    pub role: Option<String>,
-    /// working, blocked, idle, leave, starting, offline, failed or staged.
-    pub bucket: String,
-    /// Live hc terminal to attach to, when it has one.
-    pub address: Option<String>,
-    pub remote: bool,
-    pub is_station: bool,
-}
-
-#[derive(uniffi::Record, Clone)]
-pub struct OrgSnapshot {
-    pub companies: Vec<OrgCompany>,
-    /// Pre-order: each company root then its subtree, then unassigned trees.
-    pub teams: Vec<OrgTeam>,
-    pub members: Vec<OrgMember>,
-}
-
-/// herdr-teams keeps its org here (relative to the login directory).
-pub(crate) const TEAMS_JSON: &str = ".config/herdr-app/teams/teams.json";
-
-fn org_snapshot(doc: &donut_org::TeamsDoc, terms: &[donut_hc::HcTerminal]) -> OrgSnapshot {
-    use donut_org::Bucket;
-    let status = doc.status_map(terms);
-    let mut teams = Vec::new();
-    let mut tops: Vec<String> = doc.companies().into_iter().map(|c| c.root).collect();
-    tops.extend(doc.unassigned().into_iter().map(str::to_owned));
-    for top in &tops {
-        // One walk per tree: each team's own counts, then added up into its parents (a team
-        // per subtree walk was quadratic, and a hostile 20 000-deep org never finished).
-        let walk = doc.walk(top);
-        let company = doc.company_of_team(top);
-        let mut sums: Vec<donut_org::Rollup> = walk.iter().map(|(t, _)| doc.rollup(&[t], &status)).collect();
-        for i in (1..walk.len()).rev() {
-            if let Some(p) = walk[i].1 {
-                let (seats, counts) = (sums[i].seats, sums[i].counts.clone());
-                sums[p].seats += seats;
-                for (b, n) in counts {
-                    *sums[p].counts.entry(b).or_default() += n;
-                }
-            }
-        }
-        let mut depth: Vec<u32> = Vec::with_capacity(walk.len());
-        for (i, (t, parent)) in walk.iter().enumerate() {
-            depth.push(parent.map_or(0, |p| depth[p] + 1));
-            let team = doc.team(t).unwrap();
-            let r = &sums[i];
-            teams.push(OrgTeam {
-                id: (*t).into(),
-                about: team.about.clone(),
-                parent: team.parent.clone().filter(|p| doc.team(p).is_some()),
-                company: company.clone(),
-                depth: depth[i],
-                lead: doc.effective_lead(t).and_then(|l| doc.member(&l.member).map(|m| m.display_name().to_owned())),
-                seats: r.seats,
-                working: r.count(Bucket::Working),
-                blocked: r.count(Bucket::Blocked),
-                idle: r.count(Bucket::Idle),
-                other: [Bucket::Leave, Bucket::Starting, Bucket::Offline, Bucket::Failed, Bucket::Staged].iter().map(|b| r.count(*b)).sum(),
-            });
-        }
-    }
-    let members = doc
-        .members
-        .iter()
-        .filter(|m| m.is_live() && m.team.as_deref().is_some_and(|t| doc.team(t).is_some()))
-        .map(|m| OrgMember {
-            id: m.id.clone(),
-            name: m.display_name().to_owned(),
-            team: m.team.clone().unwrap(),
-            role: m.role.clone(),
-            bucket: donut_org::bucket_of(Some(m), status.get(&m.id).map(String::as_str)).name().into(),
-            address: doc.member_terminal(&m.id, terms).map(|t| t.address.clone()),
-            remote: doc.is_remote(&m.id),
-            is_station: !m.is_agent(),
-        })
-        .collect();
-    let companies = doc
-        .companies()
-        .into_iter()
-        .map(|c| OrgCompany {
-            ceo: doc.ceo_of(&c.id).and_then(|id| doc.member(id)).map(|m| m.display_name().to_owned()),
-            id: c.id,
-            name: c.name,
-            root: c.root,
-        })
-        .collect();
-    OrgSnapshot { companies, teams, members }
-}
-
 #[derive(uniffi::Object)]
 pub struct HcHub {
     pub(crate) session: Arc<Session>,
@@ -501,22 +381,6 @@ impl HcHub {
         .await
     }
 
-    /// The herdr-teams org (companies, teams, members) joined with live terminal status. Reads
-    /// teams.json over SFTP on this connection; errors when herdr-teams isn't set up on the host.
-    pub async fn org(&self) -> Result<OrgSnapshot, DonutError> {
-        let (session, table) = (self.session.clone(), self.table.clone());
-        on_runtime(async move {
-            let sftp = donut_sftp::Sftp::over_ssh(&session).await?;
-            let bytes = sftp.read(TEAMS_JSON, 16 * 1024 * 1024).await.map_err(|_| DonutError::Network { detail: "No herdr-teams org on this host (teams.json not found)".into(),
-            })?;
-            let doc = donut_org::TeamsDoc::parse(&String::from_utf8_lossy(&bytes))
-                .ok_or_else(|| DonutError::Network { detail: "teams.json isn't in the expected shape".into() })?;
-            let terms: Vec<donut_hc::HcTerminal> = table.lock().unwrap().terminals.values().cloned().collect();
-            Ok(org_snapshot(&doc, &terms))
-        })
-        .await
-    }
-
     /// The PTY command that shows this agent full screen (open it with SSH or mosh).
     pub fn attach_command(&self, address: Option<String>) -> String {
         donut_hc::attach_command(address.as_deref())
@@ -525,25 +389,5 @@ impl HcHub {
     /// Stop the events feed (named `stop`: `close` collides with Kotlin's AutoCloseable).
     pub fn stop(&self) {
         let _ = self.stop.send(true);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn org_snapshot_flattens_fixture() {
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../donut-org/tests/fixtures");
-        let doc = donut_org::TeamsDoc::parse(&std::fs::read_to_string(format!("{dir}/teams.json")).unwrap()).unwrap();
-        let terms: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{dir}/terminals.json")).unwrap()).unwrap();
-        let terms: Vec<_> = terms.as_array().unwrap().iter().filter_map(donut_hc::HcTerminal::from_value).collect();
-        let s = super::org_snapshot(&doc, &terms);
-        assert_eq!(s.companies.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Acme Robotics", "Globex Labs"]);
-        let hq = s.teams.iter().find(|t| t.id == "acme-hq").unwrap();
-        assert_eq!((hq.depth, hq.seats), (0, 10), "root rolls up the whole company");
-        let web = s.teams.iter().find(|t| t.id == "acme-web").unwrap();
-        assert_eq!((web.depth, web.blocked, web.parent.as_deref()), (2, 1, Some("acme-eng")));
-        assert_eq!(s.teams.first().unwrap().id, "acme-hq", "company roots come first, in company order");
-        assert!(s.members.iter().any(|m| m.id == "m-vpe" && m.address.as_deref() == Some("t1") && m.bucket == "working"));
-        assert!(s.members.iter().all(|m| m.id != "m-gone"), "laid-off members are not shown");
     }
 }

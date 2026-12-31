@@ -238,20 +238,6 @@ extension DonutUITests {
         XCTAssertEqual(answers.count, 0, "a hostile prompt offers one-tap answers: \(answers.allElementsBoundByIndex.map(\.label))")
     }
 
-    /// A 20 000-deep org opens on Company (no hang), and the malformed spend.json says so on Spend.
-    @objc func testInHostileDeepOrgAndMalformedSpendStayBounded() {
-        openHost()
-        tapCell("Company", timeout: 30)
-        XCTAssertTrue(app.navigationBars["Company"].waitForExistence(timeout: 10))
-        XCTAssertTrue(labelled("Loading org").waitForNonExistence(timeout: 20), "the 20 000-deep org never finished loading")
-        XCTAssertEqual(app.state, .runningForeground)
-        goBack()
-        tapCell("Spend", timeout: 30)
-        XCTAssertTrue(labelled("Loading spend").waitForNonExistence(timeout: 15), "the malformed spend.json never finished loading")
-        XCTAssertTrue(labelled("No spend").exists || labelled("hasn't recorded any spend").exists,
-                      "a malformed spend.json shows figures: \(app.staticTexts.allElementsBoundByIndex.prefix(12).map(\.label))")
-    }
-
     /// zero-transcript (t5) has its transcript symlinked to /dev/zero: its Chat says the file is
     /// refused, quickly, instead of reading forever. t3's 64 KiB session label offers no Chat at all.
     @objc func testInHostileDevZeroTranscriptIsRefusedInChat() {

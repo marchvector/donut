@@ -96,7 +96,7 @@ class SkewUITests : DonutTest() {
     /**
      * scale.json: 1,000 terminals, 200 agents, 20 blocked; from 3 s, 20 status events a second
      * for 30 s. The dashboard fills within a budget, and while the churn runs scrolling the list,
-     * opening Company and opening an agent stay within theirs.
+     * opening Layouts and opening an agent stay within theirs.
      */
     @Test fun testInScaleDashboardStaysResponsiveUnderChurn() {
         val start = System.currentTimeMillis()
@@ -121,18 +121,18 @@ class SkewUITests : DonutTest() {
             assertTrue("scroll iteration $i took ${s}s under churn", s < 8)
         }
 
-        // Company reloads the org on every agent change: under churn it must still show, not
-        // an error from its own cancelled reloads (or a crash).
+        // Layouts re-renders on every agent change: under churn it must still show, not an
+        // error from its own cancelled renders (or a crash).
         compose.onAllNodes(list)[0].performScrollToIndex(0)
-        tapCell("Company")
-        // It settles: the scale host has no teams.json, so its answer is the no-org state, not
-        // "Loading org…" forever, a blank screen, or an error from its own cancelled reloads.
-        waitText("No herdr-teams org on this host", 15_000, substring = true)
+        tapCell("Layouts")
+        // It settles on the default layout (agents by status), not "Rendering…" forever, a blank
+        // screen, or an error from its own cancelled renders.
+        waitFor("Layouts never rendered under churn", 15_000) { !exists(hasText("Rendering…")) && exists(hasText("Blocked")) }
         val cancelled = hasText("cancel", substring = true, ignoreCase = true)
         val end = System.currentTimeMillis() + 4_000
         while (System.currentTimeMillis() < end) {
-            assertFalse("Company showed a cancelled reload as an error: ${screen()}", exists(cancelled))
-            assertFalse("Company went back to loading under churn", exists(hasText("Loading org…")))
+            assertFalse("Layouts showed a cancelled render as an error: ${screen()}", exists(cancelled))
+            assertFalse("Layouts went back to rendering under churn", exists(hasText("Rendering…")))
             Thread.sleep(50)
         }
         back()

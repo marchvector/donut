@@ -15,7 +15,6 @@
     "04-wall": "Watch live screens side by side",
     "05-chat": "Read the chat, not the scrollback",
     "06-files": "Browse and edit files over SFTP",
-    "07-company": "Your whole agent org at a glance",
     "08-ipad-split": "Hosts and agents side by side on iPad"
   },
   "overrides": {}

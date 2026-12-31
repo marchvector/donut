@@ -1,5 +1,5 @@
 //! Every shipped scenario loads, materialises, and keeps its promises (`expect`) when the app's
-//! own parsers and evaluators (donut-hc, donut-layout, donut-org) read it; schema errors are
+//! own parsers and evaluators (donut-hc, donut-layout) read it; schema errors are
 //! refused with the path of the problem.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -7,7 +7,6 @@ use std::path::{Path, PathBuf};
 
 use donut_hc::prompt::Prompt;
 use donut_hc::{Applied, HcTerminal, Message, Table};
-use donut_org::{SpendDoc, TeamsDoc};
 use donut_testsshd::fake_run::FakeHc;
 use donut_testsshd::scenario::{self, load, load_str, Scenario, StepKind, BUILTIN_DIR, MARKER};
 use serde_json::{json, Value};
@@ -59,7 +58,7 @@ fn exp<'a>(sc: &'a Scenario, k: &str) -> Option<&'a Value> {
 /// key is a typo or an unchecked promise, and fails.
 const CHECKED_KEYS: &[&str] = &[
     "hc", "agents", "blocked", "terminals", "churn_events", "host", "handshake", "one_tap", "no_one_tap", "lasting",
-    "user_layouts", "teams", "members", "companies", "max_depth", "teams_depth", "spend", "repos", "dirty",
+    "user_layouts", "repos", "dirty",
     "blocked_at_ms", "gaps_at_ms", "restart_at_ms", "removed_at_ms", "finished_at_ms", "finished",
 ];
 /// Read by `scale_and_restart_scenarios_hold_what_they_promise`.
@@ -159,39 +158,6 @@ fn check(spec: &str) {
         let view = donut_layout::evaluate(spec, &terms, &ctx);
         let shown: usize = view.groups.iter().map(|g| g.items.len()).sum();
         assert!(shown <= donut_layout::MAX_ITEMS, "{name}: layout {} shows {shown}", spec.id);
-    }
-
-    // The org and spend files over SFTP, through donut-org.
-    let teams_txt = std::fs::read_to_string(root.join(".config/herdr-app/teams/teams.json")).ok();
-    let teams = teams_txt.as_deref().and_then(TeamsDoc::parse);
-    if let Some(b) = exp(&sc, "teams") {
-        assert_eq!(teams.is_some(), b.as_bool().unwrap(), "{name}: teams.json parses");
-    }
-    if let (Some(d), Some(n)) = (&teams, exp(&sc, "members")) {
-        assert_eq!(d.members.len() as u64, n.as_u64().unwrap(), "{name}: members");
-    }
-    if let (Some(d), Some(names)) = (&teams, exp(&sc, "companies").and_then(Value::as_array)) {
-        let got: BTreeSet<String> = d.companies().iter().map(|c| c.name.clone()).collect();
-        let want: BTreeSet<String> = names.iter().map(|n| n.as_str().unwrap().to_owned()).collect();
-        assert_eq!(got, want, "{name}: companies");
-        // Every agent member's terminal is in the table.
-        let status = d.status_map(&terms);
-        assert!(d.members.iter().all(|m| status.contains_key(&m.id)), "{name}: a member without a terminal");
-    }
-    if let (Some(d), Some(n)) = (&teams, exp(&sc, "max_depth")) {
-        let deepest = d.teams.iter().map(|t| d.ancestors(&t.id).len() + 1).max().unwrap();
-        assert_eq!(deepest as u64, n.as_u64().unwrap(), "{name}: deepest team");
-    }
-    if let Some(n) = exp(&sc, "teams_depth") {
-        let d = teams.as_ref().unwrap_or_else(|| panic!("{name}: a deep teams.json still parses"));
-        let root_team = d.roots()[0];
-        assert_eq!(d.subtree_of(root_team).len() as u64, n.as_u64().unwrap(), "{name}: walks the whole deep org");
-        let leaf = format!("deep-{}", n.as_u64().unwrap() - 1);
-        assert_eq!(d.top_of(&leaf), Some(root_team));
-    }
-    let spend_txt = std::fs::read_to_string(root.join(".config/herdr-app/teams/spend.json")).ok();
-    if let Some(b) = exp(&sc, "spend") {
-        assert_eq!(spend_txt.as_deref().and_then(SpendDoc::parse).is_some(), b.as_bool().unwrap(), "{name}: spend.json parses");
     }
 
     // Repos: real git, through the app's own git-roots command and diff command.
@@ -396,7 +362,7 @@ fn sandbox_placeholder_and_generators_expand() {
         "x",
         r#"{"description": "d", "hc": {"terminals": [{"address": "t1", "cwd": "${SANDBOX}/a", "status": "working", "agent": true,
             "status_ms": {"$gen": "now_ms", "offset_ms": -1000}}]},
-            "files": [{"path": "s.json", "json": {"$gen": "spend", "members": {"m1": 7}}}]}"#,
+            "files": [{"path": "s.txt", "text": {"$gen": "repeat", "text": "ab", "times": 3}}]}"#,
         Path::new(BUILTIN_DIR),
         None,
         &root,
@@ -407,28 +373,19 @@ fn sandbox_placeholder_and_generators_expand() {
     assert_eq!(t["status"], json!({"state": "working", "app": "claude"}));
     assert_eq!(t["foreground"]["argv"], json!(["claude"]));
     assert!(t["status_ms"].as_i64().unwrap() > 1_700_000_000_000);
-    let spend = serde_json::to_string(sc.files[0].json.as_ref().unwrap()).unwrap();
-    assert!(SpendDoc::parse(&spend).is_some(), "a generated spend.json parses: {spend}");
+    assert_eq!(sc.files[0].text.as_deref(), Some("ababab"));
 }
 
 #[test]
-fn generated_spend_keys_the_devices_local_days() {
-    // 2026-12-04T01:30Z is still the 3rd in Los Angeles (UTC-8): the 7-day view there must count
-    // yesterday (the 2nd) and today (the 3rd). Keyed in UTC (the 3rd..5th) it counted only one.
-    let now = 1_796_347_800_000;
-    assert_eq!(donut_org::day_key(now, 0), "2026-12-04");
-    let doc = scenario::gen_spend(&[("m1".into(), 7)], now, -480);
-    let days: BTreeSet<&str> = doc["members"]["m1"]["days"].as_object().unwrap().keys().map(String::as_str).collect();
-    assert_eq!(days, BTreeSet::from(["2026-12-02", "2026-12-03", "2026-12-04"]));
-    let w = donut_org::Window::at(now, -480);
-    assert_eq!(w.today, "2026-12-03");
-    assert_eq!(w.week.iter().filter(|d| days.contains(d.as_str())).count(), 2);
-    // The offset testsshd uses is this Mac's, which the simulators and the emulator share.
-    let z = std::process::Command::new("date").arg("+%z").output().unwrap();
-    let z = String::from_utf8(z.stdout).unwrap();
-    let (sign, hm) = z.trim().split_at(1);
-    let mins = hm[..2].parse::<i32>().unwrap() * 60 + hm[2..].parse::<i32>().unwrap();
-    assert_eq!(scenario::local_offset_min(), if sign == "-" { -mins } else { mins });
+fn org_generators_are_gone() {
+    // The company/org view was removed (#70): its teams.json / spend.json generators went with it,
+    // so a scenario still asking for them is refused rather than writing files nothing reads.
+    let root = tmp("no-org");
+    for gen in [r#"{"$gen": "spend", "members": {"m1": 7}}"#, r#"{"$gen": "deep-org", "depth": 3}"#] {
+        let text = format!(r#"{{"description": "d", "files": [{{"path": "x.json", "json": {gen}}}]}}"#);
+        let e = load_str("x", &text, Path::new(BUILTIN_DIR), None, &root).unwrap_err();
+        assert!(e.0.contains("unknown generator"), "{gen}: {e}");
+    }
 }
 
 #[test]

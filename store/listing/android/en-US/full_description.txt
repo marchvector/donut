@@ -15,7 +15,6 @@ AGENTS, AT A GLANCE
 - Fleet: every saved host on one screen, with one combined Needs you list.
 - Focus: pin one agent full screen; the pin comes back after a relaunch.
 - Changes: the files an agent edited and their uncommitted diffs, read-only.
-- Company view and token spend for teams of agents.
 - Start a new agent from a template and a folder, and type or dictate its first prompt.
 - Voice mode: replies are read aloud and you answer by voice. Nothing is sent until you say so.
 
