@@ -50,7 +50,7 @@ class WorkUITests : DonutTest() {
         tapTag("github.view.watched")
         waitText("No watched repos yet", 20_000)
         tapTag("github.view.mine")
-        compose.onNodeWithTag("github.search").performTextInput("fuel")
+        compose.onNodeWithTag("github.search").performTextInput("acme-labs/fuel")
         compose.onNodeWithTag("github.search").performImeAction()
         waitTag("github.pr.acme-labs/fuel#16", 20_000)
     }

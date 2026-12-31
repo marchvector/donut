@@ -54,7 +54,7 @@ extension DonutUITests {
         app.buttons["Mine"].firstMatch.tap()
         let search = any("github.search")
         search.tap()
-        search.typeText("fuel\n")
+        search.typeText("acme-labs/fuel\n")
         XCTAssertTrue(any("github.pr.acme-labs/fuel#16").waitForExistence(timeout: 20), "a repo's name lists its open PRs")
     }
 
