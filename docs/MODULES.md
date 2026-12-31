@@ -63,6 +63,15 @@ Layout structure is read-only from the phone. Selecting, focusing and zooming ar
 Starting an agent (`terminal.run` with `herdr.space` / `herdr.tab` labels) is allowed. Renaming,
 moving, closing or splitting a tab, and `doc.set`, are not.
 
+## Spaces, Agents, Tabs and Panes (#72 #73)
+
+nest-side's spaces and agents and herdr-app's sheet-tabs and sheet-pane, from the host's
+`herdr-app` doc and hc's terminals. The full spec (data sources, the read-only rule, the two
+writes: a `herdr.pinned` label and a labelled `terminal.run`) is [HERDR.md](HERDR.md). Their
+settings: `space_tabs` and `space_marks` (Spaces), `sort` and `helpers` (Agents), `split_panes`
+(Tabs; also lists a split tab's panes under it in Spaces), `layout` (Panes). Selection, folds,
+colours and zoom are phone-local.
+
 ## Account (#74)
 
 The account card from herdr-app's cswap mod. `SshSession.claudeAccounts()` runs one fixed script
@@ -367,7 +376,7 @@ below its minimum) and `failed`.
 
 - `moduleRegistry() -> [ModuleSpec]`, `moduleSpec(id:)`.
 - `ModuleSpec { id, title, summary, defaultEnabled, settings: [SettingSpec], requires, phoneTab, column }`.
-- `SettingSpec { key, label, description, kind: .choice/.switch, choices: [SettingChoice], defaultValue }`.
+- `SettingSpec { key, label, description, kind: .choice/.switch/.list, choices: [SettingChoice], defaultValue }`.
 - `SshSession.probeHost() async throws -> HostFacts`.
 - `HostFacts { probedAtMs, complete, os, packageManager, hc, hcVersion, hcMethods, hcEventsDocs, herdrAppDoc, git, gh, ghAuth, keychainLocked, twg, twgAuth, cswap, claude, notifier }`.
   Every fact is optional. `AuthState` is `.ok/.loggedOut/.keychainLocked`; `NotifierState` is
