@@ -429,8 +429,20 @@ pub fn issues_of(data: &Value) -> Vec<Issue> {
     } else {
         vec![data.clone()]
     };
-    list.iter().take(MAX_ISSUES).filter_map(issue_of).collect()
+    let mut out: Vec<Issue> = list.iter().take(MAX_ISSUES).filter_map(issue_of).collect();
+    dedupe(&mut out);
+    out
 }
+
+/// Keep the first of each key: the apps key their rows by it (a repeated key crashes Compose's
+/// LazyColumn), and pages can overlap when issues move while being paged.
+pub fn dedupe(issues: &mut Vec<Issue>) {
+    let mut seen = std::collections::HashSet::new();
+    issues.retain(|i| seen.insert(i.key.clone()));
+}
+
+/// Most pages one list fetches (a host that always says "more" can't keep it running).
+pub const MAX_PAGES: usize = 10;
 
 /// The next page's cursor, when there is one and it looks like a cursor.
 pub fn next_cursor(page: Option<&Value>) -> Option<String> {
@@ -507,6 +519,13 @@ mod tests {
 
     fn v(a: &[&str]) -> Vec<String> {
         a.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn a_repeated_key_is_kept_once() {
+        let data: Value = serde_json::from_str(r#"{"issues":[{"key":"ROCK-1","fields":{"summary":"first"}},{"key":"rock-1","fields":{"summary":"again"}},{"key":"ROCK-2"}]}"#).unwrap();
+        let got = issues_of(&data);
+        assert_eq!(got.iter().map(|i| (i.key.as_str(), i.summary.as_str())).collect::<Vec<_>>(), [("ROCK-1", "first"), ("ROCK-2", "")]);
     }
 
     #[test]

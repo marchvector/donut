@@ -26,6 +26,8 @@ final class JiraModel {
     private(set) var loading = false
     private(set) var loadedAt: Date?
     private var seq = 0
+    /// The request the shown list answers: a failed refresh keeps the list only for the same one.
+    private var shownFor: String?
 
     func load(_ ssh: SshSession?, projects: [String]) async {
         guard let ssh else { return }
@@ -33,22 +35,28 @@ final class JiraModel {
         let mine = seq
         loading = true
         defer { if mine == seq { loading = false } }
+        let asked = "\(view)|\(query)|\(projects)"
         do {
             let r = try await ssh.jiraIssues(request: JiraRequest(view: view, projects: projects, query: query))
             guard mine == seq else { return }
             loadedAt = Date()
             if let p = r.problem {
-                if case .failed(let d) = p, !groups.isEmpty { warning = d; return }
-                problem = p
+                if case .failed(let d) = p, shownFor == asked, !groups.isEmpty { warning = d; return }
+                problem = p; warning = nil; shownFor = nil
                 groups = []; count = 0; more = false
                 return
             }
-            problem = nil; warning = nil
+            problem = nil; warning = nil; shownFor = asked
             groups = r.groups; count = r.count; more = r.more
         } catch {
             guard mine == seq else { return }
             let why = TerminalController.describe(error)
-            if groups.isEmpty { problem = .failed(detail: why) } else { warning = why }
+            if shownFor == asked && !groups.isEmpty {
+                warning = why
+            } else {
+                problem = .failed(detail: why); warning = nil; shownFor = nil
+                groups = []; count = 0; more = false
+            }
         }
     }
 

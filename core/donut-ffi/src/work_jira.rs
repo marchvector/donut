@@ -32,14 +32,16 @@ impl SshSession {
             } else {
                 let jql = jira::jql(view, &request.projects, &request.query);
                 let mut after: Option<String> = None;
-                loop {
+                for _ in 0..jira::MAX_PAGES {
                     let argv = jira::query_argv(&jql, jira::MAX_ISSUES - found.len(), after.as_deref(), None);
                     let page = match fetch(&s, &argv).await? {
                         Ok(p) => p,
                         Err(p) => return Ok(jira_failed(p)),
                     };
-                    let got = page.issues.len();
+                    let before = found.len();
                     found.extend(page.issues);
+                    jira::dedupe(&mut found);
+                    let got = found.len() - before;
                     after = page.next;
                     if found.len() >= jira::MAX_ISSUES {
                         more = after.is_some() || found.len() > jira::MAX_ISSUES;
@@ -49,6 +51,8 @@ impl SshSession {
                         break;
                     }
                 }
+                // Out of pages with the host still offering more: say there's more.
+                more = more || after.is_some();
                 found.truncate(jira::MAX_ISSUES);
             }
             let count = found.len() as u32;
