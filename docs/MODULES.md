@@ -191,6 +191,9 @@ Each module renders from its own file:
 | `work-jira` | `Modules/WorkJira/WorkJiraModule.swift` | `modules/workjira/WorkJiraModule.kt` |
 | `setup` | `Modules/Setup/SetupModule.swift` | `modules/setup/SetupModule.kt` |
 
+Spaces, Agents, Tabs and Panes share one `HerdrController` per host (in the Spaces folder) on
+the core's `HerdrFeed`: docs/HERDR.md.
+
 A slice that builds a module replaces its file and adds anything else it needs (a controller, a
 core module, a testsshd fake) beside it:
 

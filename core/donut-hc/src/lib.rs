@@ -137,6 +137,10 @@ pub struct HcTerminal {
     pub labels: BTreeMap<String, String>,
     /// argv[0] of the foreground process (`claude` for agents).
     pub foreground: Option<String>,
+    /// The terminal that started it (`t3`; hc sets it once, at start): a helper's agent (#72).
+    pub parent: Option<String>,
+    /// When it started, ms since the epoch (a reused address has a different one).
+    pub created_ms: Option<u64>,
 }
 
 impl HcTerminal {
@@ -160,6 +164,8 @@ impl HcTerminal {
                 .and_then(|a| a.first())
                 .and_then(Value::as_str)
                 .map(|p| p.rsplit('/').next().unwrap_or(p).to_owned()),
+            parent: s("parent").filter(|p| is_address(p)),
+            created_ms: o.get("created_ms").and_then(Value::as_u64),
         })
     }
 
@@ -319,6 +325,14 @@ mod tests {
         assert!(!is_address("$(id)"));
         assert_eq!(attach_command(Some("t1;x")), attach_command(None));
         assert!(attach_command(Some("t3")).ends_with("exec hc attach t3'"));
+    }
+
+    #[test]
+    fn reads_parent_and_created() {
+        let t = HcTerminal::from_value(&json!({"address": "t8", "parent": "t3", "created_ms": 1763842000000u64})).unwrap();
+        assert_eq!((t.parent.as_deref(), t.created_ms), (Some("t3"), Some(1763842000000)));
+        let t = HcTerminal::from_value(&json!({"address": "t8", "parent": "$(id)"})).unwrap();
+        assert_eq!(t.parent, None, "not an address: no parent");
     }
 
     #[test]

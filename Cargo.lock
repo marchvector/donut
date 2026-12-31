@@ -861,6 +861,7 @@ name = "donut-ffi"
 version = "0.1.0"
 dependencies = [
  "donut-hc",
+ "donut-herdr",
  "donut-layout",
  "donut-modules",
  "donut-mosh",
@@ -894,6 +895,14 @@ dependencies = [
  "libc",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "donut-herdr"
+version = "0.1.0"
+dependencies = [
+ "donut-hc",
+ "serde_json",
 ]
 
 [[package]]
@@ -991,6 +1000,7 @@ version = "0.1.0"
 dependencies = [
  "donut-ffi",
  "donut-hc",
+ "donut-herdr",
  "donut-layout",
  "donut-modules",
  "donut-mosh",

@@ -12,6 +12,8 @@ mod answers;
 mod files;
 mod fleet;
 mod focus;
+mod herdr;
+pub use herdr::{herdr_age, HerdrAgent, HerdrAgentGroup, HerdrEntryKind, HerdrFeed, HerdrObserver, HerdrPane, HerdrPrefs, HerdrSettings, HerdrSpace, HerdrStatus, HerdrTab, HerdrView};
 mod hub;
 mod layouts;
 mod modules;

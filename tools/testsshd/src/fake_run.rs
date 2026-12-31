@@ -23,11 +23,13 @@ pub struct FakeHc<C> {
     pub timeline_started: bool,
     /// Every `hc connect` channel open on this connection (a restart ends them all).
     pub channels: Vec<C>,
+    /// The fake herdr-app side (fakes/herdr.rs).
+    pub herdr: crate::fakes::herdr::State<C>,
 }
 
 impl<C> Default for FakeHc<C> {
     fn default() -> Self {
-        FakeHc { events: None, seq: 0, started: Vec::new(), table: Vec::new(), screens: Default::default(), timeline_started: false, channels: Vec::new() }
+        FakeHc { events: None, seq: 0, started: Vec::new(), table: Vec::new(), screens: Default::default(), timeline_started: false, channels: Vec::new(), herdr: Default::default() }
     }
 }
 

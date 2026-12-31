@@ -110,6 +110,14 @@ impl HcHub {
     /// `hc connect` channel so a slow start never holds up Peek or layouts.
     pub async fn start_agent(&self, spec: StartAgentSpec) -> Result<StartedAgent, DonutError> {
         let params = spec_params(&spec)?;
+        self.run_terminal(params).await
+    }
+}
+
+impl HcHub {
+    /// `terminal.run` with `params` (already validated) on its own `hc connect` channel; the
+    /// Spaces module's New tab uses it too (herdr.rs, #73).
+    pub(crate) async fn run_terminal(&self, params: serde_json::Value) -> Result<StartedAgent, DonutError> {
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
         let session = self.session.clone();
         on_runtime(async move {

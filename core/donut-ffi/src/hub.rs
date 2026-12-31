@@ -70,7 +70,7 @@ impl LineChannel {
         Ok(LineChannel { pty, buf: Vec::new(), scanned: 0 })
     }
 
-    fn send(&self, line: String) -> Result<(), DonutError> {
+    pub(crate) fn send(&self, line: String) -> Result<(), DonutError> {
         Ok(self.pty.write(line.into_bytes())?)
     }
 
@@ -90,7 +90,7 @@ impl LineChannel {
         }
     }
 
-    async fn next_line(&mut self) -> Option<String> {
+    pub(crate) async fn next_line(&mut self) -> Option<String> {
         // A snapshot of a few hundred terminals is well under a megabyte; refuse runaway lines.
         const MAX_LINE: usize = 4 << 20;
         loop {

@@ -1,0 +1,13 @@
+[package]
+name = "donut-herdr"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+# herdr-app's layout as the phone shows it (#72 #73): the `herdr-app` doc's spaces, tabs and split
+# trees joined to hc's terminals, agents with their helpers and status roll-up, space git info and
+# the read-only ~/.herdr-nest.json. Sans IO: donut-ffi fetches, this parses and decides.
+# Spec: docs/HERDR.md.
+[dependencies]
+donut-hc = { path = "../donut-hc" }
+serde_json.workspace = true

@@ -12,6 +12,7 @@ donut-ssh = { path = "../../core/donut-ssh" }
 donut-hc = { path = "../../core/donut-hc" }
 donut-layout = { path = "../../core/donut-layout" }
 donut-modules = { path = "../../core/donut-modules" }
+donut-herdr = { path = "../../core/donut-herdr" }
 serde_json.workspace = true
 serde.workspace = true
 donut-ffi = { path = "../../core/donut-ffi" }
