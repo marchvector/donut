@@ -42,12 +42,18 @@ extension DonutUITests {
         let make = accountEl("account.makeDefault.1")
         XCTAssertTrue(reveal(make))
         make.tap()
-        let confirm = app.buttons["Make default"].firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "a switch asks first")
-        app.buttons.matching(identifier: "account.confirmSwitch").firstMatch.exists
-            ? app.buttons.matching(identifier: "account.confirmSwitch").firstMatch.tap() : confirm.tap()
+        confirmSwitch()
         XCTAssertTrue(accountEl("account.default.1").waitForExistence(timeout: 20), "#1 is the default now")
         XCTAssertFalse(accountEl("account.default.2").exists)
+    }
+
+    /// The confirm's "Make default". Not `app.buttons["Make default"]`: every row's own button
+    /// has that label too, so firstMatch can be a row (which just asks again).
+    private func confirmSwitch(file: StaticString = #filePath, line: UInt = #line) {
+        let isConfirm = NSPredicate(format: "label == 'Make default' AND NOT (identifier BEGINSWITH 'account.makeDefault.')")
+        let confirm = app.buttons.matching(isConfirm).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "a switch asks first", file: file, line: line)
+        confirm.tap()
     }
 
     /// On an iPad tapping a session closes the sheet; open it again.
@@ -63,9 +69,7 @@ extension DonutUITests {
         let make = accountEl("account.makeDefault.1")
         XCTAssertTrue(reveal(make, timeout: 20))
         make.tap()
-        let confirm = app.buttons["Make default"].firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        confirm.tap()
+        confirmSwitch()
         let err = accountEl("account.switchError")
         XCTAssertTrue(err.waitForExistence(timeout: 20))
         XCTAssertTrue(err.label.contains("keychain is locked"), err.label)

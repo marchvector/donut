@@ -41,6 +41,7 @@ class AccountController private constructor() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var visible = 0
     private var loop: Job? = null
+    private var generation = 0
 
     /** The card is on screen: read now (if due) and every minute until it isn't. */
     fun appeared(session: () -> SshSession?) {
@@ -72,18 +73,24 @@ class AccountController private constructor() {
 
     fun refresh(s: SshSession?) { if (s != null) scope.launch { refreshNow(s) } }
 
-    private suspend fun refreshNow(s: SshSession) {
-        if (loading) return
+    /**
+     * Read the accounts. A read already under way is left alone unless [force] (after a switch,
+     * whose answer must not be lost to a poll that started before it); only the newest read's
+     * answer is kept, so an older one landing late can't put the old default back.
+     */
+    private suspend fun refreshNow(s: SshSession, force: Boolean = false) {
+        if (loading && !force) return
+        val mine = ++generation
         loading = true
         try {
-            accounts = s.claudeAccounts()
-            problem = null
+            val read = s.claudeAccounts()
+            if (mine == generation) { accounts = read; problem = null }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            problem = describe(e)
+            if (mine == generation) problem = describe(e)
         } finally {
-            loading = false
+            if (mine == generation) loading = false
         }
     }
 
@@ -95,7 +102,7 @@ class AccountController private constructor() {
         scope.launch {
             try {
                 s.switchClaudeAccount(number)
-                refreshNow(s)
+                refreshNow(s, force = true)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {

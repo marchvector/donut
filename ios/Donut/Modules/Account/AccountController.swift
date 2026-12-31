@@ -30,6 +30,7 @@ final class AccountController {
 
     @ObservationIgnored private var visible = 0
     @ObservationIgnored private var loop: Task<Void, Never>?
+    @ObservationIgnored private var generation = 0
 
     /// The card is on screen: read now (if due) and every minute until it isn't.
     func appeared(session: @escaping @MainActor () -> SshSession?) {
@@ -63,14 +64,22 @@ final class AccountController {
         }
     }
 
-    func refresh(_ ssh: SshSession) async {
-        guard !loading else { return }
+    /// Read the accounts. A read already under way is left alone unless `force` (after a switch,
+    /// whose answer must not be lost to a poll that started before it); only the newest read's
+    /// answer is kept, so an older one landing late can't put the old default back.
+    func refresh(_ ssh: SshSession, force: Bool = false) async {
+        guard force || !loading else { return }
+        generation &+= 1
+        let mine = generation
         loading = true
-        defer { loading = false }
+        defer { if mine == generation { loading = false } }
         do {
-            accounts = try await ssh.claudeAccounts()
+            let read = try await ssh.claudeAccounts()
+            guard mine == generation else { return }
+            accounts = read
             problem = nil
         } catch {
+            guard mine == generation else { return }
             problem = TerminalController.describe(error)
         }
     }
@@ -88,7 +97,7 @@ final class AccountController {
             switchProblem = TerminalController.describe(error)
             return false
         }
-        await refresh(ssh)
+        await refresh(ssh, force: true)
         return true
     }
 
