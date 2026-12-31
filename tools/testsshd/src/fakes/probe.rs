@@ -102,9 +102,15 @@ impl Capabilities {
     }
 }
 
-/// What the fake host prints for the probe command, and its exit status.
+/// What the fake host prints for the probe command, and its exit status: the scenario's
+/// capabilities, with any guided setup that finished on this testsshd applied (fakes/setup.rs).
 pub fn output(sc: &Scenario) -> (Vec<u8>, u32) {
-    let c = sc.capabilities.clone().unwrap_or_default();
+    output_for(sc, &super::setup::global().capabilities(sc))
+}
+
+/// The probe's answer for these capabilities.
+pub fn output_for(sc: &Scenario, c: &Capabilities) -> (Vec<u8>, u32) {
+    let c = c.clone();
     if let Some(raw) = &c.raw {
         return (raw.replace("${HEADER}", donut_modules::probe::PROBE_HEADER).into_bytes(), 0);
     }

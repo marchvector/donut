@@ -16,7 +16,7 @@
 #                     newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout
 #                     modules#full modules#bare modules#locked modules#hostile modules#partial herdr-plus
 #                     account#ready account#none account#hostile account#switch-fails account#broken changes
-#                     work#ready work#relocked work#hostile
+#                     work#ready work#relocked work#hostile setup#linux setup#mac setup#fail
 #                     (add --fleet for the default scenario's fleet tests).
 #   --fleet           also start tools/testsshd/fleet.sh (its standard servers, or the SPECs that
 #                     follow up to the next flag) and pass its manifest to the tests.

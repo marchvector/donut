@@ -80,6 +80,9 @@ struct Raw {
     /// Fixtures for the fake Work CLIs (gh, twg; fakes/work.rs).
     #[serde(default)]
     work: Option<crate::fakes::work::Fixture>,
+    /// How the fake guided host setup's steps end (#78, fakes/setup.rs).
+    #[serde(default)]
+    setup: Option<crate::fakes::setup::Outcomes>,
     /// Facts tests may check (free-form; see docs/TESTING.md).
     #[serde(default)]
     expect: Value,
@@ -294,6 +297,8 @@ pub struct Scenario {
     pub cswap: Option<crate::fakes::cswap::Cswap>,
     /// The fake Work CLIs' fixtures (None: empty lists; fakes/work.rs).
     pub work: Option<crate::fakes::work::Fixture>,
+    /// How each guided setup action's steps end (None: all succeed, fakes/setup.rs).
+    pub setup: Option<crate::fakes::setup::Outcomes>,
     /// What the scenario promises a client sees (counts, names); free-form, read by tests.
     pub expect: Value,
 }
@@ -729,8 +734,11 @@ fn build(name: &str, raw: Raw) -> Result<Scenario, Error> {
         let ts = crate::fakes::cswap::scenario_terminals(hc.as_ref().map(|h| &h.terminals[..]).unwrap_or(&[]));
         c.validate(&ts, &format!("{name}.cswap")).map_err(Error)?;
     }
+    if let Some(o) = &raw.setup {
+        crate::fakes::setup::validate(o, &format!("{name}.setup")).map_err(Error)?;
+    }
     Ok(Scenario { name: name.to_owned(), description: raw.description, fresh: raw.fresh, hc, files: raw.files, repos: raw.repos, git: raw.git, mosh: raw.mosh,
-        capabilities: raw.capabilities, herdr: raw.herdr, cswap: raw.cswap, work: raw.work, expect: raw.expect })
+        capabilities: raw.capabilities, herdr: raw.herdr, cswap: raw.cswap, work: raw.work, setup: raw.setup, expect: raw.expect })
 }
 
 // ------------------------------------------------------------------ materialise

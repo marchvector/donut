@@ -7,6 +7,7 @@
 //! - [`status`]: availability (on and capabilities met) and the shells' placement.
 //! - [`work`], [`github`], [`jira`]: the Work modules' host CLIs (gh, twg): fixed commands, input
 //!   on stdin, strict parsing (#76, #77).
+//! - [`setup`]: guided host setup (#78): the setup actions as plans of exact commands.
 //!
 //! Sans IO: donut-ffi runs the probe over SSH and exports all of this. See docs/MODULES.md.
 
@@ -16,6 +17,7 @@ pub mod jira;
 pub mod probe;
 pub mod registry;
 pub mod settings;
+pub mod setup;
 pub mod status;
 pub mod work;
 

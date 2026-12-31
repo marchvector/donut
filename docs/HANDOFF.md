@@ -1,9 +1,73 @@
-# Handoff (2026-12-05)
+# Handoff (2026-12-30)
 
 State: stacked draft PRs #38 (slice-1) … #60 (slice-18-push-relay) on marchvector/donut, each on
 its parent branch; main = the scaffold. Review as a chain, then collapse into one PR to main.
 slice-15 store listings + screenshots (#57), slice-16 bundle id com.marchvector.donut (#58),
 slice-17 store decisions (#59), slice-18 hosted push relay (#60).
+
+## The modules stack (slices 25–33, local only)
+
+donut is now a modular herdr remote modelled on herdr-app's `main-plus`
+([MODULES.md](MODULES.md), [HERDR.md](HERDR.md)). One linear chain on top of
+`slice-24-store-decisions-2`; nothing is pushed and no PR is open yet:
+
+| Branch | Issue | What |
+|---|---|---|
+| `slice-25-remove-company` | #70 | the company / org view removed everywhere |
+| `slice-26-modules` | #71 | registry, per-host settings, capability probe, the shells, Settings → Modules |
+| `slice-27-spaces-agents` | #72 | Spaces and Agents from the herdr-app doc (`core/donut-herdr`) |
+| `slice-28-tabs-panes` | #73 | Tabs and Panes |
+| `slice-29-account` | #74 | Account (cswap) |
+| `slice-30-files-changes` | #75 | Files and Changes on the working folder |
+| `slice-31-work-github` | #76 | GitHub (gh GraphQL on the host) |
+| `slice-32-work-jira` | #77 | Jira (twg on the host, read-only) |
+| `slice-33-guided-setup` | #78 | Host setup from the phone |
+
+Every new UI test passed on an iPhone 17 simulator and an Android API 37 emulator in the
+integration run, except the items below. What's left:
+
+- **Focus is not wired.** Nothing turns the selected pane (Tabs / Panes) or a tapped agent into
+  `WorkingFolder.focused` or `AccountController.focused`, so Files and Changes follow the first
+  space's agent and the account card's `session` mode only differs from `local` after tapping a
+  session in the accounts list. The active pane is `HerdrView.panes.first { active }.terminal`.
+- **iPad portrait:** the Work inspector opens over the centre column (`WideShell.showWork` starts
+  true; Android starts folded under 840 dp) and the app's host sidebar covers the left column;
+  3 of the 4 herdr-plus tests fail on an iPad Pro 11" in portrait. A design decision.
+- **Not run on a device:** the iOS diff-hunk fix (no scenario has a multi-hunk diff), the
+  herdr modules' unavailable state (`testInModulesBareSpacesSaysWhyAndOffersSetUp`), and the
+  `side_panel` setting (core-tested; both apps open a module from the menu as a sheet).
+- **Flaky:** iOS `testComposeSendsText`, Android `testInReposChangesKeepsAgentEdits` (each passed
+  on rerun). The fake hc accepts only one events subscriber.
+- **Unset:** `DEFAULT_RELAY_URL`, `DEFAULT_NOTIFIER_SOURCE`; no twg profile setting.
+- **Store:** copy no longer mentions the company view but doesn't describe modules yet; the
+  screenshots listed in `store/README.md` need reshooting. Screenshot goldens need re-recording
+  before `--snapshots` passes.
+
+## slice-33-guided-setup (#78, 2026-12-30)
+
+Host setup runs the probe's setup actions from the phone; the spec is in
+[MODULES.md](MODULES.md#guided-host-setup-78).
+
+- Core:
+  - `donut_modules::setup` holds the plans, input checks, suggestions and the output filter;
+  - `donut-ffi/src/setup.rs` adds `setupPlan`, `setupCheckInputs`, `setupSuggestions` and
+    `SshSession.runSetupStep` with a `SetupObserver`.
+  - Actions: install gh / git, gh device-code login, the Jira login (`~/.config/donut/jira.env`,
+    mode 600), and installing or starting the notifier (launchd / systemd user unit, relay mode).
+  - The probe now counts `jira.env` as a twg login.
+- testsshd: `fakes/setup.rs` answers every step (scenario field `setup`: ok, fail, sudo-password,
+  expired, hostile) and checks a step's stdin. A finished setup changes later probes. The new
+  `setup` scenario has `#linux`, `#mac`, `#fail` and `#locked` (keychain locked, hostile output;
+  Rust tests only).
+- Apps: `Modules/Setup/` (iOS) and `modules/setup/` (Android) hold the list, the flow (exact
+  commands, a confirm, a second confirm for sudo, streamed output, the device code, the result,
+  the re-check) and `SetupRun`. `ModulesController.session` exposes the hub's SSH connection.
+- **Not run (no devices):** `SetupUITests` on both apps only type-check and compile.
+- **Open:**
+  - set `DEFAULT_RELAY_URL` once the relay is deployed, and `DEFAULT_NOTIFIER_SOURCE` once the
+    notifier is published.
+- The Jira module's `TWG_COMMAND` reads `jira.env` as data (the three `TWG_` keys, never
+  sourced), so a login made here reaches twg.
 
 ## slice-32-work-jira (#77, 2026-12-30)
 
@@ -69,8 +133,8 @@ Files and Changes modules, spec in [MODULES.md](MODULES.md#files-and-changes-75)
 - testsshd: `fakes/worktree.rs` runs the real script against sandbox repos only; the new `changes`
   scenario and `expect.worktree`.
 - **Not run (no devices in this slice):** `FilesChangesUITests` on both apps only compile.
-  Focus is not wired yet: nothing sets `WorkingFolder.focused` until the Spaces/Panes slices do,
-  so the modules follow the first space's agent.
+  Focus is not wired yet (see the stack's What's left above): nothing sets
+  `WorkingFolder.focused`, so the modules follow the first space's agent.
 
 ## slice-29-account (#74, 2026-12-30)
 

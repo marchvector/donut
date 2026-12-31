@@ -34,7 +34,8 @@ const MAX_METHODS: usize = 64;
 ///   show-keychain-info` fails, which is what an SSH session sees until it's unlocked), or its
 ///   error names a locked keychain / unreachable secret service.
 /// - twg: present and logged in are looked up in a login shell (it lives under a node manager).
-///   Logged in means `twg auth profile list -o json` lists a profile.
+///   Logged in means `twg auth profile list -o json` lists a profile, or guided setup (#78) has
+///   written the Jira login file (`~/.config/donut/jira.env`).
 pub const PROBE_COMMAND: &str = r##"sh -c 'PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 lsh="${SHELL:-/bin/sh}"
 lp=$("$lsh" -lc "printf %s \"\$PATH\"" </dev/null 2>/dev/null | tr -d "\n" | head -c 4096)
@@ -77,7 +78,7 @@ else
 fi
 if "$lsh" -lc "command -v twg" </dev/null >/dev/null 2>&1; then
   echo "twg=yes"
-  if "$lsh" -lc "twg auth profile list -o json" </dev/null 2>/dev/null | head -c 65536 | grep -q "\"defaultName\""; then echo "twg_auth=ok"; else echo "twg_auth=logged-out"; fi
+  if [ -s "$HOME/.config/donut/jira.env" ] || "$lsh" -lc "twg auth profile list -o json" </dev/null 2>/dev/null | head -c 65536 | grep -q "\"defaultName\""; then echo "twg_auth=ok"; else echo "twg_auth=logged-out"; fi
 else
   echo "twg=no"
 fi
@@ -482,6 +483,37 @@ mod tests {
         assert!(!script.contains('\''), "a single quote would end the script early");
         assert!(script.starts_with("PATH=") && script.ends_with("echo end"));
         assert!(script.contains("echo \"donut-probe 1\"") && PROBE_HEADER == "donut-probe 1");
+    }
+
+    /// Guided setup's Jira login file (#78) counts as a twg login: run for real with a stand-in
+    /// twg that has no profile, first without the file, then with it.
+    #[test]
+    fn the_jira_login_file_counts_as_a_twg_login() {
+        use std::os::unix::fs::PermissionsExt;
+        let script = PROBE_COMMAND.strip_prefix("sh -c '").unwrap().strip_suffix('\'').unwrap();
+        let home = std::env::temp_dir().join(format!("donut-probe-jira-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(home.join(".local/bin")).unwrap();
+        let twg = home.join(".local/bin/twg");
+        std::fs::write(&twg, "#!/bin/sh\nexit 0\n").unwrap();
+        std::fs::set_permissions(&twg, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let probe = || {
+            let out = std::process::Command::new("/bin/sh")
+                .args(["-c", script])
+                .env_clear()
+                .env("HOME", &home)
+                .env("PATH", "/usr/bin:/bin")
+                .env("SHELL", "/bin/sh")
+                .output()
+                .unwrap();
+            parse_probe(&out.stdout, 7).unwrap()
+        };
+        let f = probe();
+        assert_eq!((f.twg, f.twg_auth), (Some(true), Some(AuthState::LoggedOut)));
+        std::fs::create_dir_all(home.join(".config/donut")).unwrap();
+        std::fs::write(home.join(".config/donut/jira.env"), "TWG_SITE=example.atlassian.net\n").unwrap();
+        assert_eq!(probe().twg_auth, Some(AuthState::Ok));
+        let _ = std::fs::remove_dir_all(&home);
     }
 
     /// The script is valid sh (`sh -n`), and run for real on this machine (a scratch HOME, a
