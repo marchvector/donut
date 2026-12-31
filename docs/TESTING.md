@@ -186,7 +186,9 @@ What it serves:
 - **guided host setup** (#78): each step of the app's setup plans (`donut_modules::setup::plan`,
   rebuilt from what the fake probe says) is answered by `tools/testsshd/src/fakes/setup.rs` as the
   scenario's `setup` asks, streaming a few lines the way apt, gh or launchd would (gh's device code
-  inside bold escapes, a bidi override in an error). Nothing is run. A setup whose last step
+  inside bold escapes, a bidi override in an error). Nothing is run. A step with inputs waits for
+  its stdin to end and fails like the real script when a line is missing; stdin is never echoed
+  (an exec channel has no pty). A setup whose last step
   succeeds changes what later probes on that testsshd report (gh installed, then signed in; twg
   signed in; the notifier running), so the app's re-check sees it.
 - **SFTP** of the sandbox, and `ssh -L` to `localhost` / `127.0.0.1` only.
@@ -273,6 +275,7 @@ and evaluators over it.
   "setup": {                     // how the fake guided setup's steps end (#78); default ok for every action
     "install-gh": "sudo-password", // ok | fail (the last step fails) | sudo-password (sudo wants one; donut never sends it)
     "gh-login": "expired",         // …| expired (gh-login only: the code is shown, then expires)
+                                   // …| hostile (escapes, bidi, look-alike codes, an evil URL, a flood past the cap)
     "twg-login": "fail", "start-notifier": "fail"   // also install-git, install-notifier
   },
   "expect": { },                 // facts the tests check, see below

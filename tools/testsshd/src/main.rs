@@ -393,6 +393,8 @@ struct Srv {
     /// The plain shell's unfinished input line, redrawn after a window change as a real line
     /// editor does on SIGWINCH (so text typed across a resize still reads as one line).
     shell_line: std::collections::HashMap<ChannelId, Vec<u8>>,
+    /// Fake guided-setup steps (fakes/setup.rs): waiting for their stdin, or streaming.
+    setup: donut_testsshd::fakes::setup::Channels,
     /// Channels opened so far (`--demo` caps them).
     channels: usize,
     /// Set once the client has logged in (`--demo` drops a connection that hasn't in time).
@@ -416,7 +418,7 @@ impl Srv {
             g.seq = h.seq;
         }
         Srv { ctx, fake_hc: Default::default(), sftp: Default::default(), tunnels: Default::default(), fake_git: Default::default(), fake_worktree: Default::default(), fake_stdin: Default::default(), hc,
-            shell_line: Default::default(), channels: 0, authed: Default::default() }
+            shell_line: Default::default(), setup: Default::default(), channels: 0, authed: Default::default() }
     }
 }
 
@@ -865,8 +867,8 @@ impl server::Handler for Srv {
         if let Some(out) = donut_testsshd::fakes::herdr::exec(&cmd, &self.ctx.scenario) {
             return answer(ch, s, out);
         }
-        if let Some(r) = donut_testsshd::fakes::setup::answer(&self.ctx.scenario, donut_testsshd::fakes::setup::global(), &cmd) {
-            return donut_testsshd::fakes::setup::stream(donut_testsshd::fakes::setup::global(), r, ch, s);
+        if let Some(r) = self.setup.exec(&self.ctx.scenario, donut_testsshd::fakes::setup::global(), &cmd, ch, s) {
+            return r;
         }
         if cmd == donut_ffi::probe_command() {
             return answer(ch, s, donut_testsshd::fakes::probe::output(&self.ctx.scenario));
@@ -931,7 +933,7 @@ impl server::Handler for Srv {
     }
 
     async fn data(&mut self, ch: ChannelId, data: &[u8], s: &mut Session) -> Result<(), Self::Error> {
-        if self.tunnels.contains(&ch) {
+        if self.tunnels.contains(&ch) || self.setup.data(ch, data) {
             return Ok(());
         }
         if let Some(chan) = self.sftp.get_mut(&ch) {
@@ -1016,6 +1018,7 @@ impl server::Handler for Srv {
 
     /// A closed `hc connect` stops being the events subscriber (its client went away).
     async fn channel_close(&mut self, ch: ChannelId, _: &mut Session) -> Result<(), Self::Error> {
+        self.setup.close(ch);
         if self.fake_hc.remove(&ch).is_some() {
             let mut g = self.hc.lock().unwrap();
             if g.events == Some(ch) {
@@ -1035,6 +1038,7 @@ impl server::Handler for Srv {
         if let Some((fake, stdin)) = self.fake_stdin.remove(&ch) {
             return answer(ch, s, fake(&self.ctx.scenario, &stdin));
         }
+        self.setup.eof(donut_testsshd::fakes::setup::global(), ch, s)?;
         if self.fake_git.remove(&ch).is_some() {
             s.exit_status_request(ch, 0)?;
             s.eof(ch)?;

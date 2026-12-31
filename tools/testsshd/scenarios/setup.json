@@ -1,5 +1,5 @@
 {
- "description": "Hosts for guided host setup (#78); start one with --scenario setup#linux (or #mac, #fail). Each setup step is answered by the fake in fakes/setup.rs, and a setup that finishes changes what the next probe reports. linux: an apt box without gh, twg logged out, the notifier installed but stopped; every step succeeds. mac: brew, gh installed but signed out (the device-code login), no notifier (install, then launchd); every step succeeds. fail: a dnf box with no git, gh signed out, twg logged out and the notifier stopped, where sudo wants a password, the device code expires, writing the Jira login fails and the notifier service won't start.",
+ "description": "Hosts for guided host setup (#78); start one with --scenario setup#linux (or #mac, #fail). Each setup step is answered by the fake in fakes/setup.rs, and a setup that finishes changes what the next probe reports. linux: an apt box without gh, twg logged out, the notifier installed but stopped; every step succeeds. mac: brew, gh installed but signed out (the device-code login), no notifier (install, then launchd); every step succeeds. fail: a dnf box with no git, gh signed out, twg logged out and the notifier stopped, where sudo wants a password, the device code expires, writing the Jira login fails and the notifier service won't start. locked: a Mac whose gh login sits in a locked keychain (unlock-keychain, which donut only explains) and whose every setup step prints hostile output.",
  "files": [
   {
    "path": "README.md",
@@ -74,6 +74,26 @@
      "ready": ["agents", "files", "setup"],
      "unavailable": ["spaces", "tabs", "panes", "account", "changes", "work-github", "work-jira"],
      "setup": {"changes": "install-git", "work-github": "gh-login", "work-jira": "twg-login"}
+    }
+   }
+  },
+  "locked": {
+   "capabilities": {
+    "os": "Darwin",
+    "gh": "locked",
+    "notifier": "running"
+   },
+   "setup": {
+    "gh-login": "hostile",
+    "install-git": "hostile"
+   },
+   "expect": {
+    "agents": 1,
+    "modules": {
+     "os": "Darwin",
+     "ready": ["agents", "files", "changes", "setup"],
+     "unavailable": ["spaces", "tabs", "panes", "account", "work-github", "work-jira"],
+     "setup": {"work-github": "unlock-keychain", "work-jira": "install-twg"}
     }
    }
   }

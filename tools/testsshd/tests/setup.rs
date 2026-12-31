@@ -108,8 +108,9 @@ async fn a_linux_box_installs_gh_connects_jira_and_starts_the_notifier() {
     assert_eq!(h.facts.gh, Some(true));
     assert_eq!(h.setup_action("work-github").as_deref(), Some("gh-login"));
 
-    let (r, _) = h.run("twg-login", &[("site", "example"), ("email", "dev@example.com"), ("token", "ATATT3xFfGF0abc")]).await;
-    assert!(r[0].ok);
+    let (r, seen) = h.run("twg-login", &[("site", "example"), ("email", "dev@example.com"), ("token", "ATATT3xFfGF0abc")]).await;
+    assert!(r[0].ok, "the fake got site, email and token on stdin: {r:?}");
+    assert!(seen.lines.lock().unwrap().iter().all(|l| !l.contains("ATATT3xFfGF0abc")), "the token never comes back as output");
     assert!(h.available("work-jira"), "Jira is ready after the login is written");
 
     let m = HostModules::new(None, None);
@@ -195,4 +196,29 @@ async fn a_step_can_be_cancelled() {
     *seen.cancel.lock().unwrap() = true;
     let r = h.ssh.run_setup_step("gh-login".into(), Some(h.facts.clone()), 0, vec![], seen.clone()).await.unwrap();
     assert!(r.cancelled && !r.ok);
+}
+
+/// A locked keychain is explained, not run; and a host printing hostile output gets it capped,
+/// cleaned, cut into short lines, and only GitHub's page with the first real code.
+#[tokio::test]
+async fn a_locked_keychain_is_explained_and_hostile_output_is_tamed() {
+    let mut h = connect("setup#locked").await;
+    assert_eq!(h.setup_action("work-github").as_deref(), Some("unlock-keychain"));
+    let p = setup_plan("unlock-keychain".into(), Some(h.facts.clone()));
+    assert!(p.steps.is_empty() && p.unsupported.as_deref().unwrap_or("").contains("keychain"), "{p:?}");
+    let m = HostModules::new(None, None);
+    m.set_facts(Some(h.facts.clone()));
+    let names: Vec<String> = setup_suggestions(m.statuses(), Some(h.facts.clone())).into_iter().map(|s| s.action).collect();
+    assert!(names.contains(&"unlock-keychain".to_string()) && !names.iter().any(|n| n.contains("notifier")), "{names:?}");
+
+    let (r, seen) = h.run("gh-login", &[]).await;
+    assert!(r[0].ok && r[0].truncated, "{:?}", r[0]);
+    assert_eq!(r[0].device_code.as_deref(), Some("4F2A-9C1B"), "the first code on a line about a code, not the look-alikes");
+    assert_eq!(*seen.codes.lock().unwrap(), [("4F2A-9C1B".to_string(), "https://github.com/login/device".to_string())]);
+    let lines = seen.lines.lock().unwrap().clone();
+    assert!(lines.iter().all(|l| l.chars().count() <= 1001), "lines are cut");
+    assert!(lines.iter().all(|l| !l.chars().any(|c| c.is_control() || donut_modules::probe::is_hidden(c))), "{lines:?}");
+    assert!(lines.iter().map(|l| l.len() + 1).sum::<usize>() <= 256 * 1024 + 100, "output is capped");
+    assert!(lines.last().unwrap().contains("not shown"));
+    assert!(lines.iter().any(|l| l == "progress 100%"), "carriage returns end lines");
 }

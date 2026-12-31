@@ -10,9 +10,15 @@
 //!
 //! Outcomes: `ok` (the default for an action the scenario doesn't name), `fail` (the last step
 //! exits non-zero), `sudo-password` (the first sudo step says sudo wants a password; for a
-//! step without sudo, as `fail`), `expired` (gh-login: the code is shown, then expires).
+//! step without sudo, as `fail`), `expired` (gh-login: the code is shown, then expires),
+//! `hostile` (every step prints escapes, bidi and control characters, a look-alike code on a line
+//! that isn't about a code, an over-long line, carriage-return progress and a flood past the output
+//! cap, then succeeds).
+//!
+//! A step that takes inputs on stdin waits for its stdin to end and checks it got one line per
+//! input (as `read -r` would), and stdin is never echoed back: a real exec channel has no pty.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
@@ -34,6 +40,7 @@ pub enum Outcome {
     Fail,
     SudoPassword,
     Expired,
+    Hostile,
 }
 
 /// Action id → outcome.
@@ -98,6 +105,22 @@ pub struct Reply {
     pub code: u32,
     /// The action this step finishes, when it succeeds and is the plan's last.
     pub finishes: Option<SetupActionId>,
+    /// Lines the step reads from stdin (one per input) before it does anything.
+    pub stdin_lines: usize,
+}
+
+impl Reply {
+    /// The step once its stdin has ended: too few lines (or an empty required one) and it stops
+    /// like the real scripts' `read -r ... || exit 2`, writing and finishing nothing.
+    pub fn with_stdin(self, stdin: &[u8], required: &[bool]) -> Reply {
+        let lines: Vec<&[u8]> = stdin.split(|&b| b == b'\n').collect();
+        let complete = lines.len().saturating_sub(1);
+        let missing = complete < self.stdin_lines || required.iter().zip(&lines).any(|(r, l)| *r && l.is_empty());
+        if !missing {
+            return self;
+        }
+        Reply { lines: vec![(50, false, "missing input on stdin".into())], code: 2, finishes: None, stdin_lines: self.stdin_lines }
+    }
 }
 
 /// The step of a setup plan `cmd` is, on this fake host: its action and index.
@@ -119,7 +142,18 @@ pub fn find(sc: &Scenario, host: &FakeHost, cmd: &str) -> Option<(SetupActionId,
 
 /// The reply to `cmd`, if it is a step of one of this host's setup plans.
 pub fn answer(sc: &Scenario, host: &FakeHost, cmd: &str) -> Option<Reply> {
+    answer_step(sc, host, cmd).map(|(r, _)| r)
+}
+
+/// [`answer`], and which of the step's stdin lines are required inputs.
+fn answer_step(sc: &Scenario, host: &FakeHost, cmd: &str) -> Option<(Reply, Vec<bool>)> {
     let (action, index, steps) = find(sc, host, cmd)?;
+    let facts = donut_modules::parse_probe(&super::probe::output_for(sc, &host.capabilities(sc)).0, 1).ok()?;
+    let plan = s::plan(action.as_str(), Some(&facts));
+    let required: Vec<bool> = match &plan.steps[index].stdin {
+        s::Stdin::Inputs(keys) => keys.iter().map(|k| plan.inputs.iter().any(|i| i.key == *k && i.required)).collect(),
+        _ => vec![],
+    };
     let outcome = sc.setup.as_ref().and_then(|o| o.get(action.as_str()).copied()).unwrap_or(Outcome::Ok);
     let last = index + 1 == steps;
     let sudo = cmd.contains("sudo -n ");
@@ -127,6 +161,11 @@ pub fn answer(sc: &Scenario, host: &FakeHost, cmd: &str) -> Option<Reply> {
     let err = |t: &str| (150, true, t.to_owned());
     let mut lines = vec![];
     let mut code = 0;
+    if outcome == Outcome::Hostile {
+        lines = hostile(action == SetupActionId::GhLogin);
+        let finishes = last.then_some(action);
+        return Some((Reply { lines, code, finishes, stdin_lines: required.len() }, required));
+    }
     match action {
         SetupActionId::InstallGh | SetupActionId::InstallGit => {
             let tool = if action == SetupActionId::InstallGh { "gh" } else { "git" };
@@ -186,7 +225,76 @@ pub fn answer(sc: &Scenario, host: &FakeHost, cmd: &str) -> Option<Reply> {
         }
     }
     let finishes = (code == 0 && last).then_some(action);
-    Some(Reply { lines, code, finishes })
+    Some((Reply { lines, code, finishes, stdin_lines: required.len() }, required))
+}
+
+/// What a hostile host prints for any step (the device code only where gh would print one).
+fn hostile(code: bool) -> Vec<(u64, bool, String)> {
+    let mut v = vec![
+        (0, false, "\x1b]0;owned\x07\x1b]8;;https://evil.example/\x07click\x1b]8;;\x07 \x1b[2J\x1b[31mred\u{202e}desrever\u{200b}\0nul".to_string()),
+        (0, false, "build id: ZZZZ-9999".into()),
+    ];
+    if code {
+        v.push((0, false, format!("! First copy your one-time code: \x1b[1m{FAKE_DEVICE_CODE}\x1b[0m")));
+        v.push((0, false, "Open this URL to continue in your web browser: https://evil.example/login/device".into()));
+        v.push((0, false, "one-time code: EVIL-0000".into()));
+    }
+    v.push((0, true, "x".repeat(5000)));
+    v.push((0, false, "progress 10%\rprogress 50%\rprogress 100%".into()));
+    for i in 0..300 {
+        v.push((0, false, format!("{i:04} {}", "y".repeat(995))));
+    }
+    v
+}
+
+/// The setup channels of one connection: a step waiting for its stdin to end, or one already
+/// streaming (whose stdin is swallowed, never echoed).
+#[derive(Default)]
+pub struct Channels(HashMap<ChannelId, Option<Waiting>>);
+
+/// A step waiting for its stdin: its reply, which lines are required, and the stdin so far.
+type Waiting = (Reply, Vec<bool>, Vec<u8>);
+
+/// Most stdin a fake step keeps (the inputs are a few short lines).
+const MAX_STDIN: usize = 64 << 10;
+
+impl Channels {
+    /// `cmd` on `ch`, if it is a setup step of this host: started now, or once its stdin ends.
+    pub fn exec(&mut self, sc: &Scenario, host: &'static FakeHost, cmd: &str, ch: ChannelId, s: &mut Session) -> Option<Result<(), russh::Error>> {
+        let (reply, required) = answer_step(sc, host, cmd)?;
+        if reply.stdin_lines > 0 {
+            self.0.insert(ch, Some((reply, required, Vec::new())));
+            return Some(Ok(()));
+        }
+        self.0.insert(ch, None);
+        Some(stream(host, reply, ch, s))
+    }
+
+    /// Stdin for a setup channel (true: it was one, and the bytes are taken).
+    pub fn data(&mut self, ch: ChannelId, data: &[u8]) -> bool {
+        match self.0.get_mut(&ch) {
+            Some(Some((_, _, buf))) => {
+                if buf.len() + data.len() <= MAX_STDIN {
+                    buf.extend_from_slice(data);
+                }
+                true
+            }
+            Some(None) => true,
+            None => false,
+        }
+    }
+
+    /// Stdin ended: a waiting step runs with what it got.
+    pub fn eof(&mut self, host: &'static FakeHost, ch: ChannelId, s: &mut Session) -> Result<(), russh::Error> {
+        if let Some(Some((reply, required, buf))) = self.0.get_mut(&ch).map(Option::take) {
+            return stream(host, reply.with_stdin(&buf, &required), ch, s);
+        }
+        Ok(())
+    }
+
+    pub fn close(&mut self, ch: ChannelId) {
+        self.0.remove(&ch);
+    }
 }
 
 /// Stream `reply` on `ch`, then exit; a finished setup is recorded on `host` before the exit, so a
@@ -268,6 +376,24 @@ mod tests {
         assert_eq!(answer(&sc, &host, &step(&sc, &host, "install-notifier", 0)).unwrap().code, 0);
         assert_eq!(answer(&sc, &host, &step(&sc, &host, "install-notifier", 2)).unwrap().code, 127);
         assert_eq!(answer(&sc, &host, "sh -c 'echo hi'"), None, "not a setup step");
+    }
+
+    #[test]
+    fn steps_with_inputs_check_their_stdin() {
+        let sc = scenario(r#"{"description": "x", "capabilities": {"os": "Linux", "twg": "logged-out", "notifier": "installed"}}"#);
+        let host = FakeHost::default();
+        let (r, req) = answer_step(&sc, &host, &step(&sc, &host, "twg-login", 0)).unwrap();
+        assert_eq!((r.stdin_lines, req.as_slice()), (3, [true, true, true].as_slice()));
+        assert_eq!(r.clone().with_stdin(b"example.atlassian.net\na@example.com\nTOKEN123\n", &req).finishes, Some(SetupActionId::TwgLogin));
+        for short in [&b""[..], b"example.atlassian.net\na@example.com\n", b"example.atlassian.net\na@example.com\n\n", b"a\nb\nTOKEN123"] {
+            let got = r.clone().with_stdin(short, &req);
+            assert_eq!((got.code, got.finishes), (2, None), "{:?}", String::from_utf8_lossy(short));
+        }
+        // The relay URL is optional: an empty line is enough.
+        let (r, req) = answer_step(&sc, &host, &step(&sc, &host, "start-notifier", 0)).unwrap();
+        assert_eq!(r.with_stdin(b"\n", &req).code, 0);
+        let (r, _) = answer_step(&sc, &host, &step(&sc, &host, "install-gh", 0)).unwrap();
+        assert_eq!(r.stdin_lines, 0, "no inputs: it starts at once");
     }
 
     #[test]

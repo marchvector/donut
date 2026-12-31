@@ -18,8 +18,9 @@ Host setup runs the probe's setup actions from the phone; the spec is in
     mode 600), and installing or starting the notifier (launchd / systemd user unit, relay mode).
   - The probe now counts `jira.env` as a twg login.
 - testsshd: `fakes/setup.rs` answers every step (scenario field `setup`: ok, fail, sudo-password,
-  expired). A finished setup changes later probes. The new `setup` scenario has `#linux`, `#mac`
-  and `#fail`.
+  expired, hostile) and checks a step's stdin. A finished setup changes later probes. The new
+  `setup` scenario has `#linux`, `#mac`, `#fail` and `#locked` (keychain locked, hostile output;
+  Rust tests only).
 - Apps: `Modules/Setup/` (iOS) and `modules/setup/` (Android) hold the list, the flow (exact
   commands, a confirm, a second confirm for sudo, streamed output, the device code, the result,
   the re-check) and `SetupRun`. `ModulesController.session` exposes the hub's SSH connection.
