@@ -34,7 +34,8 @@ const MAX_METHODS: usize = 64;
 ///   show-keychain-info` fails, which is what an SSH session sees until it's unlocked), or its
 ///   error names a locked keychain / unreachable secret service.
 /// - twg: present and logged in are looked up in a login shell (it lives under a node manager).
-///   Logged in means `twg auth profile list -o json` lists a profile.
+///   Logged in means `twg auth profile list -o json` lists a profile, or guided setup (#78) has
+///   written the Jira login file (`~/.config/donut/jira.env`).
 pub const PROBE_COMMAND: &str = r##"sh -c 'PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 lsh="${SHELL:-/bin/sh}"
 lp=$("$lsh" -lc "printf %s \"\$PATH\"" </dev/null 2>/dev/null | tr -d "\n" | head -c 4096)
@@ -77,7 +78,7 @@ else
 fi
 if "$lsh" -lc "command -v twg" </dev/null >/dev/null 2>&1; then
   echo "twg=yes"
-  if "$lsh" -lc "twg auth profile list -o json" </dev/null 2>/dev/null | head -c 65536 | grep -q "\"defaultName\""; then echo "twg_auth=ok"; else echo "twg_auth=logged-out"; fi
+  if [ -s "$HOME/.config/donut/jira.env" ] || "$lsh" -lc "twg auth profile list -o json" </dev/null 2>/dev/null | head -c 65536 | grep -q "\"defaultName\""; then echo "twg_auth=ok"; else echo "twg_auth=logged-out"; fi
 else
   echo "twg=no"
 fi

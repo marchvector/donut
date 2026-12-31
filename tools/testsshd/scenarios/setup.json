@@ -1,0 +1,81 @@
+{
+ "description": "Hosts for guided host setup (#78); start one with --scenario setup#linux (or #mac, #fail). Each setup step is answered by the fake in fakes/setup.rs, and a setup that finishes changes what the next probe reports. linux: an apt box without gh, twg logged out, the notifier installed but stopped; every step succeeds. mac: brew, gh installed but signed out (the device-code login), no notifier (install, then launchd); every step succeeds. fail: a dnf box with no git, gh signed out, twg logged out and the notifier stopped, where sudo wants a password, the device code expires, writing the Jira login fails and the notifier service won't start.",
+ "files": [
+  {
+   "path": "README.md",
+   "text": "# setup\n"
+  }
+ ],
+ "hc": {
+  "terminals": [
+   {
+    "address": "t1",
+    "name": "setup-dev",
+    "agent": true,
+    "cwd": "/home/setup/app",
+    "status": "idle"
+   }
+  ]
+ },
+ "hosts": {
+  "linux": {
+   "capabilities": {
+    "os": "Linux",
+    "package_manager": "apt-get",
+    "gh": "missing",
+    "twg": "logged-out",
+    "notifier": "installed"
+   },
+   "expect": {
+    "agents": 1,
+    "modules": {
+     "os": "Linux",
+     "ready": ["agents", "files", "changes", "setup"],
+     "unavailable": ["spaces", "tabs", "panes", "account", "work-github", "work-jira"],
+     "setup": {"work-github": "install-gh", "work-jira": "twg-login"}
+    }
+   }
+  },
+  "mac": {
+   "capabilities": {
+    "os": "Darwin",
+    "gh": "logged-out",
+    "notifier": "missing"
+   },
+   "expect": {
+    "agents": 1,
+    "modules": {
+     "os": "Darwin",
+     "ready": ["agents", "files", "changes", "setup"],
+     "unavailable": ["spaces", "tabs", "panes", "account", "work-github", "work-jira"],
+     "setup": {"work-github": "gh-login", "work-jira": "install-twg"}
+    }
+   }
+  },
+  "fail": {
+   "capabilities": {
+    "os": "Linux",
+    "package_manager": "dnf",
+    "git": false,
+    "gh": "logged-out",
+    "twg": "logged-out",
+    "notifier": "installed"
+   },
+   "setup": {
+    "install-git": "sudo-password",
+    "gh-login": "expired",
+    "twg-login": "fail",
+    "start-notifier": "fail"
+   },
+   "expect": {
+    "agents": 1,
+    "modules": {
+     "os": "Linux",
+     "ready": ["agents", "files", "setup"],
+     "unavailable": ["spaces", "tabs", "panes", "account", "changes", "work-github", "work-jira"],
+     "setup": {"changes": "install-git", "work-github": "gh-login", "work-jira": "twg-login"}
+    }
+   }
+  }
+ }
+}

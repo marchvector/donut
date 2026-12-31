@@ -865,6 +865,9 @@ impl server::Handler for Srv {
         if let Some(out) = donut_testsshd::fakes::herdr::exec(&cmd, &self.ctx.scenario) {
             return answer(ch, s, out);
         }
+        if let Some(r) = donut_testsshd::fakes::setup::answer(&self.ctx.scenario, donut_testsshd::fakes::setup::global(), &cmd) {
+            return donut_testsshd::fakes::setup::stream(donut_testsshd::fakes::setup::global(), r, ch, s);
+        }
         if cmd == donut_ffi::probe_command() {
             return answer(ch, s, donut_testsshd::fakes::probe::output(&self.ctx.scenario));
         }

@@ -188,8 +188,73 @@ action:
 | `install-notifier` | no notifier |
 | `start-notifier` | the notifier is installed but not running |
 
-There is no action for a missing herdr-app doc or for cswap. The actions themselves are slice 33;
-until then Set up opens the Host setup placeholder, naming the action.
+There is no action for a missing herdr-app doc or for cswap. Set up opens Host setup on that
+action (below).
+
+## Guided host setup (#78)
+
+Host setup (the `setup` module, and every Set up button) runs the setup actions from the phone.
+Plans live in Rust (`donut_modules::setup`), so both apps run the same commands:
+
+| Action | What runs on the host | Inputs |
+|---|---|---|
+| `install-gh`, `install-git` | the probe's package manager: `brew install`; or `sudo -n` with apt-get (update, then install), dnf, yum, pacman (`github-cli`) or apk (`github-cli`) | none |
+| `gh-login` | `gh auth login --hostname github.com --git-protocol https --web` (device code; `GH_BROWSER=true`, so nothing opens on the host) | none |
+| `twg-login` (Jira) | writes `~/.config/donut/jira.env` (`TWG_SITE`, `TWG_USER`, `TWG_TOKEN`) under umask 077, mode 600, swapped in whole | site, email, API token |
+| `install-notifier` | `cargo install --locked --root ~/.local --git <source> donut-notifier`, then the next two steps | notifier source (https git URL), relay URL |
+| `start-notifier` | relay mode's `~/.config/donut/notifier.toml` (an existing one, relay or direct, is kept), then a launchd agent (macOS, notifier/launchd's plist) or a systemd user unit (Linux), started and checked | relay URL (optional when a config exists) |
+
+Every other action (`install-hc`, `update-hc`, `unlock-keychain`, `install-twg`,
+`install-claude`) says what to do by hand. The Jira module loads `jira.env` (`set -a; .
+~/.config/donut/jira.env`) before it runs twg, and the probe counts the file as a twg login.
+
+The flow:
+
+1. Host setup lists each action the unavailable modules name once, with the modules waiting on it,
+   and then the notifier when it isn't running (`setupSuggestions`).
+2. The flow shows every step's **exact command** (what is sent, word for word) and its inputs.
+   The token is a secure field.
+3. Run checks the inputs in the core, then asks to confirm, showing the commands again.
+4. A plan with sudo asks a **second** time. sudo is only ever `sudo -n`. donut never asks for a
+   password or sends one. If sudo wants a password, the step fails, says so, and offers to copy the
+   command for the host's Shell.
+5. Steps run in order over the hub's SSH connection, and the run stops at the first one that
+   fails. Output streams in line by line. A device code is shown big, with Copy and Open GitHub,
+   which always opens `https://github.com/login/device`.
+6. Secret inputs are cleared when the run ends or the screen closes. Nothing is stored.
+7. The host is checked again, and the result says what is next.
+
+Setup is only offered on a **full-shell key**: a gate key (hc-gate) refuses `sh -c`, so its host
+never answers the probe, and with no facts a plan has no steps, only the explanation.
+
+**Security.**
+
+- Every command is a constant, or a constant chosen by an enumerated fact (the package manager,
+  the OS). Each is `sh -c '<script>'` with no single quote inside, and every one passes `sh -n`
+  (tests check both).
+- The app never sends a command. It names the action and a step index, and Rust rebuilds the step
+  from the same facts.
+- Inputs are validated strictly and never put into a command. They go on the step's stdin, one line
+  each, and are read with `read -r`:
+  - site: a hostname, `example` → `example.atlassian.net`;
+  - email: a small character set;
+  - token: `[A-Za-z0-9-_=+/.]`, at least 8 characters;
+  - URLs: `https://host[:port][/path]` with no query, quotes or `$`.
+- Output is untrusted:
+  - it is capped at 256 KiB a step and 1000 characters a line;
+  - terminal escapes, control, bidi and zero-width characters are stripped;
+  - a device code must be exactly `XXXX-XXXX` (capitals and digits) on a line about a code.
+- Each step has its own timeout (30 s for a config, 15 min for an install or the device code,
+  30 min for a cargo build) and can be stopped.
+
+**API** (Swift names): `setupPlan(action:facts:) -> SetupPlan { action, title, summary, inputs,
+steps: [SetupStepSpec { title, command, sudo, stdinInputs, deviceCode, timeoutMs }], unsupported,
+needsSudo }`, `setupCheckInputs(action:facts:inputs:) -> SetupInputValue?` (the bad key and why),
+`setupSuggestions(statuses:facts:)`, `SshSession.runSetupStep(action:facts:step:inputs:observer:)
+async throws -> SetupStepResult { ok, exitCode, timedOut, cancelled, sudoWantsPassword, deviceCode,
+truncated }`, and `SetupObserver { onOutput(lines:), onDeviceCode(code:url:), isCancelled() }`.
+`DEFAULT_RELAY_URL` and `DEFAULT_NOTIFIER_SOURCE` in `setup.rs` prefill the notifier's inputs once
+the relay is deployed and the notifier published. Both are unset today.
 
 ## The Work modules
 

@@ -9,6 +9,7 @@ pub mod github;
 pub mod herdr;
 pub mod jira;
 pub mod probe;
+pub mod setup;
 pub mod worktree;
 pub mod work;
 

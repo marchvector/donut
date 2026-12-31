@@ -5,6 +5,30 @@ its parent branch; main = the scaffold. Review as a chain, then collapse into on
 slice-15 store listings + screenshots (#57), slice-16 bundle id com.marchvector.donut (#58),
 slice-17 store decisions (#59), slice-18 hosted push relay (#60).
 
+## slice-33-guided-setup (#78, 2026-12-30)
+
+Host setup runs the probe's setup actions from the phone; the spec is in
+[MODULES.md](MODULES.md#guided-host-setup-78).
+
+- Core:
+  - `donut_modules::setup` holds the plans, input checks, suggestions and the output filter;
+  - `donut-ffi/src/setup.rs` adds `setupPlan`, `setupCheckInputs`, `setupSuggestions` and
+    `SshSession.runSetupStep` with a `SetupObserver`.
+  - Actions: install gh / git, gh device-code login, the Jira login (`~/.config/donut/jira.env`,
+    mode 600), and installing or starting the notifier (launchd / systemd user unit, relay mode).
+  - The probe now counts `jira.env` as a twg login.
+- testsshd: `fakes/setup.rs` answers every step (scenario field `setup`: ok, fail, sudo-password,
+  expired). A finished setup changes later probes. The new `setup` scenario has `#linux`, `#mac`
+  and `#fail`.
+- Apps: `Modules/Setup/` (iOS) and `modules/setup/` (Android) hold the list, the flow (exact
+  commands, a confirm, a second confirm for sudo, streamed output, the device code, the result,
+  the re-check) and `SetupRun`. `ModulesController.session` exposes the hub's SSH connection.
+- **Not run (no devices):** `SetupUITests` on both apps only type-check and compile.
+- **Open:**
+  - set `DEFAULT_RELAY_URL` once the relay is deployed, and `DEFAULT_NOTIFIER_SOURCE` once the
+    notifier is published;
+  - the Jira module (its own slice) must load `jira.env`.
+
 ## slice-32-work-jira (#77, 2026-12-30)
 
 The Jira module, on top of slice 31. It is read-only. The spec is in [MODULES.md](MODULES.md#the-work-modules).

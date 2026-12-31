@@ -47,10 +47,10 @@ iPhone simulator, `mosh-server` and `xcodegen`.
 | Stored state on the Mac (#26) | `scripts/swift-state-tests.sh` | <1 min |
 | App and UI tests type-check | `scripts/ios-typecheck.sh` | ~1 min |
 | UI, `default` scenario with the standard fleet (lifecycle, accessibility, network, push, features) | `scripts/ios-ui-tests.sh UDID --fleet` | ~25 min |
-| UI, every other scenario (each runs only its `testIn<Scenario>…` tests and screenshots) | `DONUT_SCENARIOS="empty big-org needs-you live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout modules#full modules#bare modules#locked modules#hostile modules#partial herdr-plus account#ready account#none account#hostile account#switch-fails account#broken changes work#ready work#relocked work#hostile" scripts/ios-ui-tests.sh UDID` | ~25 min |
+| UI, every other scenario (each runs only its `testIn<Scenario>…` tests and screenshots) | `DONUT_SCENARIOS="empty big-org needs-you live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout modules#full modules#bare modules#locked modules#hostile modules#partial herdr-plus account#ready account#none account#hostile account#switch-fails account#broken changes work#ready work#relocked work#hostile setup#linux setup#mac setup#fail" scripts/ios-ui-tests.sh UDID` | ~25 min |
 | UI on the small and large ends (iPhone SE, iPad; the script creates them when missing and shuts down only what it booted) | `scripts/ios-ui-tests.sh UDID --sizes` | ~60 min |
 | Screenshot goldens (6 scenarios × 8 screens × 4 variants) | `DONUT_SCENARIOS="default empty big-org needs-you hostile multi-host#gamma" scripts/ios-ui-tests.sh UDID --snapshots` (compare), `scripts/update-goldens.sh UDID` (record) | ~60 min |
-| Android UI, every scenario with the fleet (needs a booted emulator; `ANDROID_NDK_HOME` for the core; `soak` runs its 60 s CI-short mode) | `DONUT_SCENARIOS="default empty needs-you big-org live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout modules#full modules#bare modules#locked modules#hostile modules#partial herdr-plus account#ready account#none account#hostile account#switch-fails account#broken changes work#ready work#relocked work#hostile" scripts/android-ui-tests.sh --serial emulator-5554 --fleet` | ~25 min |
+| Android UI, every scenario with the fleet (needs a booted emulator; `ANDROID_NDK_HOME` for the core; `soak` runs its 60 s CI-short mode) | `DONUT_SCENARIOS="default empty needs-you big-org live multi-host#alpha multi-host#beta multi-host#gamma hostile repos older-hc newer-hc future-hc restart removed scale soak chaos-lossy chaos-blackout modules#full modules#bare modules#locked modules#hostile modules#partial herdr-plus account#ready account#none account#hostile account#switch-fails account#broken changes work#ready work#relocked work#hostile setup#linux setup#mac setup#fail" scripts/android-ui-tests.sh --serial emulator-5554 --fleet` | ~25 min |
 | Android screenshot goldens (6 scenarios × 8 screens × 4 variants) | `scripts/android-ui-tests.sh --serial emulator-5554 --snapshots` (compare), `scripts/android-update-goldens.sh --serial emulator-5554` (record) | ~60 min |
 | Android snapshot diff and other JVM unit tests (no device) | `(cd android && ./gradlew testDebugUnitTest)` | <1 min |
 | Nightly, short mode | `scripts/soak.sh --core --smoke`, `scripts/ios-ui-tests.sh UDID --nightly --only testNightlyBackgroundTenMinutes` (`TEST_RUNNER_DONUT_NIGHTLY_BACKGROUND_SECONDS=60` shortens it), `scripts/ios-monkey.sh UDID --minutes 2`, `scripts/android-monkey.sh --minutes 2`, `scripts/fuzz.sh --seconds 30` | ~15 min |
@@ -183,6 +183,12 @@ What it serves:
   `sprint`, `project in (…)`, never a done one) and its `text ~ "…"`, a page at a time; `get`
   returns one issue. Anything that isn't one of the app's reads is refused. twg's state follows
   `capabilities.twg`, or `work.jira.state`; `upgrade` reports a version below its minimum.
+- **guided host setup** (#78): each step of the app's setup plans (`donut_modules::setup::plan`,
+  rebuilt from what the fake probe says) is answered by `tools/testsshd/src/fakes/setup.rs` as the
+  scenario's `setup` asks, streaming a few lines the way apt, gh or launchd would (gh's device code
+  inside bold escapes, a bidi override in an error). Nothing is run. A setup whose last step
+  succeeds changes what later probes on that testsshd report (gh installed, then signed in; twg
+  signed in; the notifier running), so the app's re-check sees it.
 - **SFTP** of the sandbox, and `ssh -L` to `localhost` / `127.0.0.1` only.
 
 Fakes of host programs live one file each in `tools/testsshd/src/fakes/` and are answered with
@@ -263,6 +269,11 @@ and evaluators over it.
       "noise": "Last login: …",  // what a login shell prints before the JSON
       "state": "logged-out", "upgrade": true, "raw": "…"
     }
+  },
+  "setup": {                     // how the fake guided setup's steps end (#78); default ok for every action
+    "install-gh": "sudo-password", // ok | fail (the last step fails) | sudo-password (sudo wants one; donut never sends it)
+    "gh-login": "expired",         // …| expired (gh-login only: the code is shown, then expires)
+    "twg-login": "fail", "start-notifier": "fail"   // also install-git, install-notifier
   },
   "expect": { },                 // facts the tests check, see below
   "hosts": { "alpha": { "hc": { } } }      // multi-host: each host's keys replace the top-level ones
