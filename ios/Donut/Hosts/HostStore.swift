@@ -17,8 +17,13 @@ struct Host: Codable, Identifiable, Hashable {
     var useMosh: Bool = true
     /// hc's core id, learned on connect; push notifications name the host by it.
     var coreId: String?
+    /// The host's module settings (#71): `HostModules.settingsJson()`. Absent for a host saved
+    /// before modules existed, which reads as the defaults.
+    var modules: String?
+    /// The capability probe's last facts, cached with their time: `HostModules.factsJson()`.
+    var facts: String?
 
-    enum CodingKeys: String, CodingKey { case id, name, host, port, user, home, pin, startCommand, useMosh, coreId }
+    enum CodingKeys: String, CodingKey { case id, name, host, port, user, home, pin, startCommand, useMosh, coreId, modules, facts }
 
     init(id: UUID = UUID(), name: String, host: String, port: UInt16 = 22, user: String, home: String? = nil,
          pin: String? = nil, startCommand: String? = nil, useMosh: Bool = true) {
@@ -38,6 +43,8 @@ struct Host: Codable, Identifiable, Hashable {
         startCommand = try c.decodeIfPresent(String.self, forKey: .startCommand)
         useMosh = try c.decodeIfPresent(Bool.self, forKey: .useMosh) ?? true
         coreId = try c.decodeIfPresent(String.self, forKey: .coreId)
+        modules = try? c.decodeIfPresent(String.self, forKey: .modules)
+        facts = try? c.decodeIfPresent(String.self, forKey: .facts)
     }
 
     var target: HostTarget { HostTarget(host: host, port: port, user: user, hostKeyPin: pin) }
@@ -87,6 +94,18 @@ final class HostStore {
         guard !core.isEmpty, core.count <= 128, let i = hosts.firstIndex(where: { $0.id == id }), hosts[i].coreId != core,
               !hosts.contains(where: { $0.id != id && $0.coreId == core }) else { return }
         hosts[i].coreId = core
+    }
+
+    /// Keep a host's module settings (#71). Bounded: a blob past 64 KiB is the core's to refuse.
+    func setModules(_ json: String, for id: UUID) {
+        guard json.utf8.count <= 64 << 10, let i = hosts.firstIndex(where: { $0.id == id }), hosts[i].modules != json else { return }
+        hosts[i].modules = json
+    }
+
+    /// Cache a host's probe facts (#71).
+    func setFacts(_ json: String?, for id: UUID) {
+        guard (json?.utf8.count ?? 0) <= 64 << 10, let i = hosts.firstIndex(where: { $0.id == id }), hosts[i].facts != json else { return }
+        hosts[i].facts = json
     }
 
     private func save() {

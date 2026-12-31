@@ -66,6 +66,32 @@ do {
     check(h.count == 2 && h[0].coreId == "core-7f3a", "a save with keys from a later version still loads")
 }
 
+do {
+    // Modules (#71): a host saved before modules has none (the core reads that as the defaults);
+    // its settings and probe facts are kept, survive a relaunch, and a wrong-typed value doesn't
+    // lose the host.
+    let (d, cleanup) = scratchDefaults("hosts-modules")
+    defer { cleanup() }
+    d.set(try! Data(contentsOf: fixtures.appendingPathComponent("hosts-af0ace1.json")), forKey: HostStore.key)
+    let store = HostStore(defaults: d)
+    check(store.hosts.allSatisfy { $0.modules == nil && $0.facts == nil }, "older saves have no module settings or facts")
+    let m = HostModules(settingsJson: store.hosts[0].modules, factsJson: store.hosts[0].facts)
+    check(m.order().count == moduleRegistry().count && m.probeDue(nowMs: 1), "no settings: every module, defaults, a probe due")
+    m.setEnabled(id: "work-jira", enabled: false)
+    store.setModules(m.settingsJson(), for: a)
+    store.setFacts("{\"probed_at_ms\":5,\"complete\":true,\"git\":true}", for: a)
+    store.setModules(String(repeating: "x", count: 70_000), for: b)
+    let again = HostStore(defaults: d).hosts
+    let back = HostModules(settingsJson: again[0].modules, factsJson: again[0].facts)
+    check(back.status(id: "work-jira")?.state == .off && back.facts()?.git == true, "module settings and facts survive a relaunch")
+    check(again[1].modules == nil, "an oversized settings blob isn't kept")
+    var arr = try! JSONSerialization.jsonObject(with: d.data(forKey: HostStore.key)!) as! [[String: Any]]
+    arr[0]["modules"] = 42
+    d.set(try! JSONSerialization.data(withJSONObject: arr), forKey: HostStore.key)
+    let typed = HostStore(defaults: d).hosts
+    check(typed.count == 2 && typed[0].modules == nil && typed[0].facts != nil, "a non-string modules value is dropped, not the host")
+}
+
 // MARK: push taps (the notifier's payload: {"donut": {"route": <host id>, "address": …}})
 
 func tap(_ route: Any, _ address: Any) -> [AnyHashable: Any] {

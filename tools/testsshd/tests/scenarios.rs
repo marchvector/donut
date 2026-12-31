@@ -58,7 +58,7 @@ fn exp<'a>(sc: &'a Scenario, k: &str) -> Option<&'a Value> {
 /// key is a typo or an unchecked promise, and fails.
 const CHECKED_KEYS: &[&str] = &[
     "hc", "agents", "blocked", "terminals", "churn_events", "host", "handshake", "one_tap", "no_one_tap", "lasting",
-    "user_layouts", "repos", "dirty",
+    "user_layouts", "repos", "dirty", "modules",
     "blocked_at_ms", "gaps_at_ms", "restart_at_ms", "removed_at_ms", "finished_at_ms", "finished",
 ];
 /// Read by `scale_and_restart_scenarios_hold_what_they_promise`.
@@ -81,6 +81,8 @@ fn check(spec: &str) {
     }
     assert!(!keys.is_empty(), "{name}: a scenario promises something (expect is empty)");
 
+    // The fake capability probe puts the modules where the scenario says (#71).
+    donut_testsshd::fakes::probe::check_expect(&sc).unwrap_or_else(|e| panic!("{name}: {e}"));
     // hc: the table, blocked agents, and the one-tap prompt parser over every screen.
     if let Some(n) = exp(&sc, "hc") {
         assert_eq!(sc.hc.is_some(), n.as_bool().unwrap(), "{name}: hc");

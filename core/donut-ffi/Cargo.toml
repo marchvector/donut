@@ -16,6 +16,7 @@ donut-ssh = { path = "../donut-ssh" }
 donut-mosh = { path = "../donut-mosh" }
 donut-sftp = { path = "../donut-sftp" }
 donut-layout = { path = "../donut-layout" }
+donut-modules = { path = "../donut-modules" }
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "net"] }
 thiserror.workspace = true
 serde_json.workspace = true

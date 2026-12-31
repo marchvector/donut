@@ -31,6 +31,12 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
     val hcHub: HcHub? get() = hub
     private val main = Handler(Looper.getMainLooper())
 
+    /**
+     * Every new SSH connection under the feed (the modules' capability probe runs on it, #71).
+     * Called before hc is tried, so a host without hc is still probed.
+     */
+    var onConnected: ((SshSession) -> Unit)? = null
+
     private var started = false
     private var reconnecting = false
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
@@ -42,6 +48,7 @@ class HubController(private var host: Host, private val onPin: (String) -> Unit)
         try {
             val s = SshSession.connect(host.target, KeystoreSigner.loadOrCreate())
             ssh = s
+            onConnected?.invoke(s)
             try {
                 hub = s.openHub(object : HubObserver {
                     override fun onAgentsChanged() { main.post { agents = hub?.agents() ?: emptyList() } }

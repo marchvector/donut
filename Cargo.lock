@@ -862,6 +862,7 @@ version = "0.1.0"
 dependencies = [
  "donut-hc",
  "donut-layout",
+ "donut-modules",
  "donut-mosh",
  "donut-sftp",
  "donut-ssh",
@@ -903,6 +904,14 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "donut-modules"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -983,6 +992,7 @@ dependencies = [
  "donut-ffi",
  "donut-hc",
  "donut-layout",
+ "donut-modules",
  "donut-mosh",
  "donut-sftp",
  "donut-ssh",

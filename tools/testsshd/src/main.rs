@@ -698,6 +698,14 @@ fn fake_attach(ctx: Arc<Ctx>, address: &str, ch: ChannelId, s: &mut Session) -> 
     }
 }
 
+/// A fake program's whole answer (fakes/): its stdout and exit status, then the channel ends.
+fn answer(ch: ChannelId, s: &mut Session, (out, code): (Vec<u8>, u32)) -> Result<(), russh::Error> {
+    s.data(ch, out)?;
+    s.exit_status_request(ch, code)?;
+    s.eof(ch)?;
+    s.close(ch)
+}
+
 /// Like a shell that lacks the program: stderr, exit 127.
 fn missing_command(ch: ChannelId, s: &mut Session, what: &str) -> Result<(), russh::Error> {
     s.extended_data(ch, 1, format!("sh: {what}: command not found\n").into_bytes())?;
@@ -846,6 +854,9 @@ impl server::Handler for Srv {
             self.fake_hc.insert(ch, Vec::new());
             self.hc.lock().unwrap().channels.push(ch);
             return Ok(());
+        }
+        if cmd == donut_ffi::probe_command() {
+            return answer(ch, s, donut_testsshd::fakes::probe::output(&self.ctx.scenario));
         }
         if cmd == donut_layout::GIT_ROOTS_COMMAND {
             self.fake_git.insert(ch, (Vec::new(), 0));

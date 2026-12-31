@@ -9,14 +9,28 @@ import Observation
 final class HostConnections {
     private var hubs: [UUID: HubController] = [:]
     private var files: [UUID: FilesController] = [:]
+    /// Each host's modules (#71). Not observed: the shell asks for one while it draws.
+    @ObservationIgnored private var modules: [UUID: ModulesController] = [:]
 
     func hub(for host: Host, store: HostStore) -> HubController {
         if let h = hubs[host.id] { return h }
         let id = host.id
         let h = HubController(host: host, onPin: { [store] in store.setPin($0, for: id) },
                               onCore: { [store] in store.setCoreId($0, for: id) })
+        // Every connection the feed makes is probed for the host's modules (#71).
+        h.onConnected = { [weak self, store] ssh in
+            MainActor.assumeIsolated { self?.modules(for: host, store: store).connected(ssh) }
+        }
         hubs[host.id] = h
         return h
+    }
+
+    /// A host's modules: its settings, the probe's facts and what each module can do (#71).
+    func modules(for host: Host, store: HostStore) -> ModulesController {
+        if let m = modules[host.id] { return m }
+        let m = ModulesController(host: host, store: store)
+        modules[host.id] = m
+        return m
     }
 
     /// The hub already open for a host (the palette lists its agents), without opening one.
@@ -38,6 +52,10 @@ final class HostConnections {
         for (id, f) in files where !ids.contains(id) {
             files[id] = nil
             Task { await f.stop() }
+        }
+        for (id, m) in modules where !ids.contains(id) {
+            modules[id] = nil
+            m.stop()
         }
     }
 

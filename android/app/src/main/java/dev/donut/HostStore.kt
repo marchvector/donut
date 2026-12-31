@@ -20,6 +20,13 @@ data class Host(
     val startCommand: String? = null,
     /** Prefer mosh (roams, survives sleep); falls back to SSH when the host has no mosh-server. */
     val useMosh: Boolean = true,
+    /**
+     * The host's module settings (#71): `HostModules.settingsJson()`. Null for a host saved before
+     * modules existed, which reads as the defaults.
+     */
+    val modules: String? = null,
+    /** The capability probe's last facts, cached with their time: `HostModules.factsJson()`. */
+    val facts: String? = null,
 ) {
     val target get() = HostTarget(host, port.toUShort(), user, pin)
     val subtitle get() = "$user@$host" + if (port == 22) "" else ":$port"
@@ -28,6 +35,7 @@ data class Host(
         put("id", id); put("name", name); put("host", host); put("port", port); put("user", user)
         home?.let { put("home", it) }; pin?.let { put("pin", it) }; startCommand?.let { put("startCommand", it) }
         put("useMosh", useMosh)
+        modules?.let { put("modules", it) }; facts?.let { put("facts", it) }
     }
 
     companion object {
@@ -36,6 +44,7 @@ data class Host(
             port = o.optInt("port", 22), user = o.getString("user"),
             home = o.str("home"), pin = o.str("pin"), startCommand = o.str("startCommand"),
             useMosh = o.optBoolean("useMosh", true),
+            modules = o.opt("modules") as? String, facts = o.opt("facts") as? String,
         )
     }
 }
@@ -69,6 +78,18 @@ class HostStore(context: Context, seed: List<Host>? = null) {
     fun setPin(id: String, pin: String) {
         val i = hosts.indexOfFirst { it.id == id }
         if (i >= 0) { hosts[i] = hosts[i].copy(pin = pin); save() }
+    }
+
+    /** Keep a host's module settings (#71); a blob past 64 KiB is the core's to refuse. */
+    fun setModules(id: String, json: String) {
+        val i = hosts.indexOfFirst { it.id == id }
+        if (i >= 0 && json.length <= 64 * 1024 && hosts[i].modules != json) { hosts[i] = hosts[i].copy(modules = json); save() }
+    }
+
+    /** Cache a host's probe facts (#71). */
+    fun setFacts(id: String, json: String?) {
+        val i = hosts.indexOfFirst { it.id == id }
+        if (i >= 0 && (json?.length ?: 0) <= 64 * 1024 && hosts[i].facts != json) { hosts[i] = hosts[i].copy(facts = json); save() }
     }
 
     private fun save() {

@@ -68,6 +68,9 @@ struct Raw {
     git: BTreeMap<String, String>,
     #[serde(default)]
     mosh: MoshSpec,
+    /// What the fake capability probe reports (#71, fakes/probe.rs).
+    #[serde(default)]
+    capabilities: Option<crate::fakes::probe::Capabilities>,
     /// Facts tests may check (free-form; see docs/TESTING.md).
     #[serde(default)]
     expect: Value,
@@ -274,6 +277,8 @@ pub struct Scenario {
     /// Fake git roots: a dir prefix (outside the sandbox) → its branch.
     pub git: BTreeMap<String, String>,
     pub mosh: MoshSpec,
+    /// The fake capability probe's answer (None: derived from the scenario, fakes/probe.rs).
+    pub capabilities: Option<crate::fakes::probe::Capabilities>,
     /// What the scenario promises a client sees (counts, names); free-form, read by tests.
     pub expect: Value,
 }
@@ -699,7 +704,11 @@ fn build(name: &str, raw: Raw) -> Result<Scenario, Error> {
             return err(format!("{name}.git: {k:?} must be an absolute dir"));
         }
     }
-    Ok(Scenario { name: name.to_owned(), description: raw.description, fresh: raw.fresh, hc, files: raw.files, repos: raw.repos, git: raw.git, mosh: raw.mosh, expect: raw.expect })
+    if let Some(c) = &raw.capabilities {
+        c.validate(&format!("{name}.capabilities")).map_err(Error)?;
+    }
+    Ok(Scenario { name: name.to_owned(), description: raw.description, fresh: raw.fresh, hc, files: raw.files, repos: raw.repos, git: raw.git, mosh: raw.mosh,
+        capabilities: raw.capabilities, expect: raw.expect })
 }
 
 // ------------------------------------------------------------------ materialise
