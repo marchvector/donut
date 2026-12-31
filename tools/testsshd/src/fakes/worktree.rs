@@ -50,6 +50,9 @@ pub fn answer(root: &Path, input: &[u8]) -> Vec<u8> {
         .arg(donut_ffi::worktree_command())
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_NOSYSTEM", "1")
+        // git never looks above the sandbox for a repo: a plain folder in it is "not a repo"
+        // even when the temp dir sits inside a checkout (whose files it would otherwise list).
+        .env("GIT_CEILING_DIRECTORIES", root.parent().unwrap_or(root))
         .env("GIT_AUTHOR_NAME", "donut test")
         .env("GIT_AUTHOR_EMAIL", "test@example.invalid")
         .env("GIT_COMMITTER_NAME", "donut test")

@@ -816,6 +816,17 @@ mod tests {
             assert_eq!((n.added, n.status), (1, crate::diff::DiffStatus::Added), "an untracked file is all new: {n:?}");
 
             let message = clean_message("feat: it's \"done\" $(touch pwned) `touch pwned2`\n\nbody").unwrap();
+            // The repo's own hook refuses: a failure with git's (hook's) words, escapes stripped.
+            let hook = dir.join(".git/hooks/pre-commit");
+            std::fs::write(&hook, "#!/bin/sh\nprintf 'lint \\033[31mfailed\\n'\nexit 1\n").unwrap();
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+            }
+            let refused = parse_commit(&script(&input("commit", &root, &[&message]), &base));
+            assert!(!refused.ok && refused.hash.is_none(), "{refused:?}");
+            assert_eq!(refused.output, "lint [31mfailed", "the hook's words, without the escape");
+            std::fs::remove_file(&hook).unwrap();
             let c = parse_commit(&script(&input("commit", &root, &[&message]), &base));
             assert!(c.ok, "{c:?}");
             assert!(c.hash.as_deref().is_some_and(|h| h.len() >= 4));
