@@ -86,12 +86,14 @@ struct DiffView: View {
                 if let error { Text(error).font(.footnote).foregroundStyle(Theme.dim).padding() }
                 if let diff {
                     header(diff)
-                    ForEach(Array(diff.hunks.enumerated()), id: \.offset) { _, h in
+                    // Ids carry the hunk: a LazyVStack flattens nested ForEachs, and a line offset
+                    // repeated in a later hunk drew as a blank line.
+                    ForEach(Array(diff.hunks.enumerated()), id: \.offset) { hi, h in
                         Text(h.header).font(Theme.monoSmall).foregroundStyle(.cyan)
                             .padding(.horizontal, 8).padding(.vertical, 4)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(Color.cyan.opacity(0.08))
-                        ForEach(Array(h.lines.enumerated()), id: \.offset) { _, l in DiffLineView(line: l) }
+                        ForEach(Array(h.lines.enumerated()).map { ("\(hi).\($0.offset)", $0.element) }, id: \.0) { _, l in DiffLineView(line: l) }
                     }
                 } else if error == nil {
                     ProgressView().padding()
