@@ -34,10 +34,10 @@ extension DonutUITests {
         let run = app.buttons["setup.run"]
         XCTAssertTrue(reveal(run), "no Run", file: file, line: line)
         run.tap()
-        let confirm = app.alerts.buttons["Run"]
+        let confirm = app.alerts.buttons["Run"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "no confirmation before running", file: file, line: line)
         confirm.tap()
-        let again = app.alerts.buttons["Run with sudo"]
+        let again = app.alerts.buttons["Run with sudo"].firstMatch
         if sudo {
             XCTAssertTrue(again.waitForExistence(timeout: 5), "sudo wasn't confirmed a second time", file: file, line: line)
             again.tap()
