@@ -250,6 +250,16 @@ fn nested_spaces_fold_and_git_follows_represent() {
     let web = v.spaces.iter().find(|s| s.id == "sp-web").unwrap();
     assert_eq!((web.kids, web.folded), (1, true));
     assert!(!v.spaces.iter().any(|s| s.id == "sp-docs"), "folded away");
+    // A selected space folded away: the folded space above it stands in, so Tabs and Panes have a
+    // drawn space to show.
+    prefs.select_space("sp-docs");
+    let v = f.view(Settings::default(), &mut prefs);
+    assert_eq!((v.active_space.as_deref(), v.active_tab.as_deref()), (Some("sp-web"), Some("tb-web")));
+    assert!(v.spaces.iter().any(|s| s.id == "sp-web" && s.active));
+    prefs.toggle_space_fold("sp-web");
+    let v = f.view(Settings::default(), &mut prefs);
+    assert_eq!(v.active_space.as_deref(), Some("sp-docs"), "unfolded: the choice is back");
+    prefs.toggle_space_fold("sp-web");
     // A chosen tab (represent) moves the space's folder, so its git.
     f.nest.get_mut("").unwrap().represent.insert("sp-api".into(), "tb-tests".into());
     f.terminals.get_mut("t4").unwrap().cwd = Some("/src/api/tests".into());
@@ -290,4 +300,15 @@ fn an_empty_world_is_fine() {
     let w = World { docs: &[], terminals: &terminals, git: &git, nest: &nest, core_id: "" };
     let (v, _) = build(&w, Settings::default(), &mut Prefs::default(), true);
     assert!(v.spaces.is_empty() && v.agents.groups.is_empty() && v.active_space.is_none());
+}
+
+#[test]
+fn hc_error_reads_as_needs_you() {
+    let t = term(agent("t1", "error", 1));
+    assert_eq!(terminal_status(&t), Some(Status::Blocked));
+    let t = term(agent("t1", "thinking", 1));
+    assert_eq!(terminal_status(&t), Some(Status::Idle), "an unknown word: idle");
+    let mut v = agent("t1", "working", 1);
+    v["state"] = json!("finished");
+    assert_eq!(terminal_status(&term(v)), None, "not live: no status");
 }

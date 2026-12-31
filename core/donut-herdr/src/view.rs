@@ -545,8 +545,25 @@ pub fn build(w: &World, settings: Settings, prefs: &mut Prefs, complete: bool) -
     }
 
     // Selection (phone-local): the chosen space, its chosen tab and that tab's chosen pane, else
-    // the first of each.
-    let active_space = prefs.space.clone().filter(|s| ids.contains(s)).or_else(|| ids.first().cloned());
+    // the first of each. A chosen space folded away under another is shown by the outermost
+    // folded space above it, so Tabs and Panes never point at a space the list doesn't draw.
+    let parents = nest_parents(&spaces, w);
+    let active_space = prefs
+        .space
+        .as_ref()
+        .and_then(|s| ids.iter().position(|x| x == s))
+        .map(|i| {
+            let mut shown = i;
+            let mut at = i;
+            while let Some(&p) = parents.get(&at) {
+                if prefs.space_folds.contains(&ids[p]) {
+                    shown = p;
+                }
+                at = p;
+            }
+            ids[shown].clone()
+        })
+        .or_else(|| ids.first().cloned());
 
     let mut rows: Vec<SpaceRow> = Vec::new();
     for (si, s) in spaces.iter().enumerate() {
@@ -648,7 +665,7 @@ pub fn build(w: &World, settings: Settings, prefs: &mut Prefs, complete: bool) -
     };
 
     let agents = agents_view(w, &rows, &places, settings, prefs);
-    let ordered = nest_spaces(rows, w, prefs);
+    let ordered = nest_spaces(rows, &parents, prefs);
     let view = View {
         spaces: ordered,
         agents,
@@ -663,17 +680,17 @@ pub fn build(w: &World, settings: Settings, prefs: &mut Prefs, complete: bool) -
     (view, changed)
 }
 
-/// Spaces nested by ~/.herdr-nest.json (same machine only, no loops) under their parent, in the
-/// layout's order; the descendants of a folded space left out.
-fn nest_spaces(rows: Vec<SpaceRow>, w: &World, prefs: &Prefs) -> Vec<SpaceRow> {
-    let index: HashMap<String, usize> = rows.iter().enumerate().map(|(i, r)| (r.id.clone(), i)).collect();
+/// Space nesting from ~/.herdr-nest.json: child index → parent index (same machine only, links in
+/// loops dropped).
+fn nest_parents(spaces: &[&Space], w: &World) -> HashMap<usize, usize> {
+    let index: HashMap<&str, usize> = spaces.iter().enumerate().map(|(i, s)| (s.id.as_str(), i)).collect();
     let mut parent: HashMap<usize, usize> = HashMap::new();
-    for (i, r) in rows.iter().enumerate() {
-        let machine = r.machine.clone().unwrap_or_default();
-        let Some(p) = w.nest.get(&machine).and_then(|n| n.spaces.get(bare(&r.id))) else { continue };
-        let pid = on(r.machine.as_deref(), p);
-        if let Some(&pi) = index.get(&pid) {
-            if pi != i && rows[pi].machine == r.machine {
+    for (i, s) in spaces.iter().enumerate() {
+        let machine = s.machine.clone().unwrap_or_default();
+        let Some(p) = w.nest.get(&machine).and_then(|n| n.spaces.get(bare(&s.id))) else { continue };
+        let pid = on(s.machine.as_deref(), p);
+        if let Some(&pi) = index.get(pid.as_str()) {
+            if pi != i && spaces[pi].machine == s.machine {
                 parent.insert(i, pi);
             }
         }
@@ -697,8 +714,14 @@ fn nest_spaces(rows: Vec<SpaceRow>, w: &World, prefs: &Prefs) -> Vec<SpaceRow> {
     for i in looped {
         parent.remove(&i);
     }
+    parent
+}
+
+/// Spaces nested under their parent ([`nest_parents`]), in the layout's order; the descendants of
+/// a folded space left out.
+fn nest_spaces(rows: Vec<SpaceRow>, parent: &HashMap<usize, usize>, prefs: &Prefs) -> Vec<SpaceRow> {
     let mut children: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-    for (&c, &p) in &parent {
+    for (&c, &p) in parent {
         children.entry(p).or_default().push(c);
     }
     children.values_mut().for_each(|v| v.sort());
