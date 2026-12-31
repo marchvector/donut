@@ -36,9 +36,11 @@ private struct HerdrAgentsList: View {
                         .padding(.horizontal).padding(.top, 14).padding(.bottom, 4)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("agents.group.\(g.title)")
-                    // By position: one agent can be listed twice in a group (pinned, and nested
-                    // under a pinned agent), and duplicate ids confuse SwiftUI's diffing.
-                    ForEach(Array(g.entries.enumerated()), id: \.offset) { _, a in
+                    // By group and position: one agent can be listed twice in a group (pinned, and
+                    // nested under a pinned agent), and duplicate ids confuse SwiftUI's diffing. The
+                    // group is part of the id because a LazyVStack flattens nested ForEachs: a bare
+                    // offset repeats across groups, and the repeats drew as blank rows.
+                    ForEach(Array(g.entries.enumerated()).map { ("\(g.id)#\($0.offset)", $0.element) }, id: \.0) { _, a in
                         AgentLine(ctx: ctx, agent: a, controller: c)
                     }
                 }
