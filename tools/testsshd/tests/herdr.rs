@@ -155,6 +155,11 @@ async fn a_new_tab_is_adopted_into_the_space_live() {
     let v = until(&l.feed, &prefs, &s, "the adopted tab", |v| v.strip.iter().any(|t| t.id == new.tab_id && !t.pending && t.active)).await;
     assert_eq!(v.active_tab.as_deref(), Some(new.tab_id.as_str()));
     assert_eq!(v.panes[0].terminal.as_deref(), Some(new.started.address.as_str()));
+    // A shell tab reads as its shell (what the apps' New tab shows).
+    let sh = l.feed.new_tab("sp-api".into(), false, String::new()).await.expect("a shell");
+    prefs.select_tab("sp-api".into(), sh.tab_id.clone());
+    let v = until(&l.feed, &prefs, &s, "the shell tab", |v| v.strip.iter().any(|t| t.id == sh.tab_id && !t.pending)).await;
+    assert_eq!(v.strip.iter().find(|t| t.id == sh.tab_id).unwrap().label, "zsh");
     // A shell tab on another machine.
     let shell = l.feed.new_tab("lab/sp-gpu".into(), false, String::new()).await.expect("a shell on lab");
     assert!(shell.tab_id.starts_with("lab/tb") && shell.started.address.starts_with("lab/t"), "{shell:?}");
