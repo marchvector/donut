@@ -8,6 +8,7 @@
 //!
 //! Sans IO: donut-ffi runs the probe over SSH and exports all of this. See docs/MODULES.md.
 
+pub mod account;
 pub mod probe;
 pub mod registry;
 pub mod settings;

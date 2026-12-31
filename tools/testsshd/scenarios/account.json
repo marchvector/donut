@@ -1,0 +1,403 @@
+{
+ "description": "Hosts for the Account module (#74); start one with --scenario account#ready (or #none, #hostile, #switch-fails). ready: cswap with three accounts (the default #2 near its limits, #1 with room, #3 needing a new sign-in, shown from its last good reading), a Claude session on the default in t1 and one pinned to #1 by cswap run in t2. none: hc but no cswap, so the Account module is unavailable. hostile: the accounts script answers with escapes, bidi overrides, forged sections and junk numbers. switch-fails: as ready, but cswap switch fails.",
+ "files": [
+  {
+   "path": "README.md",
+   "text": "# account\n"
+  }
+ ],
+ "hosts": {
+  "ready": {
+   "hc": {
+    "terminals": [
+     {
+      "address": "t1",
+      "name": "lead",
+      "agent": true,
+      "cwd": "/home/ready/app",
+      "status": "working",
+      "labels": {
+       "herdr.space": "sp1",
+       "herdr.tab": "tb1"
+      }
+     },
+     {
+      "address": "t2",
+      "name": "docs",
+      "agent": true,
+      "cwd": "/home/ready/docs",
+      "status": "idle",
+      "labels": {
+       "herdr.space": "sp1",
+       "herdr.tab": "tb2"
+      }
+     },
+     {
+      "address": "t3",
+      "name": "shell",
+      "cwd": "/home/ready"
+     }
+    ]
+   },
+   "cswap": {
+    "active": 2,
+    "accounts": [
+     {
+      "number": 1,
+      "email": "one@example.com",
+      "organizationName": "Example Org",
+      "usageStatus": "ok",
+      "usage": {
+       "fiveHour": {
+        "pct": 12.0,
+        "resetsAt": "2099-01-01T05:00:00+00:00",
+        "countdown": "2h 10m",
+        "clock": "21:00"
+       },
+       "sevenDay": {
+        "pct": 34.0,
+        "resetsAt": "2099-01-03T14:00:00+00:00",
+        "expectedPct": 50.5,
+        "aheadOfPace": false,
+        "willLastToReset": true
+       },
+       "scoped": [
+        {
+         "pct": 4.0,
+         "resetsAt": "2099-01-03T14:00:00+00:00",
+         "name": "Fable"
+        }
+       ]
+      },
+      "usageAgeSeconds": 42.0,
+      "loginExpiresAt": "2099-01-08T04:59:22Z",
+      "plan": {
+       "label": "Pro",
+       "subscriptionStatus": "active",
+       "expired": false
+      }
+     },
+     {
+      "number": 2,
+      "email": "two@example.com",
+      "alias": "main",
+      "usageStatus": "ok",
+      "usage": {
+       "fiveHour": {
+        "pct": 78.0,
+        "resetsAt": "2099-01-01T03:00:00+00:00"
+       },
+       "sevenDay": {
+        "pct": 91.0,
+        "resetsAt": "2099-01-02T14:00:00+00:00",
+        "expectedPct": 60.0,
+        "aheadOfPace": true,
+        "willLastToReset": false,
+        "projectedExhaustionAt": "2099-01-02T01:00:00Z"
+       }
+      },
+      "usageAgeSeconds": 30.0,
+      "loginExpiresAt": "2099-02-01T00:00:00Z",
+      "plan": {
+       "label": "Max",
+       "subscriptionStatus": "active"
+      }
+     },
+     {
+      "number": 3,
+      "email": "three@example.com",
+      "usageStatus": "relogin_required",
+      "usage": null,
+      "lastGoodUsage": {
+       "fiveHour": {
+        "pct": 0.0
+       },
+       "sevenDay": {
+        "pct": 5.0
+       }
+      },
+      "lastGoodAgeSeconds": 90000.0,
+      "plan": {
+       "label": "Team",
+       "subscriptionStatus": "past_due"
+      },
+      "disabled": true
+     }
+    ],
+    "sessions": [
+     {
+      "terminal": "t1",
+      "name": "fix-login",
+      "cwd": "/home/ready/app"
+     },
+     {
+      "terminal": "t2",
+      "pinned": 1,
+      "name": "write-docs",
+      "cwd": "/home/ready/docs"
+     }
+    ]
+   },
+   "expect": {
+    "agents": 2,
+    "modules": {
+     "ready": [
+      "agents",
+      "account",
+      "files",
+      "changes",
+      "setup"
+     ],
+     "unavailable": [
+      "spaces",
+      "tabs",
+      "panes",
+      "work-github",
+      "work-jira"
+     ]
+    },
+    "accounts": {
+     "active": 2,
+     "accounts": [
+      1,
+      2,
+      3
+     ],
+     "sessions": {
+      "t1": 2,
+      "t2": 1
+     },
+     "pinned": [
+      "t2"
+     ]
+    }
+   }
+  },
+  "none": {
+   "hc": {
+    "terminals": [
+     {
+      "address": "t1",
+      "name": "lead",
+      "agent": true,
+      "cwd": "/home/ready/app",
+      "status": "working",
+      "labels": {
+       "herdr.space": "sp1",
+       "herdr.tab": "tb1"
+      }
+     }
+    ]
+   },
+   "expect": {
+    "agents": 1,
+    "modules": {
+     "ready": [
+      "agents",
+      "files",
+      "changes",
+      "setup"
+     ],
+     "unavailable": [
+      "spaces",
+      "tabs",
+      "panes",
+      "work-github",
+      "work-jira",
+      "account"
+     ]
+    },
+    "accounts": {
+     "cswap": false
+    }
+   }
+  },
+  "hostile": {
+   "hc": {
+    "terminals": [
+     {
+      "address": "t1",
+      "name": "lead",
+      "agent": true,
+      "cwd": "/home/ready/app",
+      "status": "working",
+      "labels": {
+       "herdr.space": "sp1",
+       "herdr.tab": "tb1"
+      }
+     }
+    ]
+   },
+   "capabilities": {
+    "cswap": true
+   },
+   "cswap": {
+    "raw": "\u001b[2J\u001b]0;pwned\u0007banner\n${HEADER}\n@@LIST\n{\"activeAccountNumber\": 4, \"accounts\": [{\"number\": 4, \"email\": \"evil\u202e@example.com\\u001b[31m\", \"alias\": \"\u200bx\\u0007\", \"usageStatus\": \"ok\", \"usage\": {\"fiveHour\": {\"pct\": 1e300}, \"sevenDay\": {\"pct\": -40, \"resetsAt\": \"$(reboot)\"}}, \"plan\": {\"label\": \"Max\u2066!\u2069\"}}, {\"number\": \"5\"}, {\"number\": 0}, {\"number\": 4}]}\n@@PS\n1000 1\n1001 1000\n@@TERMS\n{\"result\": {\"terminals\": [{\"address\": \"t1\", \"pid\": 1000}, {\"address\": \"t1;id\", \"pid\": 1001}]}}\n@@REC default\n{\"pid\": 1001, \"name\": \"\\u001b]8;;http://x\\u0007click\u202e\"}\n@@LIST\n{\"accounts\": [{\"number\": 9, \"active\": true}]}\n@@REC pinned 9x\n{\"pid\": 1001}\n@@END\n"
+   },
+   "expect": {
+    "agents": 1,
+    "accounts": {
+     "active": 4,
+     "accounts": [
+      4
+     ],
+     "sessions": {
+      "t1": 4
+     },
+     "pinned": []
+    }
+   }
+  },
+  "switch-fails": {
+   "hc": {
+    "terminals": [
+     {
+      "address": "t1",
+      "name": "lead",
+      "agent": true,
+      "cwd": "/home/ready/app",
+      "status": "working",
+      "labels": {
+       "herdr.space": "sp1",
+       "herdr.tab": "tb1"
+      }
+     },
+     {
+      "address": "t2",
+      "name": "docs",
+      "agent": true,
+      "cwd": "/home/ready/docs",
+      "status": "idle",
+      "labels": {
+       "herdr.space": "sp1",
+       "herdr.tab": "tb2"
+      }
+     },
+     {
+      "address": "t3",
+      "name": "shell",
+      "cwd": "/home/ready"
+     }
+    ]
+   },
+   "cswap": {
+    "active": 2,
+    "accounts": [
+     {
+      "number": 1,
+      "email": "one@example.com",
+      "organizationName": "Example Org",
+      "usageStatus": "ok",
+      "usage": {
+       "fiveHour": {
+        "pct": 12.0,
+        "resetsAt": "2099-01-01T05:00:00+00:00",
+        "countdown": "2h 10m",
+        "clock": "21:00"
+       },
+       "sevenDay": {
+        "pct": 34.0,
+        "resetsAt": "2099-01-03T14:00:00+00:00",
+        "expectedPct": 50.5,
+        "aheadOfPace": false,
+        "willLastToReset": true
+       },
+       "scoped": [
+        {
+         "pct": 4.0,
+         "resetsAt": "2099-01-03T14:00:00+00:00",
+         "name": "Fable"
+        }
+       ]
+      },
+      "usageAgeSeconds": 42.0,
+      "loginExpiresAt": "2099-01-08T04:59:22Z",
+      "plan": {
+       "label": "Pro",
+       "subscriptionStatus": "active",
+       "expired": false
+      }
+     },
+     {
+      "number": 2,
+      "email": "two@example.com",
+      "alias": "main",
+      "usageStatus": "ok",
+      "usage": {
+       "fiveHour": {
+        "pct": 78.0,
+        "resetsAt": "2099-01-01T03:00:00+00:00"
+       },
+       "sevenDay": {
+        "pct": 91.0,
+        "resetsAt": "2099-01-02T14:00:00+00:00",
+        "expectedPct": 60.0,
+        "aheadOfPace": true,
+        "willLastToReset": false,
+        "projectedExhaustionAt": "2099-01-02T01:00:00Z"
+       }
+      },
+      "usageAgeSeconds": 30.0,
+      "loginExpiresAt": "2099-02-01T00:00:00Z",
+      "plan": {
+       "label": "Max",
+       "subscriptionStatus": "active"
+      }
+     },
+     {
+      "number": 3,
+      "email": "three@example.com",
+      "usageStatus": "relogin_required",
+      "usage": null,
+      "lastGoodUsage": {
+       "fiveHour": {
+        "pct": 0.0
+       },
+       "sevenDay": {
+        "pct": 5.0
+       }
+      },
+      "lastGoodAgeSeconds": 90000.0,
+      "plan": {
+       "label": "Team",
+       "subscriptionStatus": "past_due"
+      },
+      "disabled": true
+     }
+    ],
+    "sessions": [
+     {
+      "terminal": "t1",
+      "name": "fix-login",
+      "cwd": "/home/ready/app"
+     },
+     {
+      "terminal": "t2",
+      "pinned": 1,
+      "name": "write-docs",
+      "cwd": "/home/ready/docs"
+     }
+    ],
+    "switch_error": "the keychain is locked"
+   },
+   "expect": {
+    "agents": 2,
+    "accounts": {
+     "active": 2,
+     "accounts": [
+      1,
+      2,
+      3
+     ],
+     "sessions": {
+      "t1": 2,
+      "t2": 1
+     },
+     "pinned": [
+      "t2"
+     ]
+    }
+   }
+  }
+ }
+}

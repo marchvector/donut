@@ -63,6 +63,42 @@ Layout structure is read-only from the phone. Selecting, focusing and zooming ar
 Starting an agent (`terminal.run` with `herdr.space` / `herdr.tab` labels) is allowed. Renaming,
 moving, closing or splitting a tab, and `doc.set`, are not.
 
+## Account (#74)
+
+The account card from herdr-app's cswap mod. `SshSession.claudeAccounts()` runs one fixed script
+(`donut_modules::account::ACCOUNTS_COMMAND`, 45 s, 2 MiB) printing `@@`-marked sections:
+
+| Section | What |
+|---|---|
+| `@@LIST` / `@@NOCSWAP` | `cswap list --json` (256 KiB), or no cswap on PATH |
+| `@@PS` | `ps -A -o pid= -o ppid=`: the process tree |
+| `@@TERMS` | hc's `terminal.list` over `hc connect`: each terminal's shell pid and foreground pid |
+| `@@REC default` / `@@REC pinned <n>` | one Claude Code session record (16 KiB, at most 400): `~/.claude/sessions/*.json`, or one under a `cswap run <n>` profile. The script classifies the folder itself, so the profile path (which names an email) never leaves the host |
+| `@@END` | the end (anything missing after a cut-short answer stays unknown) |
+
+A live record (its pid is in the tree) is walked up to 40 parents to a terminal's pid, which gives
+the hc address. A session uses the default login, or account n when pinned. The parser keeps only
+the first `LIST`, `PS` and `TERMS` (they come before the records, so a record can't forge them),
+reads the JSON strictly (account numbers 1–99999, once each; percents clamped; RFC 3339 times or
+nothing), and cleans and caps every string. `usage` falls back to `lastGoodUsage`
+(`usageIsLastGood`) when a reading failed.
+
+- **Card** (`claudeAccountCard(accounts, mode, focused)`): `account_card = session` shows the
+  focused terminal's session account (title "This session", and "pinned by cswap run · default is
+  #n" when it differs); otherwise, or with nothing focused, the host's default login. The focus is
+  phone-local: `AccountController.focused` (both apps), set by tapping a session in the accounts
+  list; a pane or agent screen may set it too. main-plus's `off` is the module's switch.
+- **Accounts**: every account's 5-hour, 7-day and per-model limits, resets ("4h 24m"), pace (used
+  up, runs out in…, ahead of pace, will last) with steady use's tick, plan and its problems, the
+  sign-in's expiry and the sessions on it. A phone shows the card and the accounts on the page; a
+  column opens them in a sheet from the card.
+- **Make default** asks first, then runs `cswap switch <n> --json` (a `u32`, never host text;
+  60 s), and reads the accounts again. Its status comes back as the last `@@EXIT <code>` line; a
+  failure shows cswap's JSON `error` or its last line.
+- **Polling**: `AccountController.of(host)` reads on appear and every 60 s
+  (`claudeAccountsPollMs()`) while a card is on screen, and stops when none is.
+- The host only: other herdr machines' accounts (`machine.exec {on}`) are not read yet.
+
 ## Per-host settings
 
 The apps keep `HostModules.settingsJson()` in the host's saved record: iOS `Host.modules`,

@@ -5,6 +5,26 @@ its parent branch; main = the scaffold. Review as a chain, then collapse into on
 slice-15 store listings + screenshots (#57), slice-16 bundle id com.marchvector.donut (#58),
 slice-17 store decisions (#59), slice-18 hosted push relay (#60).
 
+## slice-29-account (#74, 2026-12-30)
+
+The Account module, from herdr-app's cswap mod; the spec is in [MODULES.md](MODULES.md#account-74).
+
+- Core: `donut_modules::account` has the fixed accounts script (`cswap list --json`, the process
+  tree, hc's terminal pids and the Claude session records), its strict parser, the card decision
+  and `cswap switch <n>`. `donut-ffi` exports `SshSession.claudeAccounts()`,
+  `switchClaudeAccount(number:)`, `claudeAccountCard(...)` and `claudeAccountsPollMs()`.
+- Apps: `Modules/Account/` (iOS) and `modules/account/` (Android) replace the placeholder: the
+  card (session|local), the accounts with every limit, and Make default behind a confirm. Polled
+  every minute while visible. `ModulesController.session` (both apps) exposes the host's SSH
+  connection to modules.
+- testsshd: `fakes/cswap.rs` and the `account` scenario (`#ready`, `#none`, `#hostile`,
+  `#switch-fails`); `expect.accounts` is checked for every scenario; `tests/account.rs` runs the
+  real FFI over SSH.
+- **Not run (no devices):** `AccountUITests` on both apps only type-check and compile.
+- Not done: other herdr machines' accounts (`machine.exec {on}`); nothing sets the focused
+  terminal yet except tapping a session in the accounts list (the Panes slice should set
+  `AccountController.focused`).
+
 ## slice-28-tabs-panes (#73, 2026-12-30)
 
 Tabs and Panes (herdr-app's sheet-tabs and sheet-pane); the spec is in

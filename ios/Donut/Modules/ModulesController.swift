@@ -35,6 +35,9 @@ final class ModulesController {
         refresh()
     }
 
+    /// The host's live SSH connection (the hub's), for modules that run host CLIs through the core.
+    var session: SshSession? { ssh }
+
     func status(_ id: String) -> ModuleStatus? { statuses.first { $0.id == id } }
     /// On, and the host has what it needs: gate a module's live data on this.
     func isAvailable(_ id: String) -> Bool { status(id)?.available ?? false }
