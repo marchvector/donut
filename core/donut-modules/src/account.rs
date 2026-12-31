@@ -544,13 +544,15 @@ fn read_ps(body: &str) -> HashMap<u64, u64> {
     m
 }
 
-/// pid → terminal address, for each live terminal's shell and its foreground process.
+/// pid → terminal address, for each live terminal's shell and its foreground process. Only this
+/// host's terminals: another machine's (`machine/t12`) pids are that machine's, and one equal to
+/// a local pid would put a local session in a remote terminal.
 fn read_terminals(body: &str) -> HashMap<u64, String> {
     let mut m = HashMap::new();
     let Some(v) = body.lines().find(|l| !l.trim().is_empty()).and_then(|l| serde_json::from_str::<Value>(l).ok()) else { return m };
     let Some(ts) = v.pointer("/result/terminals").and_then(Value::as_array) else { return m };
     for t in ts.iter().take(MAX_TERMINALS) {
-        let Some(address) = t.get("address").and_then(Value::as_str).filter(|a| is_address(a)) else { continue };
+        let Some(address) = t.get("address").and_then(Value::as_str).filter(|a| is_address(a) && !a.contains('/')) else { continue };
         if t.get("state").and_then(Value::as_str).is_some_and(|s| s != "live") {
             continue;
         }
@@ -842,6 +844,20 @@ mod tests {
         assert!(parse_accounts(big.as_bytes()).is_ok());
         let looped = format!("{ACCOUNTS_HEADER}\n@@PS\n20 21\n21 20\n@@TERMS\n{}\n@@REC default\n{{\"pid\": 20}}\n@@END\n", terms(&[("t1", 5, None)]));
         assert!(parse_accounts(looped.as_bytes()).unwrap().sessions.is_empty());
+    }
+
+    /// Another machine's terminal whose pid happens to be a local process's ancestor, and a
+    /// finished terminal whose pid was reused, place no session.
+    #[test]
+    fn only_this_hosts_live_terminals_place_sessions() {
+        let mut ts: Value = serde_json::from_str(&terms(&[("gamestation/t3", 70, None), ("t4", 80, None)])).unwrap();
+        ts["result"]["terminals"][1]["state"] = "finished".into();
+        let out = format!(
+            "{ACCOUNTS_HEADER}\n@@LIST\n{{\"accounts\": [{{\"number\": 1, \"active\": true}}]}}\n@@PS\n70 1\n71 70\n80 1\n81 80\n@@TERMS\n{ts}\n\
+             @@REC default\n{{\"pid\": 71}}\n@@REC default\n{{\"pid\": 81}}\n@@END\n"
+        );
+        let a = parse_accounts(out.as_bytes()).unwrap();
+        assert!(a.sessions.is_empty(), "{:#?}", a.sessions);
     }
 
     #[test]
