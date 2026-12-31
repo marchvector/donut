@@ -7,7 +7,8 @@
 //!   "machines": {"lab": {"spaces": [ … ]}},
 //!   "git": {"/home/fake/src/api": {"repo": "acme-api", "branch": "spike", "ahead": 2}, "lab:/srv/gpu": {"repo": "gpu"}},
 //!   "nest": {"": {"spaces": {"sp-docs": "sp-web"}}},
-//!   "adopt": true
+//!   "adopt": true,
+//!   "away": ["lab"]
 //! }
 //! ```
 //!
@@ -36,12 +37,16 @@ pub struct HerdrFake {
     /// Git info by folder (`machine:/dir` on another machine).
     #[serde(default)]
     pub git: BTreeMap<String, GitFact>,
-    /// `~/.herdr-nest.json` by machine ("" for the host).
+    /// `~/.herdr-nest.json` by machine ("" for the host); a string is the file's raw bytes.
     #[serde(default)]
     pub nest: BTreeMap<String, Value>,
     /// Put a tab started from the phone into the doc, as herdr-app does (default true).
     #[serde(default = "yes")]
     pub adopt: bool,
+    /// Machines listed as connected that answer nothing (`doc.get` and `machine.exec` fail with
+    /// `machine_unreachable`): a machine that dropped off between list and read.
+    #[serde(default)]
+    pub away: Vec<String>,
 }
 
 fn yes() -> bool {
@@ -71,6 +76,11 @@ impl HerdrFake {
             let dir = k.split_once(':').map_or(k.as_str(), |(_, d)| d);
             if !dir.starts_with('/') {
                 return Err(format!("{at}.git: {k:?} must be an absolute dir (or machine:/dir)"));
+            }
+        }
+        for m in &self.away {
+            if !self.machines.contains_key(m) {
+                return Err(format!("{at}.away: {m:?} isn't one of the machines"));
             }
         }
         for k in self.nest.keys() {
@@ -141,7 +151,12 @@ fn git_lines(h: &HerdrFake, machine: &str, dirs: &[String]) -> Vec<u8> {
 }
 
 fn nest_bytes(h: &HerdrFake, machine: &str) -> Vec<u8> {
-    h.nest.get(machine).map(|v| v.to_string().into_bytes()).unwrap_or_default()
+    match h.nest.get(machine) {
+        // A string is the file's raw bytes (garbage, for the failure scenarios).
+        Some(Value::String(raw)) => raw.clone().into_bytes(),
+        Some(v) => v.to_string().into_bytes(),
+        None => Vec::new(),
+    }
 }
 
 /// The app's exact git or nest-file command over SSH: its stdout and exit status.
@@ -184,6 +199,9 @@ pub fn handle<C: Copy + PartialEq>(req: &Value, ch: C, sc: &Scenario, hc: &Share
             if !machine.is_empty() && !h.machines.contains_key(machine) {
                 return Some(vec![(ch, error(id, "machine_unknown"))]);
             }
+            if h.away.iter().any(|m| m == machine) {
+                return Some(vec![(ch, error(id, "machine_unreachable"))]);
+            }
             let v = current_doc(sc, h, &g.herdr, machine);
             let version = if v.is_some() { g.herdr.version } else { 0 };
             Some(vec![(ch, reply(id, json!({"value": v, "version": version})))])
@@ -196,6 +214,9 @@ pub fn handle<C: Copy + PartialEq>(req: &Value, ch: C, sc: &Scenario, hc: &Share
             let machine = p["on"].as_str().unwrap_or("");
             if !machine.is_empty() && !h.machines.contains_key(machine) {
                 return Some(vec![(ch, error(id, "machine_unknown"))]);
+            }
+            if h.away.iter().any(|m| m == machine) {
+                return Some(vec![(ch, error(id, "machine_unreachable"))]);
             }
             let argv: Vec<String> = p["argv"].as_array()?.iter().filter_map(|a| a.as_str().map(str::to_owned)).collect();
             let out = if argv == ["sh", "-c", donut_herdr::nest::NEST_SCRIPT] {

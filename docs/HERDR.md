@@ -46,5 +46,6 @@ space), `helpers` (show / folded; a helper that needs you can't be folded away),
   lists, priority and space sorting, helpers and roll-up, manual nesting, folding, selection).
 - `tools/testsshd` scenario `herdr-plus` and `src/fakes/herdr.rs`; `tests/herdr.rs` runs the app's
   `HerdrFeed` against it (spaces, git over SSH and `machine.exec`, nest file, agents, a pin round
-  trip, a New tab adopted live).
+  trip, a New tab adopted live), and against `herdr-broken` (a bad host doc, string, hostile and
+  unreachable machine docs, a nest file that isn't JSON: reported, the rest still shown).
 - UI: `HerdrPlus…` tests in both apps (`DONUT_SCENARIOS=herdr-plus`).

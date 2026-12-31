@@ -55,7 +55,11 @@ struct Live {
 }
 
 async fn connect() -> Live {
-    let server = common::start("herdr-plus", &["--scenario", "herdr-plus", "--no-mosh"]);
+    connect_to("herdr-plus").await
+}
+
+async fn connect_to(scenario: &str) -> Live {
+    let server = common::start(scenario, &["--scenario", scenario, "--no-mosh"]);
     let mut b = [6u8; 32];
     b[0] = 4;
     let t = HostTarget { host: server.ip.clone(), port: server.port, user: "tester".into(), host_key_pin: Some(server.pin.clone()) };
@@ -131,7 +135,9 @@ async fn agents_with_helpers_nesting_and_a_pin() {
     assert_eq!(v.groups[0].title, "Pinned");
     l.feed.set_pinned("t1".into(), false).await.expect("unpinned");
     until(&l.feed, &prefs, &s, "t1 unpinned", |v| !v.groups[0].entries.iter().any(|e| e.address == "t1")).await;
-    assert!(l.feed.set_pinned("t1; rm -rf ~".into(), true).await.is_err(), "a bad address never reaches hc");
+    // Refused before hc is asked (the fake would refuse it too, so check whose refusal it is).
+    let err = l.feed.set_pinned("t1; rm -rf ~".into(), true).await.expect_err("a bad address");
+    assert!(matches!(&err, DonutError::Network { detail } if detail == "bad terminal address"), "a bad address never reaches hc: {err:?}");
     l.feed.stop();
     l.ssh.disconnect().await;
 }
@@ -152,7 +158,32 @@ async fn a_new_tab_is_adopted_into_the_space_live() {
     // A shell tab on another machine.
     let shell = l.feed.new_tab("lab/sp-gpu".into(), false, String::new()).await.expect("a shell on lab");
     assert!(shell.tab_id.starts_with("lab/tb") && shell.started.address.starts_with("lab/t"), "{shell:?}");
-    assert!(l.feed.new_tab("sp-nope".into(), false, String::new()).await.is_err(), "not a space in the layout");
+    let err = l.feed.new_tab("sp-nope".into(), false, String::new()).await.expect_err("not a space");
+    assert!(matches!(&err, DonutError::Network { detail } if detail.contains("isn't in the layout")), "not a space in the layout: {err:?}");
+    l.feed.stop();
+    l.ssh.disconnect().await;
+}
+
+/// herdr-broken: a host doc that isn't one, a machine doc that's a string, a hostile one, an
+/// unreachable machine and a nest file that isn't JSON. The problem is reported, the usable parts
+/// shown (cleaned), and the agents list still works.
+#[tokio::test]
+async fn a_broken_host_reports_and_keeps_the_usable_parts() {
+    let l = connect_to("herdr-broken").await;
+    let prefs = HerdrPrefs::new(None);
+    let s = settings("priority", "show");
+    let v = until(&l.feed, &prefs, &s, "the problem and zoo's space", |v| v.loaded && v.problem.is_some() && !v.spaces.is_empty()).await;
+    assert!(v.problem.as_deref().unwrap().contains("no spaces list"), "{:?}", v.problem);
+    let ids: Vec<&str> = v.spaces.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["zoo/sp-zoo"], "lab's string doc, far (unreachable) and the path id are not spaces");
+    let zoo = &v.spaces[0];
+    assert_eq!((zoo.name.as_str(), zoo.folder.as_deref(), zoo.depth), ("zooevil[2J", None, 0), "cleaned; a relative folder dropped; the bad nest file nests nothing");
+    let terminals: Vec<Option<&str>> = zoo.tabs[0].panes.iter().map(|p| p.terminal.as_deref()).collect();
+    assert_eq!(terminals, [None, Some("zoo/t1")], "a shell line is not a terminal");
+    assert!(v.skipped >= 1, "the path id counted as skipped");
+    assert_eq!((v.agents, v.need_you), (2, 1), "the agents list works without the host's layout");
+    let t1 = v.groups.iter().flat_map(|g| &g.entries).find(|e| e.address == "t1").unwrap();
+    assert_eq!((t1.space_id.as_deref(), t1.title.as_str()), (None, "Fix the build"), "an agent in no space reads as itself");
     l.feed.stop();
     l.ssh.disconnect().await;
 }
