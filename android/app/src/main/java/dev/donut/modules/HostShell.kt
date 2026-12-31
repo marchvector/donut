@@ -167,6 +167,10 @@ fun TabModules(host: Host, hub: HubController, modules: ModulesController, nav: 
     TabModules(host, hub, modules, nav, agents, tab.modules, placement, key = tab.tab.key)
 }
 
+/** Modules that fill their space and scroll themselves (a lazy list): a tab mustn't wrap them in a
+ *  scroll of its own, which measures them with an infinite height and crashes. */
+private val SELF_SCROLLING = setOf("agents", "work-github", "work-jira")
+
 @Composable
 fun TabModules(host: Host, hub: HubController, modules: ModulesController, nav: ModuleNav, agents: @Composable () -> Unit,
                entries: List<ModuleStatus>, placement: Placement, key: String) {
@@ -183,7 +187,7 @@ fun TabModules(host: Host, hub: HubController, modules: ModulesController, nav: 
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (shown.id == "agents") ModuleView(ModuleContext(host, shown, modules, hub, placement, nav, agents))
+            if (shown.id in SELF_SCROLLING) ModuleView(ModuleContext(host, shown, modules, hub, placement, nav, agents))
             else Box(Modifier.verticalScroll(rememberScrollState())) {
                 ModuleView(ModuleContext(host, shown, modules, hub, placement, nav, agents))
             }
