@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use donut_ffi::{DonutError, HcHub, HerdrEntryKind, HerdrFeed, HerdrPrefs, HerdrSettings, HerdrStatus, HerdrView, HostTarget, SshSession};
+use donut_ffi::{claude_account_card, focus_folder, DonutError, HcHub, HerdrEntryKind, HerdrFeed, HerdrPrefs, HerdrSettings, HerdrStatus, HerdrView, HostTarget, SshSession};
 use p256::ecdsa::{signature::Signer as _, Signature, SigningKey};
 use russh::keys::ssh_key::public::{EcdsaPublicKey, KeyData};
 use russh::keys::PublicKey;
@@ -189,6 +189,37 @@ async fn a_broken_host_reports_and_keeps_the_usable_parts() {
     assert_eq!((v.agents, v.need_you), (2, 1), "the agents list works without the host's layout");
     let t1 = v.groups.iter().flat_map(|g| &g.entries).find(|e| e.address == "t1").unwrap();
     assert_eq!((t1.space_id.as_deref(), t1.title.as_str()), (None, "Fix the build"), "an agent in no space reads as itself");
+    l.feed.stop();
+    l.ssh.disconnect().await;
+}
+
+/// Picking a pane or an agent focuses it (slice 35): the view's `focused` is what Files and Changes
+/// follow (`focus_folder`) and what Account's `session` card reads, end to end over SSH.
+#[tokio::test]
+async fn a_picked_pane_or_agent_is_the_focus_for_files_changes_and_account() {
+    let l = connect().await;
+    let prefs = HerdrPrefs::new(None);
+    let s = settings("priority", "show");
+    let v = until(&l.feed, &prefs, &s, "the layout and agents", |v| v.loaded && !v.groups.is_empty()).await;
+    assert_eq!(v.focused, None, "nothing picked yet");
+    let hub = &l._hub;
+    let folders = hub.working_folders().await;
+    let accounts = l.ssh.claude_accounts().await.expect("accounts");
+    assert_eq!(claude_account_card(accounts.clone(), "session".into(), v.focused.clone()).account.map(|a| a.number), Some(2), "unfocused: the default");
+    // An agent picked in Agents: t3, pinned to account #1, in the api space's server tab.
+    let t3 = v.groups.iter().flat_map(|g| &g.entries).find(|e| e.address == "t3").cloned().expect("t3 listed");
+    prefs.focus_agent(t3);
+    let v = l.feed.view(prefs.clone(), s.clone());
+    assert_eq!((v.focused.as_deref(), v.active_pane.as_deref()), (Some("t3"), Some("p-t3")));
+    assert_eq!(focus_folder(folders.clone(), v.focused.clone()).as_deref(), Some("/home/fake/src/api"));
+    let card = claude_account_card(accounts.clone(), "session".into(), v.focused.clone());
+    assert_eq!((card.account.map(|a| a.number), card.pinned, card.session.as_deref()), (Some(1), true, Some("t3")));
+    assert_eq!(claude_account_card(accounts.clone(), "local".into(), v.focused.clone()).account.map(|a| a.number), Some(2), "local stays the host's login");
+    // A space picked in Spaces: its selected pane, t5 in web.
+    prefs.select_space("sp-web".into());
+    let v = l.feed.view(prefs.clone(), s.clone());
+    assert_eq!(v.focused.as_deref(), Some("t5"));
+    assert_eq!(focus_folder(folders, v.focused.clone()).as_deref(), Some("/home/fake/src/web"));
     l.feed.stop();
     l.ssh.disconnect().await;
 }

@@ -312,3 +312,37 @@ fn hc_error_reads_as_needs_you() {
     v["state"] = json!("finished");
     assert_eq!(terminal_status(&term(v)), None, "not live: no status");
 }
+
+#[test]
+fn focus_follows_the_picked_pane_or_agent() {
+    let f = Fixture::new();
+    let mut prefs = Prefs::default();
+    assert_eq!(f.view(Settings::default(), &mut prefs).focused, None, "nothing picked: nothing focused");
+    // A pane picked (Panes, Tabs' switcher, Spaces' pane rows): its terminal.
+    prefs.select_pane("tb-server", "p3");
+    assert_eq!(f.view(Settings::default(), &mut prefs).focused.as_deref(), Some("t3"));
+    // A space or a tab picked: that tab's selected pane.
+    prefs.select_space("sp-web");
+    assert_eq!(f.view(Settings::default(), &mut prefs).focused.as_deref(), Some("t5"));
+    prefs.select_tab("sp-api", "tb-tests");
+    assert_eq!(f.view(Settings::default(), &mut prefs).focused.as_deref(), Some("t4"));
+    // An agent picked: the agent, with where it lives selected; a helper outside the layout too.
+    prefs.focus_agent("t2", Some("sp-api"), Some("tb-server"), Some("p2"));
+    let v = f.view(Settings::default(), &mut prefs);
+    assert_eq!((v.focused.as_deref(), v.active_tab.as_deref(), v.active_pane.as_deref()), (Some("t2"), Some("tb-server"), Some("p2")));
+    prefs.focus_agent("t8", None, None, None);
+    let v = f.view(Settings::default(), &mut prefs);
+    assert_eq!((v.focused.as_deref(), v.active_pane.as_deref()), (Some("t8"), Some("p2")), "a helper with no pane");
+    // Picking a pane again moves focus off the agent.
+    prefs.select_pane("tb-server", "p1");
+    assert_eq!(f.view(Settings::default(), &mut prefs).focused.as_deref(), Some("t1"));
+    // A focused agent that ends falls back to the selected pane; the choice survives a relaunch.
+    prefs.focus_agent("t10", None, None, None);
+    let mut back = Prefs::from_json(Some(&prefs.to_json()));
+    assert_eq!((back.focus.as_deref(), back.follow), (Some("t10"), true));
+    let v = f.view(Settings::default(), &mut back);
+    assert_eq!(v.focused.as_deref(), Some("t1"), "t10 has finished: pruned, the pane's terminal");
+    assert_eq!(back.focus, None);
+    prefs.focus_agent("bad;id", None, None, None);
+    assert_eq!(prefs.focus.as_deref(), Some("t10"), "a bad address is refused");
+}

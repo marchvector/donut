@@ -35,6 +35,11 @@ pub struct Prefs {
     pub pane: BTreeMap<String, String>,
     /// The selected pane fills the screen.
     pub zoomed: bool,
+    /// The agent the person picked (an address): the focused terminal while it is live.
+    pub focus: Option<String>,
+    /// Focus follows the selected pane: the person has picked a space, tab, pane or agent. Until
+    /// then nothing is focused, and Files, Changes and Account keep their own defaults.
+    pub follow: bool,
 }
 
 /// An id that may be stored: a herdr id, optionally on a machine (`lab/sp1`), or an address.
@@ -70,6 +75,8 @@ impl Prefs {
             tab: strs("tab"),
             pane: strs("pane"),
             zoomed: o.get("zoomed").and_then(Value::as_bool).unwrap_or(false),
+            focus: o.get("focus").and_then(Value::as_str).filter(|s| ok_id(s)).map(str::to_owned),
+            follow: o.get("follow").and_then(Value::as_bool).unwrap_or(false),
         }
     }
 
@@ -99,6 +106,12 @@ impl Prefs {
         }
         if self.zoomed {
             o.insert("zoomed".into(), json!(true));
+        }
+        if let Some(f) = &self.focus {
+            o.insert("focus".into(), json!(f));
+        }
+        if self.follow {
+            o.insert("follow".into(), json!(true));
         }
         Value::Object(o).to_string()
     }
@@ -142,6 +155,10 @@ impl Prefs {
         if self.space.as_ref().is_some_and(|s| !spaces.contains(s)) {
             self.space = None;
         }
+        // A focused agent that is gone: focus falls back to the selected pane.
+        if self.focus.as_ref().is_some_and(|a| !addresses.contains(a)) {
+            self.focus = None;
+        }
         *self != before
     }
 
@@ -166,11 +183,38 @@ impl Prefs {
         Self::toggle(&mut self.space_folds, space);
     }
 
+    /// The person picked a space, tab or pane: focus follows the selected pane from now on.
+    fn picked(&mut self) {
+        self.focus = None;
+        self.follow = true;
+    }
+
     pub fn select_space(&mut self, space: &str) {
         if ok_id(space) {
             self.space = Some(space.to_owned());
             self.zoomed = false;
+            self.picked();
         }
+    }
+
+    /// The person picked an agent (Agents): it is the focused terminal, and where it lives (its
+    /// space, tab and pane, when it is in herdr-app's layout) is selected so Tabs and Panes follow.
+    pub fn focus_agent(&mut self, address: &str, space: Option<&str>, tab: Option<&str>, pane: Option<&str>) {
+        if !ok_id(address) {
+            return;
+        }
+        match (space, tab) {
+            (Some(s), Some(t)) => {
+                self.select_tab(s, t);
+                if let Some(p) = pane {
+                    self.select_pane(t, p);
+                }
+            }
+            (Some(s), None) => self.select_space(s),
+            _ => {}
+        }
+        self.focus = Some(address.to_owned());
+        self.follow = true;
     }
 
     pub fn select_tab(&mut self, space: &str, tab: &str) {
@@ -181,6 +225,7 @@ impl Prefs {
             self.space = Some(space.to_owned());
             self.tab.insert(space.to_owned(), tab.to_owned());
             self.zoomed = false;
+            self.picked();
         }
     }
 
@@ -191,6 +236,7 @@ impl Prefs {
                 self.pane.clear();
             }
             self.pane.insert(tab.to_owned(), pane.to_owned());
+            self.picked();
         }
     }
 }

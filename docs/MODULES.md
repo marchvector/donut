@@ -67,6 +67,16 @@ each column.
   context).
 
 Layout structure is read-only from the phone. Selecting, focusing and zooming are phone-local.
+
+**Focus** (slice 35). Picking a pane (Panes' header or switcher, Tabs' pane switcher, a pane row in
+Spaces), a tab or space, or an agent in Agents makes it the **focused terminal**. The core decides
+which terminal that is (`HerdrView.focused`): the agent picked in Agents while it is there
+(`HerdrPrefs.focusAgent(agent)` also selects its space, tab and pane, so Tabs and Panes follow),
+else the selected pane's terminal; nothing before the first pick. `HerdrController.syncFocus()`
+(both apps) hands it to Files and Changes (`WorkingFolder`) and Account (`AccountController`) when
+it changes. A folder picked in Files or a session tapped in Account's list holds until the next
+pick. The pick is saved with the other phone-local choices (`focus`, `follow`), and a focused agent
+that ends falls back to the selected pane.
 Starting an agent (`terminal.run` with `herdr.space` / `herdr.tab` labels) is allowed. Renaming,
 moving, closing or splitting a tab, and `doc.set`, are not.
 
@@ -102,8 +112,8 @@ nothing), and cleans and caps every string. `usage` falls back to `lastGoodUsage
 - **Card** (`claudeAccountCard(accounts, mode, focused)`): `account_card = session` shows the
   focused terminal's session account (title "This session", and "pinned by cswap run · default is
   #n" when it differs); otherwise, or with nothing focused, the host's default login. The focus is
-  phone-local: `AccountController.focused` (both apps), set by tapping a session in the accounts
-  list; a pane or agent screen may set it too. main-plus's `off` is the module's switch.
+  phone-local: `AccountController.focused` (both apps), set by picking a pane or agent (Focus, under the shells) or by tapping a session in the accounts
+  list. main-plus's `off` is the module's switch.
 - **Accounts**: every account's 5-hour, 7-day and per-model limits, resets ("4h 24m"), pace (used
   up, runs out in…, ahead of pace, will last) with steady use's tick, plan and its problems, the
   sign-in's expiry and the sessions on it. A phone shows the card and the accounts on the page; a
@@ -413,9 +423,8 @@ connection to probe.
 herdr-app's `files` and `changes` mods on the phone. Both follow **the working folder**: the
 focused terminal's live cwd, else the first space's (`HcHub.workingFolders()` lists every distinct
 folder of this host's terminals and of the herdr-app doc's spaces, spaces first; `focusFolder`
-picks). Focus is phone-local: a module that focuses a pane sets it (iOS
-`WorkingFolder.of(host).focused = address`, Android `WorkingFolder.of(host).focus(address)`), and
-a folder picked from the menu holds until focus moves. With no hc, Files shows the SFTP home.
+picks). Focus is phone-local: picking a pane or agent sets it (Focus, above), and a folder picked
+from the menu holds until focus moves. With no hc, Files shows the SFTP home.
 
 - **Files**: the folder over SFTP with git marks (A new, M changed, D deleted, U conflict; a folder
   shows what changed inside it, `worktreeMark`). A file opens the existing editor; the full browser

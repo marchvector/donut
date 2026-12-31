@@ -23,14 +23,11 @@ donut is now a modular herdr remote modelled on herdr-app's `main-plus`
 | `slice-32-work-jira` | #77 | Jira (twg on the host, read-only) |
 | `slice-33-guided-setup` | #78 | Host setup from the phone |
 | `slice-34-ipad-portrait` | – | iPad / tablet portrait: Work in a sheet, the host list steps aside |
+| `slice-35-pane-focus` | – | a picked pane or agent is the focus for Files, Changes and Account |
 
 Every new UI test passed on an iPhone 17 simulator and an Android API 37 emulator in the
 integration run, except the items below. What's left:
 
-- **Focus is not wired.** Nothing turns the selected pane (Tabs / Panes) or a tapped agent into
-  `WorkingFolder.focused` or `AccountController.focused`, so Files and Changes follow the first
-  space's agent and the account card's `session` mode only differs from `local` after tapping a
-  session in the accounts list. The active pane is `HerdrView.panes.first { active }.terminal`.
 - **Not run on a device:** the iOS diff-hunk fix (no scenario has a multi-hunk diff), the
   herdr modules' unavailable state (`testInModulesBareSpacesSaysWhyAndOffersSetUp`), and the
   `side_panel` setting (core-tested; both apps open a module from the menu as a sheet).
@@ -40,6 +37,30 @@ integration run, except the items below. What's left:
 - **Store:** copy no longer mentions the company view but doesn't describe modules yet; the
   screenshots listed in `store/README.md` need reshooting. Screenshot goldens need re-recording
   before `--snapshots` passes.
+
+## slice-35-pane-focus (2026-12-31)
+
+Picking a pane or an agent is the focus for Files, Changes and Account. Spec in
+[MODULES.md](MODULES.md#the-shells) (Focus).
+
+- Core (`donut-herdr`): `Prefs` gains `focus` (the agent picked) and `follow` (anything picked);
+  every `select_*` sets `follow`, `focus_agent(address, space, tab, pane)` focuses an agent and
+  selects where it lives, `prune` drops a focused agent that ended. `View.focused` is the picked
+  agent while it is there, else the selected pane's terminal, else none.
+  `donut-ffi`: `HerdrView.focused` and `HerdrPrefs.focusAgent(agent:)`.
+- Apps: `HerdrController.syncFocus()` (both) hands `focused` to `WorkingFolder` and
+  `AccountController` after every pick and feed change. Agents rows call `focusAgent`; a Panes
+  header tap selects its pane (split layout had only zoom). Android gains
+  `HerdrController.forgetAll()` for tests.
+- testsshd: herdr-plus gains `cswap` (accounts #1 and #2; t1's session on the default, t3's pinned
+  to #1) and `expect.accounts`, so Account is ready there.
+- Tests: `focus_follows_the_picked_pane_or_agent` (core), `a_picked_pane_or_agent_is_the_focus_…`
+  (testsshd over SSH: `focus_folder` and `claude_account_card` on the view's focus),
+  `FocusUITests` on both apps. Mutation checks: with `View.focused` forced to none both Rust tests
+  fail; with `focus_agent` not setting the focus the core test fails; with `syncFocus` not handing
+  it on both UI tests fail.
+- Run: iPhone 17 Pro herdr-plus 5/5; Android API 37 herdr-plus 12/12 (incl. the JVM tests the
+  runner picks up).
 
 ## slice-34-ipad-portrait (2026-12-31)
 

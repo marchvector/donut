@@ -150,16 +150,10 @@ private fun AgentLine(ctx: ModuleContext, a: HerdrAgent, c: HerdrController) {
     }
 }
 
-/** Opening an agent selects where it lives, so Tabs and Panes follow (phone-local). */
+/**
+ * Opening an agent focuses it (Files, Changes and Account follow) and selects where it lives, so
+ * Tabs and Panes follow too (phone-local; the core's `focusAgent`).
+ */
 private fun select(a: HerdrAgent, c: HerdrController) {
-    val s = a.spaceId ?: return
-    c.local { p ->
-        val t = a.tabId
-        if (t != null) {
-            p.selectTab(s, t)
-            a.paneId?.let { p.selectPane(t, it) }
-        } else {
-            p.selectSpace(s)
-        }
-    }
+    c.local { it.focusAgent(a) }
 }

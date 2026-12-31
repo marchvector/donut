@@ -86,6 +86,9 @@ private struct PaneCard: View {
                     .accessibilityIdentifier("panes.zoom.\(pane.label)")
                 }
             }
+            .contentShape(Rectangle())
+            // Picking a pane focuses it: Files, Changes and Account follow (phone-local).
+            .onTapGesture { controller.local { $0.selectPane(tab: tab, pane: pane.id) } }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("panes.header.\(pane.label)")
             if let m = pane.module {

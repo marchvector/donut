@@ -1,5 +1,5 @@
 {
- "description": "A herdr-app host laid out like main-plus, for the Spaces, Agents, Tabs and Panes modules (#72 #73). The herdr-app doc has three spaces (api with a split server tab and a tests tab, web, docs nested under web by ~/.herdr-nest.json) and another machine, lab, with a gpu space. Agents: t1 working with a helper agent (t7) that started a test run (t8); t3 needs you, with t4 nested under it by hand (nest.parent); t5 is done and pinned; lab/t1 trains. Git: api is on spike, 2 ahead and 1 behind. A tab started from the phone is adopted into the doc, as herdr-app would.",
+ "description": "A herdr-app host laid out like main-plus, for the Spaces, Agents, Tabs and Panes modules (#72 #73). The herdr-app doc has three spaces (api with a split server tab and a tests tab, web, docs nested under web by ~/.herdr-nest.json) and another machine, lab, with a gpu space. Agents: t1 working with a helper agent (t7) that started a test run (t8); t3 needs you, with t4 nested under it by hand (nest.parent); t5 is done and pinned; lab/t1 trains. Git: api is on spike, 2 ahead and 1 behind. A tab started from the phone is adopted into the doc, as herdr-app would. Account (slice 35): cswap with two accounts, the default #2 and #1; t1's Claude session uses the default and t3's is pinned to #1 by cswap run, so the Account card follows the focused agent.",
  "files": [
   {"path": "README.md", "text": "# herdr-plus\n"}
  ],
@@ -57,6 +57,17 @@
    "": {"spaces": {"sp-docs": "sp-web"}}
   }
  },
+ "cswap": {
+  "active": 2,
+  "accounts": [
+   {"number": 1, "email": "one@example.com", "usageStatus": "ok", "usage": {"fiveHour": {"pct": 12.0}, "sevenDay": {"pct": 34.0}}, "plan": {"label": "Pro", "subscriptionStatus": "active"}},
+   {"number": 2, "email": "two@example.com", "alias": "main", "usageStatus": "ok", "usage": {"fiveHour": {"pct": 40.0}, "sevenDay": {"pct": 55.0}}, "plan": {"label": "Max", "subscriptionStatus": "active"}}
+  ],
+  "sessions": [
+   {"terminal": "t1", "name": "fix-login", "cwd": "/home/fake/src/api/server"},
+   {"terminal": "t3", "pinned": 1, "name": "rotate-keys", "cwd": "/home/fake/src/api"}
+  ]
+ },
  "expect": {
   "agents": 6,
   "blocked": 1,
@@ -65,6 +76,7 @@
    "agents": 4,
    "need_you": 1,
    "groups": ["Pinned", "Needs you", "Working"]
-  }
+  },
+  "accounts": {"active": 2, "accounts": [1, 2], "sessions": {"t1": 2, "t3": 1}}
  }
 }

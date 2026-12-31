@@ -58,6 +58,10 @@ class HerdrController private constructor(private val hostId: String, context: C
     var starting by mutableStateOf(false); private set
     private var feed: HerdrFeed? = null
     private var feedHub: HcHub? = null
+    /** The settings the modules last drew with (focus doesn't depend on them; the view needs some). */
+    private var lastSettings: HerdrSettings? = null
+    /** The focused terminal last handed to Files, Changes and Account. */
+    var focused: String? = null; private set
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -69,6 +73,9 @@ class HerdrController private constructor(private val hostId: String, context: C
         /** One per host, shared by its four modules. */
         fun of(hostId: String, context: Context): HerdrController =
             all.getOrPut(hostId) { HerdrController(hostId, context) }
+
+        /** Forget every host's controller (UI tests: the app's process outlives each test). */
+        fun forgetAll() { all.values.forEach { it.feed?.stop() }; all.clear() }
 
         /** The modules' settings that shape the view (docs/MODULES.md). */
         fun settings(m: ModulesController) = HerdrSettings(
@@ -87,12 +94,16 @@ class HerdrController private constructor(private val hostId: String, context: C
         if (feed == null || feedHub !== hub) {
             feed?.stop()
             feed = hub.herdr(object : HerdrObserver {
-                override fun onHerdrChanged() { main.post { version++ } }
+                override fun onHerdrChanged() { main.post { version++; syncFocus() } }
             })
             feedHub = hub
         }
-        val v = feed?.view(prefs, settings(ctx.modules)) ?: return null
+        val s = settings(ctx.modules)
+        lastSettings = s
+        val v = feed?.view(prefs, s) ?: return null
         if (v.prefsChanged) save()
+        // Not while composing: the folder and the card are read by other composables.
+        if (v.focused != focused) main.post { syncFocus() }
         return v
     }
 
@@ -101,6 +112,23 @@ class HerdrController private constructor(private val hostId: String, context: C
         change(prefs)
         save()
         version++
+        syncFocus()
+    }
+
+    /**
+     * Hands the core's focused terminal (`HerdrView.focused`: the picked agent, else the selected
+     * pane's) to Files and Changes ([WorkingFolder]) and Account ([AccountController]) when it
+     * changed. A session tapped in Account's list, or a folder picked in Files, holds until the
+     * next pick here.
+     */
+    fun syncFocus() {
+        val f = feed ?: return
+        val s = lastSettings ?: return
+        val now = f.view(prefs, s).focused
+        if (now == focused) return
+        focused = now
+        dev.donut.modules.files.WorkingFolder.of(hostId).focus(now)
+        dev.donut.modules.account.AccountController.of(hostId).focused = now
     }
 
     fun refresh() { feed?.refresh() }
