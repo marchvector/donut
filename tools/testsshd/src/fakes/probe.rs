@@ -129,7 +129,7 @@ pub fn output(sc: &Scenario) -> (Vec<u8>, u32) {
         lines.push(("herdr_app_doc", yn(has_doc_get && c.herdr_app_doc.unwrap_or(doc)).into()));
     }
     lines.push(("git", yn(c.git.unwrap_or(true)).into()));
-    lines.push(("cswap", yn(c.cswap.unwrap_or(false)).into()));
+    lines.push(("cswap", yn(c.cswap.unwrap_or(sc.cswap.is_some())).into()));
     lines.push(("claude", yn(c.claude.unwrap_or(false)).into()));
     let notifier = match c.notifier.unwrap_or(Notifier::Missing) {
         Notifier::Running => "running",

@@ -74,6 +74,9 @@ struct Raw {
     /// The fake herdr-app side of hc (#72 #73, fakes/herdr.rs).
     #[serde(default)]
     herdr: Option<crate::fakes::herdr::HerdrFake>,
+    /// The fake cswap's accounts and sessions (#74, fakes/cswap.rs).
+    #[serde(default)]
+    cswap: Option<crate::fakes::cswap::Cswap>,
     /// Facts tests may check (free-form; see docs/TESTING.md).
     #[serde(default)]
     expect: Value,
@@ -284,6 +287,8 @@ pub struct Scenario {
     pub capabilities: Option<crate::fakes::probe::Capabilities>,
     /// The fake herdr-app side of hc (None: no machines, git or nest answers; fakes/herdr.rs).
     pub herdr: Option<crate::fakes::herdr::HerdrFake>,
+    /// The fake cswap (None: no cswap unless `capabilities.cswap`, fakes/cswap.rs).
+    pub cswap: Option<crate::fakes::cswap::Cswap>,
     /// What the scenario promises a client sees (counts, names); free-form, read by tests.
     pub expect: Value,
 }
@@ -715,8 +720,12 @@ fn build(name: &str, raw: Raw) -> Result<Scenario, Error> {
     if let Some(h) = &raw.herdr {
         h.validate(&format!("{name}.herdr")).map_err(Error)?;
     }
+    if let Some(c) = &raw.cswap {
+        let ts = crate::fakes::cswap::scenario_terminals(hc.as_ref().map(|h| &h.terminals[..]).unwrap_or(&[]));
+        c.validate(&ts, &format!("{name}.cswap")).map_err(Error)?;
+    }
     Ok(Scenario { name: name.to_owned(), description: raw.description, fresh: raw.fresh, hc, files: raw.files, repos: raw.repos, git: raw.git, mosh: raw.mosh,
-        capabilities: raw.capabilities, herdr: raw.herdr, expect: raw.expect })
+        capabilities: raw.capabilities, herdr: raw.herdr, cswap: raw.cswap, expect: raw.expect })
 }
 
 // ------------------------------------------------------------------ materialise

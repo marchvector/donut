@@ -47,6 +47,9 @@ class ModulesController(host: Host, private val store: HostStore) {
 
     init { refresh() }
 
+    /** The host's live SSH connection (the hub's), for modules that run host CLIs through the core. */
+    val session: SshSession? get() = ssh
+
     fun status(id: String): ModuleStatus? = statuses.firstOrNull { it.id == id }
     /** On, and the host has what it needs: gate a module's live data on this. */
     fun isAvailable(id: String) = status(id)?.available ?: false

@@ -864,6 +864,9 @@ impl server::Handler for Srv {
         if cmd == donut_ffi::probe_command() {
             return answer(ch, s, donut_testsshd::fakes::probe::output(&self.ctx.scenario));
         }
+        if let Some(out) = donut_testsshd::fakes::cswap::answer(&self.ctx.scenario, &cmd) {
+            return answer(ch, s, out);
+        }
         if cmd == donut_layout::GIT_ROOTS_COMMAND {
             self.fake_git.insert(ch, (Vec::new(), 0));
             return Ok(());

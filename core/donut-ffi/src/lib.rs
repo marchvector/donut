@@ -6,6 +6,8 @@
 
 uniffi::setup_scaffolding!();
 
+mod account;
+pub use account::{claude_account_card, claude_accounts_poll_ms, AccountCard, ClaudeAccount, ClaudeAccounts, ClaudeSession, ClaudeUsage, UsageLevel, UsagePace};
 mod board;
 mod enrol;
 mod answers;
@@ -299,7 +301,7 @@ fn to_key(k: &TermKey) -> Option<donut_term::Key> {
 #[derive(uniffi::Object)]
 pub struct SshSession {
     /// mosh's UDP goes to the address this reached ([`donut_ssh::Session::peer_addr`]).
-    inner: Arc<donut_ssh::Session>,
+    pub(crate) inner: Arc<donut_ssh::Session>,
 }
 
 #[uniffi::export]
