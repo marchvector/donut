@@ -71,7 +71,7 @@ fun TabsModule(ctx: ModuleContext) {
     val space = v?.spaces?.firstOrNull { it.id == v.activeSpace }
     var askPrompt by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        HerdrNotice(v, c)
+        HerdrNotice(v, c, ctx)
         if (v != null && space != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SpacePicker(v.spaces, space, c, Modifier.weight(1f))

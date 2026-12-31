@@ -5,6 +5,23 @@ its parent branch; main = the scaffold. Review as a chain, then collapse into on
 slice-15 store listings + screenshots (#57), slice-16 bundle id com.marchvector.donut (#58),
 slice-17 store decisions (#59), slice-18 hosted push relay (#60).
 
+## slice-28-tabs-panes (#73, 2026-12-30)
+
+Tabs and Panes (herdr-app's sheet-tabs and sheet-pane); the spec is in
+[HERDR.md](HERDR.md#tabs-and-panes-73).
+
+- Core: `donut-herdr` builds the selected space's tab strip and its panes from the split tree;
+  `HerdrFeed` adds the pane peek (`terminal.read`, capped and cleaned) and `newTab` (the
+  machine's shell, or Claude with a prompt) through `terminal.run` with the space's
+  `herdr.space` / `herdr.tab` labels. Selection and zoom are phone-local prefs.
+- Apps: `Modules/Tabs/`, `Modules/Panes/` (Android `modules/tabs/`, `modules/panes/`): the strip
+  (overflow past six), a space picker, New tab / New agent, a pane switcher when `split_panes` is
+  on; Panes one at a time (switcher, swipe) or stacked per `layout`, zoom opens the terminal.
+  Both show the module's hint and Set up when the host can't show them.
+- Fixed on device: Android's swipe read the first panes, not the current ones; iOS reopened a
+  zoomed terminal on relaunch.
+- Nothing renames, moves, closes or splits a tab.
+
 ## slice-27-spaces-agents (#72, 2026-12-30)
 
 Spaces and Agents from herdr-app's layout (nest-side); the spec is [HERDR.md](HERDR.md).

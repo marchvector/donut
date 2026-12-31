@@ -14,7 +14,7 @@ struct PanesModule: View {
         let active = panes.first { $0.active } ?? panes.first
         let tab = v?.strip.first { $0.active }
         VStack(alignment: .leading, spacing: 8) {
-            HerdrNotice(view: v, controller: c)
+            HerdrNotice(view: v, controller: c, ctx: ctx)
             if let tab, let active {
                 if ctx.setting("layout") == "single" {
                     if panes.count > 1 {

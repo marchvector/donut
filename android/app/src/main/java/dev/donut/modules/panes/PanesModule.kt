@@ -56,7 +56,7 @@ fun PanesModule(ctx: ModuleContext) {
     val tab = v?.strip?.firstOrNull { it.active }
     val index = panes.indexOfFirst { it.active }.coerceAtLeast(0)
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        HerdrNotice(v, c)
+        HerdrNotice(v, c, ctx)
         if (tab != null && panes.isNotEmpty()) {
             if (ctx.setting("layout") == "single") {
                 if (panes.size > 1) {

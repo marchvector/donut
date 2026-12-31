@@ -18,7 +18,7 @@ struct TabsModule: View {
         let v = c.view(ctx)
         let space = v?.spaces.first { $0.id == v?.activeSpace }
         VStack(alignment: .leading, spacing: 8) {
-            HerdrNotice(view: v, controller: c)
+            HerdrNotice(view: v, controller: c, ctx: ctx)
             if let v, let space {
                 HStack(spacing: 8) {
                     Menu {
